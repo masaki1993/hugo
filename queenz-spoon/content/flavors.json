@@ -25,7 +25,7 @@
       "rich": 3,
       "sweet": 2,
       "allergens": ["milk"],
-      "ja": { "name": "クイーンズミルク", "catch": "まずは、この一杯から。", "desc": "牛乳のやさしいコクだけで仕上げた、いちばんシンプルな一杯。ふわりと軽いのに、あとから乳の甘みが静かに広がります。はじめての方にいちばんおすすめしている味です。", "ingredients": "牛乳、生クリーム、砂糖" },
+      "ja": { "name": "クイーンズミルク", "catch": "まずは、この一杯から。", "desc": "牛乳のやさしいコクを生かした、いちばんシンプルな一杯。ふわりと軽いのに、あとから乳の甘みが静かに広がります。はじめての方にいちばんおすすめしている味です。", "ingredients": "牛乳、生クリーム、砂糖" },
       "en": { "name": "Queen'z Milk", "catch": "Where every visit should begin.", "desc": "Our simplest scoop, made with nothing but the gentle richness of fresh milk. Light and airy at first, then a quiet milky sweetness unfolds. The flavor we recommend most to first-time guests.", "ingredients": "Milk, fresh cream, sugar" },
       "zh": { "name": "女王牛奶", "catch": "第一次来，就从这一杯开始。", "desc": "只用牛奶的温和醇厚制成，是我们最简单的一款。入口轻盈蓬松，随后奶香的甜味慢慢散开。最推荐给第一次光临的客人。", "ingredients": "牛奶、鲜奶油、砂糖" },
       "tw": { "name": "女王牛奶", "catch": "第一次來，就從這一杯開始。", "desc": "只用牛奶的溫和醇厚製成，是我們最簡單的一款。入口輕盈蓬鬆，隨後奶香的甜味慢慢散開。最推薦給第一次光臨的客人。", "ingredients": "牛奶、鮮奶油、砂糖" },

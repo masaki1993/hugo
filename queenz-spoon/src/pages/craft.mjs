@@ -66,11 +66,11 @@ export default {
       <li><span class="price-points__num" lang="en">02</span><strong>手でかける時間</strong><span>追熟させ、蒸して、ひとつずつ手でくり抜く。</span></li>
       <li><span class="price-points__num" lang="en">03</span><strong>甘さは控えめ、味は濃く</strong><span>甘いものが苦手な人にも食べやすい、満足感のある一杯に。</span></li>
     </ul>
-    <p class="price-more"><a class="link-arrow" href="#compare-title">仕込み方のちがいを見る</a></p>
     ${site.craftFacts.length ? `<dl class="spec-list craft-facts">${site.craftFacts.map((f) => `<div><dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd></div>`).join('')}</dl>` : ''}
     <div class="prose">
       <p>手間ひまと、一級品の素材。そのぶん、お値段はチェーン店のアイスクリームと同じにはできません。一杯の価格には、産地から届く素材と、仕込みにかける時間が入っています。ひと口食べて、その理由を感じていただけたらうれしいです。</p>
     </div>
+    <p class="price-more"><a class="link-arrow" href="#compare-title">仕込み方のちがいを見る</a></p>
   </div>
 </section>
 

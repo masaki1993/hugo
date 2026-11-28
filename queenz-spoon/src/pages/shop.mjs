@@ -32,12 +32,12 @@ ${open ? '' : `<div class="notice wrap wrap--narrow" role="status">
       <li class="set reveal">
         ${m('E01', { hideLabel: true, alt: '季節のおまかせ6個セット' })}
         <h3 class="set__name">季節のおまかせ6個セット</h3>
-        <p>その時期いちばんおいしい季節のフレーバーを中心に、お店がおまかせで6個詰め合わせるセットを予定しています。</p>
+        <p>その時期いちばんおいしい季節のフレーバーを中心に、お店がおまかせで6個詰め合わせるセットを予定しています。はじめての方や、贈りものにも。</p>
       </li>
       <li class="set reveal">
         ${m('E02', { hideLabel: true, alt: '選べる6個セット' })}
         <h3 class="set__name">選べる6個セット</h3>
-        <p>お好きな味を6個選べるセットを予定しています。はじめての方や、贈りものにも。</p>
+        <p>お好きな味を6個選べるセットを予定しています。好きな味だけを集めて。</p>
       </li>
     </ul>
     <div class="center reveal">${cta}</div>

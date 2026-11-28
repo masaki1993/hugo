@@ -107,7 +107,7 @@ export default {
   <div class="b2b-band__body wrap reveal">
     <p class="eyebrow eyebrow--light" lang="en">For Hotels &amp; Restaurants</p>
     <h2 id="b2b-title" class="display">コースの最後の、<br>ひと皿に。</h2>
-    <p>ホテル・レストラン・カフェのデザートとして、Queen'z Spoon のジェラートをお届けしています。</p>
+    <p>ホテルやレストランのコースの締めくくりに、Queen'z Spoon のジェラートをお届けしています。カフェでのお取り扱いもご相談ください。</p>
     <a class="btn btn--light" href="${root}wholesale.html">ホテル・レストランの方へ</a>
   </div>
 </section>
@@ -124,10 +124,10 @@ export default {
   </div>
 </section>
 
-<section class="section section--paper store" aria-labelledby="store-title">
-  <div class="wrap split__grid split__grid--reverse">
-    <div class="split__media reveal">${m('S01', { hideLabel: true, alt: '店内の様子' })}</div>
-    <div class="split__body reveal">
+<section class="store-band" aria-labelledby="store-title">
+  ${m('S01', { fill: true, cls: 'store-band__media', hideLabel: true, alt: '店内の様子' })}
+  <div class="store-band__body wrap reveal">
+    <div class="store-band__card">
       <p class="eyebrow" lang="en">Our Store</p>
       <h2 id="store-title" class="display">お店で、<br>できたての一杯を。</h2>
       <p>ショーケースに並ぶのは、お店で仕込んだジェラート。混み合う時間も、メニューを読みながらゆっくり選んでいただけるように、日本語・English・中文・한국어・Español・Français のメニューを用意しています。</p>
