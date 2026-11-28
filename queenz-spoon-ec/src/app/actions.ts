@@ -11,6 +11,7 @@ import { normalizePicks, omakaseAvailable, validatePicks, type Pick } from '@/li
 import { validateDeliverySelection } from '@/lib/delivery';
 import { bookedShipments } from '@/lib/booked';
 import shippingConfig from '@content/shipping.json';
+import { codeFromPrefecture } from '@/lib/jp-prefectures';
 import { giftAttributes, validateGift, type GiftSelection } from '@/lib/gift';
 import { SESSION_COOKIE, getOrder, needsRefresh, openSession, refreshSession, sealSession } from '@/lib/customer';
 import type { Cart } from '@/lib/types';
@@ -201,6 +202,14 @@ export async function checkout(input: { delivery: DeliveryInput; gift: GiftSelec
     if (session) jar.set(SESSION_COOKIE, sealSession(session), { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30 });
   }
   finalToken = (await commerce().setBuyer(finalToken, session?.kind === 'shopify' ? (session.accessToken ?? null) : null).catch(() => ({ token: finalToken }))).token;
+  // カートで選んだ都道府県と郵便番号を、チェックアウトの配送先に先に入れておく。失敗しても手続きは止めない（注文後の確認タグで拾う）
+  const provinceCode = codeFromPrefecture(input.delivery.prefecture);
+  if (provinceCode) {
+    finalToken = (await commerce().setDeliveryAddress(finalToken, { provinceCode, zip: input.delivery.postalCode?.trim() || undefined }).catch((e) => {
+      console.error('setDeliveryAddress failed', e);
+      return { token: finalToken };
+    })).token;
+  }
   await save(finalToken);
   const final = finalToken === res.token ? res.cart : await commerce().getCart(finalToken);
   redirect((final ?? res.cart).checkoutUrl);

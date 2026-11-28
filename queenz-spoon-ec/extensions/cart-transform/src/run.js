@@ -4,6 +4,9 @@
 // 属性の形：[{ "handle": "milk", "quantity": 3 }, …]（variantId が入っていても使わない）
 // 動きは tests/unit/shopify-adapter.test.ts の「選べるセットの展開」で確かめている。
 //
+// 版について：target は `cart.transform.run`、展開の操作名は `lineExpand`（2025-07 以降の表記。それ以前は
+// `purchase.cart-transform.run` と `expand`）。CLI の雛形（shopify app generate extension）の表記と必ず見比べること。
+//
 // 行の属性は公開トークンから書き換えられるので、次のものだけ展開する（それ以外は展開せず、Webhook が bundle-check を付ける）：
 //  - 個数の合計が、セットの個数（商品メタフィールド custom.set_size）と同じ
 //  - フレーバーが、登録済みの一覧（cartTransform のメタフィールド queenz.flavors：{"milk":"gid://…", …}）にある。
@@ -57,7 +60,7 @@ export function run(input) {
     if (!size || cups !== size) continue;
     const price = Math.round(Number(line.cost.amountPerQuantity.amount));
     operations.push({
-      expand: {
+      lineExpand: {
         cartLineId: line.id,
         title: line.merchandise.product?.title,
         expandedCartItems: allocate(price, flavors.map((f) => ({ merchandiseId: known[f.handle], quantity: f.quantity }))).map((it) => ({

@@ -41,7 +41,7 @@ describe('Shopify アダプター', () => {
     const fresh = await shopifyAdapter.getFlavors({ fresh: true });
     expect(cached[0]).toMatchObject({ handle: 'milk', quantityAvailable: 3, kind: 'アイスクリーム' });
     expect(fresh[0].quantityAvailable).toBe(3);
-    expect(calls[0].url).toBe('https://test.myshopify.com/api/2025-07/graphql.json');
+    expect(calls[0].url).toBe('https://test.myshopify.com/api/2026-10/graphql.json');
     expect((calls[0].init.headers as Record<string, string>)['X-Shopify-Storefront-Access-Token']).toBe('public-token');
     expect(calls[0].body.variables).toEqual({ query: 'tag:flavor' });
     expect(calls[0].init.next).toEqual({ revalidate: 60, tags: ['catalog'] });
@@ -102,6 +102,16 @@ describe('Shopify アダプター', () => {
     expect(v('cartBuyerIdentityUpdate', 1)).toEqual({ cartId: 'c', buyerIdentity: { countryCode: 'JP' } });
   });
 
+  it('カートで選んだ都道府県と郵便番号を、チェックアウトの配送先に先に入れる（国は日本、1件だけ選択状態）', async () => {
+    const { shopifyAdapter } = await import('@/lib/commerce/shopify');
+    respond = (b) => (b.query.includes('cartDeliveryAddressesReplace') ? { cartDeliveryAddressesReplace: { cart: sfCart('c'), userErrors: [] } } : { products: { nodes: [] } });
+    await shopifyAdapter.setDeliveryAddress('c', { provinceCode: 'JP-13', zip: '150-0001' });
+    await shopifyAdapter.setDeliveryAddress('c', { provinceCode: 'JP-01' });
+    const v = calls.filter((c) => c.body.query.includes('cartDeliveryAddressesReplace')).map((c) => c.body.variables);
+    expect(v[0]).toEqual({ cartId: 'c', addresses: [{ selected: true, address: { deliveryAddress: { countryCode: 'JP', provinceCode: 'JP-13', zip: '150-0001' } } }] });
+    expect(v[1]).toEqual({ cartId: 'c', addresses: [{ selected: true, address: { deliveryAddress: { countryCode: 'JP', provinceCode: 'JP-01' } } }] });
+  });
+
   it('Shopify が返した userErrors は例外にする（在庫切れなどを握りつぶさない）', async () => {
     const { shopifyAdapter } = await import('@/lib/commerce/shopify');
     respond = () => ({ cartLinesAdd: { cart: null, userErrors: [{ message: '在庫がありません' }] } });
@@ -119,7 +129,7 @@ describe('Shopify アダプター', () => {
 describe('選べるセットの展開（Cart Transform の下書き）', () => {
   const path = '../../extensions/cart-transform/src/run.js';
   type Item = { merchandiseId: string; quantity: number; price: { adjustment: { fixedPricePerUnit: { amount: string } } } };
-  const load = async () => (await import(/* @vite-ignore */ path)) as { run: (i: unknown) => { operations: { expand: { cartLineId: string; title: string; expandedCartItems: Item[] } }[] }; allocate: (total: number, picks: { quantity: number }[]) => { quantity: number; amount: number }[] };
+  const load = async () => (await import(/* @vite-ignore */ path)) as { run: (i: unknown) => { operations: { lineExpand: { cartLineId: string; title: string; expandedCartItems: Item[] } }[] }; allocate: (total: number, picks: { quantity: number }[]) => { quantity: number; amount: number }[] };
   const known = { value: JSON.stringify({ milk: 'gid://shopify/ProductVariant/9101', pistachio: 'gid://shopify/ProductVariant/9102' }) };
   const line = (id: string, value: string | null, price = '5200.0', size = '6') => ({ id, quantity: 1, bundleFlavors: value === null ? null : { value }, cost: { amountPerQuantity: { amount: price } }, merchandise: { __typename: 'ProductVariant', id: 'v', product: { title: '選べるセット', setSize: { value: size } } } });
   const total = (items: Item[]) => items.reduce((s, i) => s + Number(i.price.adjustment.fixedPricePerUnit.amount) * i.quantity, 0);
@@ -136,20 +146,20 @@ describe('選べるセットの展開（Cart Transform の下書き）', () => {
       line('f', '[{"handle":"milk","quantity":6.5}]'),
       line('g', '[{"handle":"milk","variantId":"gid://shopify/ProductVariant/EVIL","quantity":6}]'),
     ] } });
-    expect(out.operations.map((o) => o.expand.cartLineId)).toEqual(['a', 'g']);
+    expect(out.operations.map((o) => o.lineExpand.cartLineId)).toEqual(['a', 'g']);
     // 5200 ÷ 6 は割り切れないので、最後の1個だけ別の行（端数つき）になる。フレーバーごとの合計は選んだとおり
     const perVariant = (items: Item[]) => Object.fromEntries([...new Set(items.map((i) => i.merchandiseId))].map((id) => [id, items.filter((i) => i.merchandiseId === id).reduce((n, i) => n + i.quantity, 0)]));
-    expect(perVariant(out.operations[0].expand.expandedCartItems)).toEqual({ 'gid://shopify/ProductVariant/9101': 4, 'gid://shopify/ProductVariant/9102': 2 });
-    expect(out.operations[1].expand.expandedCartItems[0].merchandiseId).toBe('gid://shopify/ProductVariant/9101');
+    expect(perVariant(out.operations[0].lineExpand.expandedCartItems)).toEqual({ 'gid://shopify/ProductVariant/9101': 4, 'gid://shopify/ProductVariant/9102': 2 });
+    expect(out.operations[1].lineExpand.expandedCartItems[0].merchandiseId).toBe('gid://shopify/ProductVariant/9101');
     // フレーバーの一覧が登録されていなければ、何も展開しない
     expect(run({ cartTransform: { flavors: null }, cart: { lines: [line('a', '[{"handle":"milk","quantity":6}]')] } }).operations).toEqual([]);
   });
 
   it('展開後の合計は、必ずセットの価格と同じ（円で割り切れない分は最後の1個に寄せる）', async () => {
     const { run, allocate } = await load();
-    const six = run({ cartTransform: { flavors: known }, cart: { lines: [line('a', '[{"handle":"milk","quantity":4},{"handle":"pistachio","quantity":2}]', '5200.0')] } }).operations[0].expand.expandedCartItems;
+    const six = run({ cartTransform: { flavors: known }, cart: { lines: [line('a', '[{"handle":"milk","quantity":4},{"handle":"pistachio","quantity":2}]', '5200.0')] } }).operations[0].lineExpand.expandedCartItems;
     expect(total(six)).toBe(5200);
-    const eighteen = run({ cartTransform: { flavors: known }, cart: { lines: [line('a', '[{"handle":"milk","quantity":11},{"handle":"pistachio","quantity":7}]', '14000.0', '18')] } }).operations[0].expand.expandedCartItems;
+    const eighteen = run({ cartTransform: { flavors: known }, cart: { lines: [line('a', '[{"handle":"milk","quantity":11},{"handle":"pistachio","quantity":7}]', '14000.0', '18')] } }).operations[0].lineExpand.expandedCartItems;
     expect(total(eighteen)).toBe(14000);
     expect(eighteen.reduce((s, i) => s + i.quantity, 0)).toBe(18);
     expect(eighteen.every((i) => /^\d+$/.test(i.price.adjustment.fixedPricePerUnit.amount))).toBe(true);

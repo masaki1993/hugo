@@ -243,8 +243,8 @@ export function inventoryMode(): 'bundle' | 'webhook' {
 }
 
 export async function applyPlan(orderGid: string, plan: OrderPlan, admin: AdminActions, mode: 'bundle' | 'webhook' = inventoryMode()) {
-  if (plan.tags.length) await admin.addTags(orderGid, plan.tags);
-  if (plan.metafields.length) await admin.setMetafields(orderGid, plan.metafields);
+  // タグとメタフィールドは別の対象への書き込みなので、同時に送る（Webhook の応答時間を短くする）
+  await Promise.all([plan.tags.length ? admin.addTags(orderGid, plan.tags) : null, plan.metafields.length ? admin.setMetafields(orderGid, plan.metafields) : null]);
   if (mode === 'webhook' && plan.inventory.length) await admin.adjustInventory(plan.inventory, `order ${orderGid}`);
 }
 

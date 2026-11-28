@@ -5,6 +5,7 @@
 
 import 'server-only';
 import type { AdminActions, OrderLine } from '../webhook';
+import { apiVersion } from './version';
 
 let cached: { token: string; expiresAt: number } | null = null;
 
@@ -30,7 +31,7 @@ async function adminToken(): Promise<string> {
 
 export async function admin<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
   const domain = process.env.SHOPIFY_STORE_DOMAIN;
-  const version = process.env.SHOPIFY_API_VERSION || '2025-07';
+  const version = apiVersion();
   if (!adminConfigured()) throw new Error('Admin API の設定がありません');
   const res = await fetch(`https://${domain}/admin/api/${version}/graphql.json`, {
     method: 'POST',

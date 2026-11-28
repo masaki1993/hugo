@@ -104,3 +104,7 @@ export const CART_DISCOUNT_CODES_UPDATE = `${PRODUCT_FRAGMENT} ${CART_FRAGMENT}
 
 export const CART_BUYER_IDENTITY_UPDATE = `${PRODUCT_FRAGMENT} ${CART_FRAGMENT}
   mutation CartBuyerIdentityUpdate($cartId: ID!, $buyerIdentity: CartBuyerIdentityInput!) { cartBuyerIdentityUpdate(cartId: $cartId, buyerIdentity: $buyerIdentity) { ${CART_PAYLOAD} } }`;
+
+// 配送先の事前入力（Storefront API 2025-10 以降の cartDeliveryAddressesReplace。［要検証］古い版では cartDeliveryAddressesAdd）
+export const CART_DELIVERY_ADDRESSES_REPLACE = `${PRODUCT_FRAGMENT} ${CART_FRAGMENT}
+  mutation CartDeliveryAddressesReplace($cartId: ID!, $addresses: [CartSelectableAddressInput!]!) { cartDeliveryAddressesReplace(cartId: $cartId, addresses: $addresses) { ${CART_PAYLOAD} } }`;

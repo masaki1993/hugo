@@ -127,7 +127,37 @@ create function increment_shipment(d date, n int default 1) returns void languag
 4. チェックアウトから先は手で進め、テスト用のカード番号で注文する。管理画面の注文で、注文属性（[attribute-keys.md](attribute-keys.md)）、タグ、`custom.shipped_flavors`・`custom.ship_date`・`custom.hide_prices` を確かめる
 5. 本番ストアでは実行しない
 
-## 8. Phase 0 で確かめること（このリポジトリの［要検証］）
+## 8. コンテンツの管理とアプリの選定（仕様 5・11章）
+
+### 運営担当が管理画面から直す内容（メタオブジェクト）
+いまは `content/*.json` に置いている内容を、公開前にメタオブジェクトへ移す。定義は下のとおり。読み込みは `CommerceAdapter` と同じ形で `src/lib/content.ts`（未作成）にまとめ、商品と同じ `catalog` タグで再検証する。
+
+| 種類（type） | 項目 | いまの置き場所 |
+|---|---|---|
+| `news_article` | `title`（1行）、`published_at`（日付）、`category`（選択：お知らせ／新作／配送）、`body`（リッチテキスト）、`handle` | `content/news.json` |
+| `faq_item` | `question`（1行）、`answer`（リッチテキスト）、`group`（選択：注文／配送／ギフト／商品）、`order`（整数） | `src/app/faq/page.tsx` の配列 |
+| `hero_slide` | `image`（ファイル）、`heading`、`sub`、`link`（URL）、`order`（整数） | `src/app/page.tsx` |
+| `delivery_calendar` | `closed_days`（日付の一覧）、`peak_caps`（JSON：日付 → 上限件数） | `content/delivery.json` |
+
+- コレクション（6個・12個・18個・おまかせ・選べる・限定・ギフト）は、メタオブジェクトではなく Shopify の**自動コレクション**（条件：商品タグ）にする。タグは `content/collections.json` と同じ
+- 送料表・リードタイム・締め時刻は、動きが少ないので `content/` に残し、変更は開発側で行う（変更時は 3章の Shopify 側の料金表も同時に直す）
+- 移行の順番：お知らせ → よくある質問 → 休業日。スライドは写真の撮影後
+
+### アプリの評価表（Phase 0 で埋める）
+候補を開発ストアに入れ、下の観点で ○／△／× を付けて決める。「必須」が × のものは採用しない。
+
+| 用途 | 候補［要決定］ | 必須の確認 | あると良い | 月額 | 結果 |
+|---|---|---|---|---|---|
+| 配送日時指定 | 配送日時指定系アプリ 2〜3 種 | カート属性 `delivery_date`・`delivery_time` を注文に残せる／ヘッドレス（Storefront API のカート）で動く／休業日と締め時刻を設定できる | 配送会社の CSV に日時を出せる | | |
+| ギフト（熨斗・メッセージ） | ギフト系アプリ、または自前（現状） | 注文属性 `gift_*` を納品書に出せる／金額を隠せる | 複数配送先 | | |
+| 領収書 | 領収書発行アプリ | 登録番号、8%・10% の内訳、顧客が自分で発行できる | 宛名の変更 | | |
+| 出荷（送り状） | 配送会社の公式連携、または出荷管理アプリ | クール便（冷凍）の指定／お届け希望日時の取り込み | 追跡番号の自動反映 | | |
+| レビュー | レビューアプリ | Storefront API かメタフィールドで表示できる | 写真つき | | |
+| バックアップ | バックアップアプリ | 商品・メタオブジェクト・注文を復元できる | 日次 | | |
+
+決め方：必須をすべて満たす候補のうち、月額と運用の手間が小さいもの。自前の実装（このリポジトリのカート）で足りる用途は、アプリを入れない。
+
+## 9. Phase 0 で確かめること（このリポジトリの［要検証］）
 - [ ] Storefront API：商品・メタフィールド・在庫数が読める／カートの作成・属性・クーポンが通る（`src/lib/shopify/queries.ts`）
 - [ ] Customer Account API：ログイン・トークンの更新・ログアウト、注文と `custom.shipped_flavors` が読める、明細の `group` の形（`src/lib/customer.ts`）
 - [ ] カートと会員の結び付け（`cartBuyerIdentityUpdate` に Customer Account API のトークンを渡す）で、チェックアウトがログイン済みになるか
@@ -141,3 +171,8 @@ create function increment_shipment(d date, n int default 1) returns void languag
 - [ ] Shopify Bundles の固定バンドル（おまかせ）と、自作の Cart Transform（選べる）を同じストアで併用できるか。`fixedPricePerUnit` での価格の指定が使えるプランか（`extensions/README.md`）
 - [ ] キャンセルしたときに、在庫（`INVENTORY_MODE=webhook`）と出荷件数が戻ること。一部返金・注文の編集は Webhook では扱わないので、管理画面で在庫を直す運用にする
 - [ ] ログインの Cookie（暗号化したアクセストークン＋リフレッシュトークン）が 4KB を超えないこと。超える場合は、トークンをサーバー側（Supabase など）に置いて Cookie には ID だけを入れる
+- [ ] API のバージョン（`src/lib/shopify/version.ts`、`extensions/` の `api_version`）が、いまサポートされている版か。四半期に一度上げて、この一覧をやり直す
+- [ ] Cart Transform の target（`cart.transform.run`）と操作名（`lineExpand`）が、Shopify CLI の雛形と同じか
+- [ ] `cartDeliveryAddressesReplace` で、チェックアウトの配送先に都道府県と郵便番号が先に入るか。チェックアウトで別の県に変えた注文に `delivery-check` が付くか
+- [ ] テスト注文のあと `node tools/verify-order.mjs '#1001'` を実行し、「要確認 0 件」になるか（注文属性・タグ・メタフィールド・明細を読むだけで、何も書き換えない）
+- [ ] Webhook の応答が5秒以内か（Vercel のログで確認。超えるなら、受け取りだけ先に返してキューで処理する）

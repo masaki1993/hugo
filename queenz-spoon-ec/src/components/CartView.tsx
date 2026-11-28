@@ -64,7 +64,7 @@ export function CartView({ cart, booked }: { cart: Cart; booked: Record<string, 
                   <div className="min-w-0">
                     <p className="font-bold">{l.title}</p>
                     {l.kind === 'set' && (
-                      <p className="note">{l.attributes.find((x) => x.key === '_purpose')?.value === 'gift' ? 'ギフト用' : '自宅用'}・{yen(l.unitPrice)}（税込8%）</p>
+                      <p className="note">{yen(l.unitPrice)}（税込8%）</p>
                     )}
                     {l.kind === 'option' && <p className="note">{yen(l.unitPrice)}（税込10%）・ギフト包装の数はセットの数に合わせています</p>}
                     {l.flavors.length > 0 && (

@@ -51,7 +51,7 @@ npm run typecheck
 | 8 フレーバー単位の在庫引当 | ✅ ストア側で最新の在庫を確認。Shopify 側は Cart Transform（下書き）か、Webhook での在庫調整（`INVENTORY_MODE`） | `src/app/actions.ts`, `extensions/`, `src/lib/webhook.ts` |
 | 4 繁忙期の1日あたりの出荷上限 | ✅ Supabase に出荷日ごとの件数を持つ（任意。なければ上限なし） | `src/lib/booked.ts` |
 | 8 属性キーの固定 | ✅ | `src/lib/attributes.ts`, [docs/attribute-keys.md](docs/attribute-keys.md) |
-| 9 自動テスト | ✅ ユニット72件・E2E 58件（定期便を除く）＋開発ストア用の2件（ふだんはスキップ） | `tests/` |
+| 9 自動テスト | ✅ ユニット73件・E2E 61件（定期便を除く）＋開発ストア用の2件（ふだんはスキップ） | `tests/` |
 
 ## 自動テスト（仕様 9章）
 
@@ -66,8 +66,8 @@ npm run typecheck
 | Shopify との通信（実ストアなしで、要求と応答の扱いを確認） | ユニット `shopify-adapter.test.ts`（fetch を差し替え：キャッシュの使い分け、カートの各操作と属性の合わせ込み、会員との結び付け、エラーの扱い、Admin API の在庫・メール登録・明細の読み直し、ログインのトークン交換と更新、Cart Transform の展開） |
 | アクセス制御：他の顧客の注文・住所を見られない | E2E「アクセス制御」「改ざんしたセッション」 |
 | 在庫切れのフレーバーを買えない | E2E「選べるセット」・ユニット |
-| スマホで表示が崩れない | E2E `layout.spec.ts`（16画面＋商品の入ったカート・チェックアウトへの引き渡し・マイページ・注文の詳細 × スマホ・PC：横はみ出し・axe・JS エラー。`SHOTS_DIR` を指定するとスクリーンショットを保存）と `visual.spec.ts`（商品・コレクション・ご利用ガイドのスクリーンショットを基準の画像と比較） |
-| 開発ストア＋テスト決済での確認 | `tests/e2e/store.spec.ts`（`E2E_STORE=1` のときだけ実行。手順は docs/shopify-setup.md 7章） |
+| スマホで表示が崩れない | E2E `layout.spec.ts`（16画面＋商品の入ったカート・チェックアウトへの引き渡し・マイページ・注文の詳細 × スマホ・PC：横はみ出し・axe・JS エラー。`SHOTS_DIR` を指定するとスクリーンショットを保存）と `visual.spec.ts`（トップ・商品・選べるセット・コレクション・ご利用ガイド・商品の入ったカートのスクリーンショットを基準の画像と比較） |
+| 開発ストア＋テスト決済での確認 | `tests/e2e/store.spec.ts`（`E2E_STORE=1` のときだけ実行。手順は docs/shopify-setup.md 7章。注文の中身は `tools/verify-order.mjs` で確認） |
 | 定期便・月別構成 | 対象外 |
 
 ## フォルダ
@@ -89,10 +89,10 @@ tests/unit, tests/e2e
 - 配送範囲、出荷準備日数・締め時刻・最遠日・繁忙期の上限（`content/delivery.json`）、送料表（`content/shipping.json`）
 - ヘッドレスかテーマか：このリポジトリはヘッドレス（A）。**配送日時アプリ・ギフトアプリがカート属性を読めるか**は Phase 0 で確認（読めなければ、このストアの計算と属性キーを物流側に合わせる）
 - 選べるセットの在庫引当（Cart Transform）が使えるプランか。使えなければ `INVENTORY_MODE=webhook`
-- 実ストアでの確認項目は [docs/shopify-setup.md](docs/shopify-setup.md) の 8章にまとめています（このリポジトリの Shopify 側のコードは、実ストアではまだ動かしていません）
+- 実ストアでの確認項目は [docs/shopify-setup.md](docs/shopify-setup.md) の 9章にまとめています（このリポジトリの Shopify 側のコードは、実ストアではまだ動かしていません）
 - コンビニ払い・QR 決済、配送業者・3PL の連携、賞味期限の表示
 - ホームページ（`NEXT_PUBLIC_HOMEPAGE_URL`）とのつなぎ方
-- お知らせ（`content/news.json`）とよくある質問は、いまはこのリポジトリの中にある。運営担当が管理画面から直せるようにするなら、Shopify のメタオブジェクトかブログに移す（仕様 5章「コンテンツ管理」）
+- お知らせ（`content/news.json`）とよくある質問は、いまはこのリポジトリの中にある。運営担当が管理画面から直せるようにするなら、Shopify のメタオブジェクトに移す（定義と移行の順番は docs/shopify-setup.md 8章。アプリの評価表も同じ章）
 
 
 ## 置き場所と CI

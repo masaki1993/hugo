@@ -5,7 +5,9 @@
 import { expect, test } from '@playwright/test';
 
 const SCREENS: [string, string][] = [
+  ['home', '/'],
   ['product', '/products/omakase-6'],
+  ['product-choose', '/products/choose-6'],
   ['collection', '/collections/6cups'],
   ['guide', '/guide'],
 ];
@@ -24,3 +26,14 @@ for (const [name, path] of SCREENS) {
     });
   });
 }
+
+test('見た目 cart（商品とギフト指定あり）', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/products/gift-6');
+  await page.getByRole('button', { name: 'カートに追加する' }).click();
+  await expect(page).toHaveURL(/\/cart$/);
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => document.fonts.ready);
+  // 都道府県を選ぶ前の状態で比べる（選ぶと、日付の選択肢が日によって変わるため）
+  await expect(page).toHaveScreenshot('cart-filled.png', { fullPage: true, mask: [page.getByTestId('earliest-bar')], maxDiffPixelRatio: 0.02, animations: 'disabled' });
+});

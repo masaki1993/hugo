@@ -10,7 +10,7 @@ embedded = false
 scopes = "read_orders,write_orders,read_products,read_legal_policies,write_customers,write_cart_transforms"
 
 [webhooks]
-api_version = "2025-07"
+api_version = "2026-10"
 
   [[webhooks.subscriptions]]
   topics = ["orders/create", "orders/cancelled", "products/update", "inventory_levels/update"]

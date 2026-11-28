@@ -21,7 +21,10 @@ export async function bookedShipments(): Promise<Record<string, number>> {
   if (!c || !deliveryRules.peakPeriods.length) return {};
   try {
     const res = await fetch(`${c.url}/rest/v1/shipments_by_day?select=ship_date,count`, { headers: { apikey: c.key, Authorization: `Bearer ${c.key}` }, cache: 'no-store' });
-    if (!res.ok) return {};
+    if (!res.ok) {
+      console.error(`出荷件数を読めませんでした（${res.status}）。上限なしとして続けます`);
+      return {};
+    }
     const rows = (await res.json()) as { ship_date: string; count: number }[];
     return Object.fromEntries(rows.map((r) => [r.ship_date, r.count]));
   } catch {
@@ -33,5 +36,7 @@ export async function bookedShipments(): Promise<Record<string, number>> {
 export async function countShipment(shipDate: string, delta: 1 | -1 = 1): Promise<void> {
   const c = cfg();
   if (!c) return;
-  await fetch(`${c.url}/rest/v1/rpc/increment_shipment`, { method: 'POST', headers: { apikey: c.key, Authorization: `Bearer ${c.key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ d: shipDate, n: delta }) });
+  const res = await fetch(`${c.url}/rest/v1/rpc/increment_shipment`, { method: 'POST', headers: { apikey: c.key, Authorization: `Bearer ${c.key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ d: shipDate, n: delta }) });
+  // 記録に失敗したら知らせる（気づかないまま繁忙期の上限がずれないように）
+  if (!res.ok) throw new Error(`出荷件数を記録できませんでした（${res.status}）`);
 }

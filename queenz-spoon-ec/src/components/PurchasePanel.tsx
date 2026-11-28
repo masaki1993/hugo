@@ -82,11 +82,19 @@ export function PurchasePanel({ set, flavors }: { set: SetProduct; flavors: Flav
       </div>
 
       {error && <p role="alert" className="text-sm font-bold text-error">{error}</p>}
-      <button type="button" className="btn w-full !rounded-none" onClick={submit} disabled={pending || !ready} aria-disabled={!ready}>
-        <span>{pending ? 'カートに入れています…' : !set.available ? 'Sold out' : 'カートに追加する'}</span>
-        <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /><path d="M9 8V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
-      </button>
-      {set.type === 'choose' && remaining > 0 && <p className="note text-center">フレーバーを{set.size}個選ぶと、カートに追加できます</p>}
+      {/* スマホでは画面の下に固定する（味を選んでいる間も、残りの数と追加ボタンが見える） */}
+      <div className="fixed inset-x-0 bottom-0 z-30 !m-0 md:!mb-6 border-t border-line bg-cream/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur md:static md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none" data-testid="add-bar">
+        {set.type === 'choose' && (
+          <p className="mb-2 text-center text-sm md:hidden" aria-hidden="true">
+            {remaining > 0 ? `あと${remaining}個選べます` : `${set.size}個そろいました`}
+          </p>
+        )}
+        <button type="button" className="btn w-full !rounded-none" onClick={submit} disabled={pending || !ready} aria-disabled={!ready}>
+          <span>{pending ? 'カートに入れています…' : !set.available ? 'Sold out' : 'カートに追加する'}</span>
+          <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /><path d="M9 8V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
+        </button>
+      </div>
+      {set.type === 'choose' && remaining > 0 && <p className="note hidden text-center md:block">フレーバーを{set.size}個選ぶと、カートに追加できます</p>}
     </div>
   );
 }

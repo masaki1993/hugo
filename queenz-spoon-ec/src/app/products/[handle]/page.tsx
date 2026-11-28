@@ -29,7 +29,7 @@ export default async function ProductPage({ params }: { params: Promise<{ handle
   const included = set.type === 'omakase' ? (set.fixedFlavors ?? []).map((ff) => ({ flavor: flavors.find((f) => f.handle === ff.handle), quantity: ff.quantity })).filter((x) => x.flavor) : flavors.map((f) => ({ flavor: f, quantity: 0 }));
   const volume = flavors[0]?.volume ?? '';
   return (
-    <div className="wrap py-8">
+    <div className="wrap py-8 pb-32 md:pb-8">
       <nav aria-label="パンくず" className="note mb-6">
         <Link href="/">HOME</Link>
         {crumbs.map((cr) => <span key={cr.handle}> ／ <Link href={`/collections/${cr.handle}`}>{cr.title}</Link></span>)}

@@ -57,15 +57,20 @@ export async function POST(req: Request) {
     try {
       const order = JSON.parse(raw) as WebhookOrder;
       const c = commerce();
-      const [sets, flavors, booked] = await Promise.all([c.getSets(), c.getFlavors(), bookedShipments()]);
+      // Shopify は Webhook の応答を5秒待つ。商品一覧は60秒キャッシュ、明細の読み直しと出荷件数は同時に取りにいく。
+      // バンドルを展開するモードでは、注文の明細がフレーバーになっているので、親のセットつきで読み直す。
+      // 読み直しに失敗したら、そのまま失敗にして Shopify に再送してもらう（Webhook の明細だけで進めると、発送フレーバーが空のまま確定してしまう）
+      const [sets, flavors, booked, lines] = await Promise.all([
+        c.getSets(),
+        c.getFlavors(),
+        bookedShipments(),
+        inventoryMode() === 'bundle' ? adminActions.getOrderLines(order.admin_graphql_api_id) : Promise.resolve(undefined),
+      ]);
       const catalog: Catalog = {
         // セットはバリアント ID で引く（商品名では突き合わせない）
         sets: Object.fromEntries(sets.map((s) => [variantGid(s.variantId), { size: s.size, fixedFlavors: s.type === 'omakase' ? s.fixedFlavors : undefined }])),
         flavorTitles: Object.fromEntries(flavors.map((f) => [f.handle, f.title])),
       };
-      // バンドルを展開するモードでは、注文の明細がフレーバーになっているので、親のセットつきで読み直す。
-      // 読み直しに失敗したら、そのまま失敗にして Shopify に再送してもらう（Webhook の明細だけで進めると、発送フレーバーが空のまま確定してしまう）
-      const lines = inventoryMode() === 'bundle' ? await adminActions.getOrderLines(order.admin_graphql_api_id) : undefined;
       const plan = planOrderCreated(order, catalog, lines?.length ? lines : undefined, booked);
       await applyPlan(order.admin_graphql_api_id, plan, adminActions);
       // 繁忙期の出荷上限のために、出荷日ごとの件数を数える（Supabase があるときだけ）

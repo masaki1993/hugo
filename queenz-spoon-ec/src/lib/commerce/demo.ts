@@ -190,6 +190,9 @@ export const demoAdapter: CommerceAdapter = {
   async setBuyer(token) {
     return result(decode(token) ?? newState());
   },
+  async setDeliveryAddress(token) {
+    return result(decode(token) ?? newState());
+  },
   async setDiscountCodes(token, codes) {
     const s = decode(token) ?? newState();
     s.discountCodes = codes.map((c) => c.trim()).filter(Boolean);

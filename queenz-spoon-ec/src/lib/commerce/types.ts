@@ -28,4 +28,6 @@ export interface CommerceAdapter {
   /** ログイン中の会員とカートを結び付ける（チェックアウトで住所帳が使える）。国は日本 */
   setBuyer(token: string, customerAccessToken: string | null): Promise<CartResult>;
   setDiscountCodes(token: string, codes: string[]): Promise<CartResult>;
+  /** カートで選んだ都道府県と郵便番号を、チェックアウトの配送先に先に入れておく（違う県を入れて日付と送料がずれるのを防ぐ） */
+  setDeliveryAddress(token: string, address: { provinceCode: string; zip?: string }): Promise<CartResult>;
 }

@@ -82,6 +82,12 @@ export const shopifyAdapter: CommerceAdapter = {
     const data = await storefront<{ cartBuyerIdentityUpdate: Payload }>(Q.CART_BUYER_IDENTITY_UPDATE, { cartId: token, buyerIdentity });
     return cartResult(data.cartBuyerIdentityUpdate);
   },
+  async setDeliveryAddress(token, address) {
+    // 配送先を1件だけにして選択状態にする（国は日本）。氏名・番地はチェックアウトで入力してもらう
+    const addresses = [{ selected: true, address: { deliveryAddress: { countryCode: 'JP', provinceCode: address.provinceCode, ...(address.zip ? { zip: address.zip } : {}) } } }];
+    const data = await storefront<{ cartDeliveryAddressesReplace: Payload }>(Q.CART_DELIVERY_ADDRESSES_REPLACE, { cartId: token, addresses });
+    return cartResult(data.cartDeliveryAddressesReplace);
+  },
   async setDiscountCodes(token, codes) {
     const data = await storefront<{ cartDiscountCodesUpdate: Payload }>(Q.CART_DISCOUNT_CODES_UPDATE, { cartId: token, discountCodes: codes });
     return cartResult(data.cartDiscountCodesUpdate);
