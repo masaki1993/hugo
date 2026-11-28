@@ -22,9 +22,15 @@ export function verifyShopifyHmac(rawBody: string, hmacHeader: string | null, se
  * - 処理中のまま止まったもの（サーバーが途中で落ちた・時間切れ）は、STALE_MS を過ぎたら次の再送で引き取ってやり直す
  * 本番は Supabase など、複数台で共有できる保存先を使う
  */
+export type ClaimResult = 'claimed' | 'done' | 'processing';
+
 export interface EventStore {
-  /** このイベントを処理してよければ true（初めて、または処理中のまま止まっていた）。完了済み・ほかが処理中なら false */
-  claim(eventId: string): Promise<boolean>;
+  /**
+   * claimed：このイベントを処理してよい（初めて、または処理中のまま止まっていた）
+   * done：処理済み（200 を返して再送を止める）
+   * processing：ほかが処理中（まだ終わっていないので、あとで再送してもらう）
+   */
+  claim(eventId: string): Promise<ClaimResult>;
   /** 処理が終わった印を付ける（以後の再送は重複として扱う） */
   done(eventId: string): Promise<void>;
   /** 処理に失敗したときに記録を消す（Shopify の再送で、もう一度処理できるように） */
@@ -41,9 +47,10 @@ export class MemoryEventStore implements EventStore {
     const now = this.now();
     for (const [k, v] of this.seen) if (now - v.at > this.ttlMs) this.seen.delete(k);
     const cur = this.seen.get(eventId);
-    if (cur && (cur.done || now - cur.at < STALE_MS)) return false;
+    if (cur?.done) return 'done' as const;
+    if (cur && now - cur.at < STALE_MS) return 'processing' as const;
     this.seen.set(eventId, { at: now, done: false });
-    return true;
+    return 'claimed' as const;
   }
   async done(eventId: string) {
     this.seen.set(eventId, { at: this.now(), done: true });
@@ -65,7 +72,7 @@ export class SupabaseEventStore implements EventStore {
   }
   async claim(eventId: string) {
     const res = await this.req('', { method: 'POST', body: JSON.stringify({ event_id: eventId, status: 'processing' }) });
-    if (res.ok) return true;
+    if (res.ok) return 'claimed' as const;
     if (res.status !== 409) throw new Error(`event store ${res.status}`);
     // すでに記録がある。処理中のまま止まっているものだけ引き取る（条件つきの更新なので、同時に届いても1つだけが通る）
     const stale = new Date(Date.now() - STALE_MS).toISOString();
@@ -75,7 +82,13 @@ export class SupabaseEventStore implements EventStore {
       body: JSON.stringify({ claimed_at: new Date().toISOString() }),
     });
     if (!take.ok) throw new Error(`event store ${take.status}`);
-    return ((await take.json()) as unknown[]).length > 0;
+    if (((await take.json()) as unknown[]).length > 0) return 'claimed' as const;
+    // 引き取れなかった：完了済みか、ほかがまだ処理中か
+    const cur = await this.req(`?event_id=eq.${encodeURIComponent(eventId)}&select=status`, { method: 'GET' });
+    if (!cur.ok) throw new Error(`event store ${cur.status}`);
+    const rows = (await cur.json()) as { status: string }[];
+    // 行がない（ちょうど消された）ときは、再送でやり直してもらう
+    return rows[0]?.status === 'done' ? ('done' as const) : ('processing' as const);
   }
   async done(eventId: string) {
     const res = await this.req(`?event_id=eq.${encodeURIComponent(eventId)}`, { method: 'PATCH', body: JSON.stringify({ status: 'done' }) });
@@ -135,7 +148,7 @@ export interface AdminActions {
   /** バンドルを展開した注文の明細を、親のセットつきで読む（INVENTORY_MODE=bundle のとき） */
   getOrderLines(orderGid: string): Promise<OrderLine[]>;
   /** 注文に保存した記録（発送フレーバーと出荷予定日）を読む。キャンセルのときに、注文時点の中身で戻すため */
-  getOrderRecord(orderGid: string): Promise<{ shipped: ShippedSet[]; shipDate: string } | null>;
+  getOrderRecord(orderGid: string): Promise<{ shipped: ShippedSet[]; shipDate: string; inventoryAdjusted?: boolean } | null>;
 }
 
 export interface ShippedSet {
@@ -274,7 +287,11 @@ export function inventoryMode(): 'bundle' | 'webhook' {
 export async function applyPlan(orderGid: string, plan: OrderPlan, admin: AdminActions, mode: 'bundle' | 'webhook' = inventoryMode()) {
   // タグとメタフィールドは別の対象への書き込みなので、同時に送る（Webhook の応答時間を短くする）
   await Promise.all([plan.tags.length ? admin.addTags(orderGid, plan.tags) : null, plan.metafields.length ? admin.setMetafields(orderGid, plan.metafields) : null]);
-  if (mode === 'webhook' && plan.inventory.length) await admin.adjustInventory(plan.inventory, `order ${orderGid}`);
+  if (mode === 'webhook' && plan.inventory.length) {
+    await admin.adjustInventory(plan.inventory, `order ${orderGid}`);
+    // 在庫を減らし終えた印。キャンセルのときは、この印がある注文だけ在庫を戻す（減らしていない在庫を戻さない）
+    await admin.setMetafields(orderGid, [{ namespace: 'custom', key: 'inventory_adjusted', type: 'boolean', value: 'true' }]);
+  }
 }
 
 /** 発送フレーバーの記録から、戻す在庫（フレーバーごとの合計）を求める */
@@ -290,7 +307,7 @@ export function restockFrom(shipped: ShippedSet[]): { handle: string; delta: num
  * （注文のあとでおまかせの中身を入れ替えても、別の味の在庫を戻さない）。
  * 全額キャンセルだけを扱う。一部返金・注文の編集は管理画面で在庫を直す（docs に記載）。
  */
-export async function applyCancel(orderGid: string, shipped: ShippedSet[], admin: AdminActions, mode: 'bundle' | 'webhook' = inventoryMode()) {
+export async function applyCancel(orderGid: string, shipped: ShippedSet[], admin: AdminActions, mode: 'bundle' | 'webhook' = inventoryMode(), inventoryAdjusted = true) {
   const changes = restockFrom(shipped);
-  if (mode === 'webhook' && changes.length) await admin.adjustInventory(changes, `cancel ${orderGid}`);
+  if (mode === 'webhook' && inventoryAdjusted && changes.length) await admin.adjustInventory(changes, `cancel ${orderGid}`);
 }

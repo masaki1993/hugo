@@ -20,6 +20,7 @@ jobs:
           cache-dependency-path: queenz-spoon-ec/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps chromium

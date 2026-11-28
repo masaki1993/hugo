@@ -31,24 +31,26 @@ describe('Webhook の署名', () => {
 describe('Webhook の重複受信', () => {
   it('同じイベント ID は1回しか処理しない。失敗したら取り消して再送で処理できる', async () => {
     const s = new MemoryEventStore();
-    expect(await s.claim('evt-1')).toBe(true);
-    expect(await s.claim('evt-1')).toBe(false);
-    expect(await s.claim('evt-2')).toBe(true);
+    expect(await s.claim('evt-1')).toBe('claimed');
+    expect(await s.claim('evt-1')).toBe('processing');
+    await s.done('evt-1');
+    expect(await s.claim('evt-1')).toBe('done');
+    expect(await s.claim('evt-2')).toBe('claimed');
     await s.release('evt-2');
-    expect(await s.claim('evt-2')).toBe(true);
+    expect(await s.claim('evt-2')).toBe('claimed');
   });
 
   it('処理中のまま止まったイベント（途中で落ちた）は、2分を過ぎたら引き取ってやり直せる。完了したものは引き取らない', async () => {
     let now = 1_000_000;
     const s = new MemoryEventStore(undefined, () => now);
-    expect(await s.claim('evt-crash')).toBe(true);
+    expect(await s.claim('evt-crash')).toBe('claimed');
     now += 30_000;
-    expect(await s.claim('evt-crash')).toBe(false); // まだ処理中かもしれない
+    expect(await s.claim('evt-crash')).toBe('processing'); // まだ処理中かもしれない
     now += 2 * 60_000;
-    expect(await s.claim('evt-crash')).toBe(true); // 止まっていたので引き取る
+    expect(await s.claim('evt-crash')).toBe('claimed'); // 止まっていたので引き取る
     await s.done('evt-crash');
     now += 10 * 60_000;
-    expect(await s.claim('evt-crash')).toBe(false); // 完了済み
+    expect(await s.claim('evt-crash')).toBe('done'); // 完了済み
   });
 });
 

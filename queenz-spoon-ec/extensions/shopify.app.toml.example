@@ -7,11 +7,12 @@ embedded = false
 
 [access_scopes]
 # INVENTORY_MODE=webhook のときは write_inventory, read_locations も
-scopes = "read_orders,write_orders,read_products,read_legal_policies,write_customers,write_cart_transforms"
+scopes = "read_orders,write_orders,read_products,read_inventory,read_legal_policies,write_customers,read_metaobjects,write_cart_transforms"
 
 [webhooks]
 api_version = "2026-10"
 
   [[webhooks.subscriptions]]
-  topics = ["orders/create", "orders/cancelled", "products/update", "inventory_levels/update"]
+  # metaobjects/* は種類の絞り込み（filter）が要ることがある［要検証］。使わないなら外す（お知らせは5分で更新される）
+  topics = ["orders/create", "orders/cancelled", "products/create", "products/update", "products/delete", "inventory_levels/update", "metaobjects/create", "metaobjects/update", "metaobjects/delete"]
   uri = "https://<サイトのURL>/api/webhooks/shopify"

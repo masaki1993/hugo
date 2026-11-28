@@ -1,3 +1,4 @@
+// Storefront API のクエリ。すべて日本のマーケット・日本語で問い合わせる（@inContext）。英語版を足すときは、ここを引数にする。
 // Storefront API のクエリ。メタフィールドの定義は docs/shopify-setup.md を参照。
 // フレーバー：タグ "flavor" の商品。セット：タグ "set" の商品（custom.set_type / custom.set_size / custom.fixed_flavors）。
 
@@ -40,14 +41,14 @@ export const PRODUCT_FRAGMENT = `
 
 export const PRODUCTS_BY_TAG = `
   ${PRODUCT_FRAGMENT}
-  query ProductsByTag($query: String!, $after: String) {
+  query ProductsByTag($query: String!, $after: String) @inContext(country: JP, language: JA) {
     products(first: 100, after: $after, query: $query, sortKey: TITLE) { nodes { ...ProductFields } pageInfo { hasNextPage endCursor } }
   }
 `;
 
 export const PRODUCT_BY_HANDLE = `
   ${PRODUCT_FRAGMENT}
-  query ProductByHandle($handle: String!) {
+  query ProductByHandle($handle: String!) @inContext(country: JP, language: JA) {
     product(handle: $handle) { ...ProductFields }
   }
 `;
@@ -82,29 +83,29 @@ export const CART_FRAGMENT = `
 const CART_PAYLOAD = `cart { ...CartFields } userErrors { field message }`;
 
 export const CART_QUERY = `${PRODUCT_FRAGMENT} ${CART_FRAGMENT}
-  query Cart($id: ID!) { cart(id: $id) { ...CartFields } }`;
+  query Cart($id: ID!) @inContext(country: JP, language: JA) { cart(id: $id) { ...CartFields } }`;
 
 export const CART_CREATE = `${PRODUCT_FRAGMENT} ${CART_FRAGMENT}
-  mutation CartCreate($input: CartInput!) { cartCreate(input: $input) { ${CART_PAYLOAD} } }`;
+  mutation CartCreate($input: CartInput!) @inContext(country: JP, language: JA) { cartCreate(input: $input) { ${CART_PAYLOAD} } }`;
 
 export const CART_LINES_ADD = `${PRODUCT_FRAGMENT} ${CART_FRAGMENT}
-  mutation CartLinesAdd($cartId: ID!, $lines: [CartLineInput!]!) { cartLinesAdd(cartId: $cartId, lines: $lines) { ${CART_PAYLOAD} } }`;
+  mutation CartLinesAdd($cartId: ID!, $lines: [CartLineInput!]!) @inContext(country: JP, language: JA) { cartLinesAdd(cartId: $cartId, lines: $lines) { ${CART_PAYLOAD} } }`;
 
 export const CART_LINES_UPDATE = `${PRODUCT_FRAGMENT} ${CART_FRAGMENT}
-  mutation CartLinesUpdate($cartId: ID!, $lines: [CartLineUpdateInput!]!) { cartLinesUpdate(cartId: $cartId, lines: $lines) { ${CART_PAYLOAD} } }`;
+  mutation CartLinesUpdate($cartId: ID!, $lines: [CartLineUpdateInput!]!) @inContext(country: JP, language: JA) { cartLinesUpdate(cartId: $cartId, lines: $lines) { ${CART_PAYLOAD} } }`;
 
 export const CART_LINES_REMOVE = `${PRODUCT_FRAGMENT} ${CART_FRAGMENT}
-  mutation CartLinesRemove($cartId: ID!, $lineIds: [ID!]!) { cartLinesRemove(cartId: $cartId, lineIds: $lineIds) { ${CART_PAYLOAD} } }`;
+  mutation CartLinesRemove($cartId: ID!, $lineIds: [ID!]!) @inContext(country: JP, language: JA) { cartLinesRemove(cartId: $cartId, lineIds: $lineIds) { ${CART_PAYLOAD} } }`;
 
 export const CART_ATTRIBUTES_UPDATE = `${PRODUCT_FRAGMENT} ${CART_FRAGMENT}
-  mutation CartAttributesUpdate($cartId: ID!, $attributes: [AttributeInput!]!) { cartAttributesUpdate(cartId: $cartId, attributes: $attributes) { ${CART_PAYLOAD} } }`;
+  mutation CartAttributesUpdate($cartId: ID!, $attributes: [AttributeInput!]!) @inContext(country: JP, language: JA) { cartAttributesUpdate(cartId: $cartId, attributes: $attributes) { ${CART_PAYLOAD} } }`;
 
 export const CART_DISCOUNT_CODES_UPDATE = `${PRODUCT_FRAGMENT} ${CART_FRAGMENT}
-  mutation CartDiscountCodesUpdate($cartId: ID!, $discountCodes: [String!]) { cartDiscountCodesUpdate(cartId: $cartId, discountCodes: $discountCodes) { ${CART_PAYLOAD} } }`;
+  mutation CartDiscountCodesUpdate($cartId: ID!, $discountCodes: [String!]) @inContext(country: JP, language: JA) { cartDiscountCodesUpdate(cartId: $cartId, discountCodes: $discountCodes) { ${CART_PAYLOAD} } }`;
 
 export const CART_BUYER_IDENTITY_UPDATE = `${PRODUCT_FRAGMENT} ${CART_FRAGMENT}
-  mutation CartBuyerIdentityUpdate($cartId: ID!, $buyerIdentity: CartBuyerIdentityInput!) { cartBuyerIdentityUpdate(cartId: $cartId, buyerIdentity: $buyerIdentity) { ${CART_PAYLOAD} } }`;
+  mutation CartBuyerIdentityUpdate($cartId: ID!, $buyerIdentity: CartBuyerIdentityInput!) @inContext(country: JP, language: JA) { cartBuyerIdentityUpdate(cartId: $cartId, buyerIdentity: $buyerIdentity) { ${CART_PAYLOAD} } }`;
 
 // 配送先の事前入力（Storefront API 2025-10 以降の cartDeliveryAddressesReplace。［要検証］古い版では cartDeliveryAddressesAdd）
 export const CART_DELIVERY_ADDRESSES_REPLACE = `${PRODUCT_FRAGMENT} ${CART_FRAGMENT}
-  mutation CartDeliveryAddressesReplace($cartId: ID!, $addresses: [CartSelectableAddressInput!]!) { cartDeliveryAddressesReplace(cartId: $cartId, addresses: $addresses) { ${CART_PAYLOAD} } }`;
+  mutation CartDeliveryAddressesReplace($cartId: ID!, $addresses: [CartSelectableAddressInput!]!) @inContext(country: JP, language: JA) { cartDeliveryAddressesReplace(cartId: $cartId, addresses: $addresses) { ${CART_PAYLOAD} } }`;

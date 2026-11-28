@@ -8,7 +8,7 @@ import { MemoryEventStore, SupabaseEventStore, applyCancel, applyPlan, inventory
 import { adminActions } from '@/lib/shopify/admin';
 import { commerce } from '@/lib/commerce';
 import { CATALOG_TAG } from '@/lib/commerce/shopify';
-import { bookedShipments, countShipment } from '@/lib/booked';
+import { bookedShipments, recordShipment, removeShipment } from '@/lib/booked';
 
 export const runtime = 'nodejs';
 
@@ -50,18 +50,20 @@ export async function POST(req: Request) {
     console.error('INVENTORY_MODE=webhook には SUPABASE_URL と SUPABASE_SERVICE_ROLE_KEY が必要です（Webhook を処理していません）');
     return NextResponse.json({ error: 'durable event store required' }, { status: 500 });
   }
-  if (!(await store.claim(eventKey))) {
-    // 重複して届いたイベントは、何もせず 200 を返す（Shopify の再送を止める）
-    return NextResponse.json({ ok: true, duplicate: true });
-  }
+  const claim = await store.claim(eventKey);
+  // 処理済みのイベントは、何もせず 200 を返す（Shopify の再送を止める）
+  if (claim === 'done') return NextResponse.json({ ok: true, duplicate: true });
+  // ほかがまだ処理中（最初の処理が5秒を超えて、再送が届いた）。200 を返すと再送が止まり、最初の処理が失敗したときに取りこぼすので、
+  // 503 を返してあとでもう一度送ってもらう（そのときには完了しているか、止まっていれば引き取る）
+  if (claim === 'processing') return NextResponse.json({ error: 'still processing' }, { status: 503, headers: { 'Retry-After': '120' } });
   if (topic === 'orders/cancelled') {
     try {
       const order = JSON.parse(raw) as WebhookOrder;
       // 注文時点の記録（発送フレーバーと出荷予定日）を読んで、その数だけ戻す
       const record = await adminActions.getOrderRecord(order.admin_graphql_api_id);
       if (record) {
-        await applyCancel(order.admin_graphql_api_id, record.shipped, adminActions);
-        if (record.shipDate) await countShipment(record.shipDate, -1).catch((e) => console.error('countShipment failed', e));
+        await applyCancel(order.admin_graphql_api_id, record.shipped, adminActions, inventoryMode(), record.inventoryAdjusted === true);
+        await removeShipment(order.admin_graphql_api_id).catch((e) => console.error('removeShipment failed', e));
       }
       await store.done(eventKey);
       return NextResponse.json({ ok: true, cancelled: true, restocked: record ? record.shipped.length : 0 });
@@ -92,7 +94,7 @@ export async function POST(req: Request) {
       const plan = planOrderCreated(order, catalog, lines?.length ? lines : undefined, booked);
       await applyPlan(order.admin_graphql_api_id, plan, adminActions);
       // 繁忙期の出荷上限のために、出荷日ごとの件数を数える（Supabase があるときだけ）
-      await countShipment(plan.shipDate).catch((e) => console.error('countShipment failed', e));
+      await recordShipment(order.admin_graphql_api_id, plan.shipDate).catch((e) => console.error('recordShipment failed', e));
       await store.done(eventKey);
       return NextResponse.json({ ok: true, tags: plan.tags, shipDate: plan.shipDate });
     } catch (e) {

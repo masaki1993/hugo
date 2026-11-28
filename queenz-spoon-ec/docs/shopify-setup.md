@@ -17,7 +17,8 @@
 ### Admin API のアプリ［要検証：Phase 0 で最新の公式ドキュメントを確認］
 - **管理画面で作るカスタムアプリ**（設定 → アプリと販売チャネル → アプリを開発）：固定のトークン（`shpat_…`）を `SHOPIFY_ADMIN_TOKEN` に入れる。新規作成ができないストアでは次の方法を使う
 - **Dev Dashboard のアプリ**：クライアント ID とシークレットを `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` に入れる。`src/lib/shopify/admin.ts` がクライアント資格情報でトークン（24時間有効）を取り、期限前に取り直す
-- スコープ：`read_orders`, `write_orders`, `read_products`, `read_legal_policies`（特商法の表記）, `write_customers`（メールマガジンの登録）。`INVENTORY_MODE=webhook` にするなら `write_inventory`, `read_locations` も
+- スコープ（`extensions/shopify.app.toml.example` と同じ）：`read_orders`, `write_orders`, `read_products`, `read_inventory`（在庫の Webhook `inventory_levels/update` の購読に必要）, `read_legal_policies`（特商法の表記）, `write_customers`（メールマガジンの登録）, `read_metaobjects`（お知らせの更新の Webhook）, `write_cart_transforms`（Cart Transform を使う場合）。`INVENTORY_MODE=webhook` にするなら `write_inventory`, `read_locations` も
+- Webhook のトピック：`orders/create`, `orders/cancelled`, `products/create`, `products/update`, `products/delete`, `inventory_levels/update`, `metaobjects/create`, `metaobjects/update`, `metaobjects/delete`（メタオブジェクトのトピックは種類の絞り込みが要ることがある［要検証］）
 - Admin API のトークンとシークレットはサーバー側（Vercel の環境変数）にだけ置き、`NEXT_PUBLIC_` を付けない
 - 注文の Webhook には顧客の住所などが入るため、Dev Dashboard のアプリでは「保護対象の顧客データ」へのアクセス申請が必要になる場合がある［要検証］。このアプリが使うのは `province_code`・`zip`・注文属性・明細だけ
 
@@ -89,11 +90,9 @@
 -- status: processing（処理中）→ done（完了）。処理中のまま2分を過ぎたものは、次の再送で引き取ってやり直す
 create table webhook_events (event_id text primary key, status text not null default 'processing', claimed_at timestamptz not null default now());
 
--- 繁忙期の「1日あたりの出荷上限」のための、出荷日ごとの件数
-create table shipments_by_day (ship_date date primary key, count int not null default 0);
-create function increment_shipment(d date, n int default 1) returns void language sql as
-  $$ insert into shipments_by_day (ship_date, count) values (d, greatest(n, 0))
-     on conflict (ship_date) do update set count = greatest(shipments_by_day.count + n, 0) $$;
+-- 繁忙期の「1日あたりの出荷上限」のための出荷予定。注文ごとに1行なので、同じ Webhook を何度処理しても件数は増えない
+create table shipments (order_id text primary key, ship_date date not null);
+create view shipments_by_day as select ship_date, count(*)::int as count from shipments group by ship_date;
 ```
 `SUPABASE_URL` と `SUPABASE_SERVICE_ROLE_KEY` を入れると有効になります。入れない場合、重複判定はメモリ内、出荷上限は「上限なし」として動きます（配送日時アプリ側で上限を扱える場合は不要）。注文・顧客の正本は Supabase に持たせません。
 
@@ -160,7 +159,27 @@ create function increment_shipment(d date, n int default 1) returns void languag
 | レビュー | レビューアプリ | Storefront API かメタフィールドで表示できる | 写真つき | | |
 | バックアップ | バックアップアプリ | 商品・メタオブジェクト・注文を復元できる | 日次 | | |
 
-決め方：必須をすべて満たす候補のうち、月額と運用の手間が小さいもの。自前の実装（このリポジトリのカート）で足りる用途は、アプリを入れない。
+必須をすべて満たした候補が複数あるときは、仕様 11章の重みで点を付ける（各項目 0〜5 点 × 重み。定期便に関する観点は対象外）。
+
+| 評価項目 | 重み | 見るところ |
+|---|---|---|
+| 必須要件を標準機能で満たすか（日時指定、休業日、締め時刻、離島除外など） | 25% | 上の表の「必須の確認」 |
+| ヘッドレス対応（Storefront API・カート属性で動くか、テーマに依存しないか） | 20% | 開発ストアで、このリポジトリのカートから注文して確かめる |
+| 他アプリとの併用（冷凍配送＋日時指定、バンドル・Cart Transform との互換性） | 20% | 選べるセットの注文で、明細と在庫が崩れないか |
+| API・Webhook の公開範囲（自作部分から操作できるか） | 15% | 注文属性・メタフィールドを読み書きできるか |
+| 日本語サポートと国内実績 | 10% | 管理画面・問い合わせ窓口が日本語か |
+| 月額費用・手数料 | 10% | 月額、注文ごとの手数料 |
+
+自前の実装（このリポジトリのカート）で足りる用途は、アプリを入れない。
+
+### Shopify プランの判断（仕様 11章）
+通常プラン（Basic / Grow / Advanced）で始める。次のどれかが必要になったら Plus を検討する。
+
+| きっかけ | このリポジトリでの扱い | Phase 0 で決めること |
+|---|---|---|
+| チェックアウトの画面の中で、配送日時やギフトを入力させたい（チェックアウト UI 拡張） | カートで入力して注文属性で渡しているので、いまは不要 | チェックアウトで別の県に変えた注文が多いなら検討（`delivery-check` タグの件数で見る） |
+| 自社専用アプリで Shopify Functions（カート変換・チェックアウト検証）を使いたい | 選べるセットの在庫引当に Cart Transform を使う（`INVENTORY_MODE=bundle`）。使えないプランなら `INVENTORY_MODE=webhook` で動く | 契約するプランで、カスタムアプリの Functions が使えるか［要検証］ |
+| 注文が増え、決済手数料の差が Plus の月額を上回る | — | 月の売上と手数料率から、損益分岐を計算する |
 
 ## 9. Phase 0 で確かめること（このリポジトリの［要検証］）
 - [ ] Storefront API：商品・メタフィールド・在庫数が読める／カートの作成・属性・クーポンが通る（`src/lib/shopify/queries.ts`）
@@ -190,3 +209,6 @@ create function increment_shipment(d date, n int default 1) returns void languag
 - [ ] Webhook を処理の途中で止めた場合（関数の時間切れを想定）に、2分後の再送で処理し直されるか（`webhook_events.status` が `processing` → `done`）
 - [ ] Customer Account API の URL の版を `SHOPIFY_API_VERSION` に固定している（`src/lib/customer.ts` の `customerApiUrl`）。その版で注文の項目（`ORDER_FIELDS`）が通るか
 - [ ] 注文履歴が21件以上ある会員で、「前の注文を見る」で続きが出るか
+- [ ] カートの割引額は、Shopify が返す割引の割り当て（`discountAllocations`）の合計で表示している。カート全体のクーポン・商品ごとの割引・送料無料クーポンのそれぞれで、表示とチェックアウトの金額が合うか（`src/lib/shopify/map.ts`）
+- [ ] 最初の処理が終わる前に同じ Webhook が再送された場合に 503 を返す。Shopify が時間をおいて再送し、最終的に 200（処理済み）になるか
+- [ ] Storefront API の問い合わせに `@inContext(country: JP, language: JA)` を付けている。日本のマーケットの価格・在庫が返るか

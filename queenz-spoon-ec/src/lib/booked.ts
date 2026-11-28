@@ -2,10 +2,13 @@
 // 配送日時アプリが上限を扱えない場合の自作分。Supabase（任意）に出荷日ごとの件数を持つ。
 // Supabase がなければ空（上限なしとして動く）。注文・顧客の正本は持たない。
 //
-//   create table shipments_by_day (ship_date date primary key, count int not null default 0);
-//   create function increment_shipment(d date, n int default 1) returns void language sql as
-//     $$ insert into shipments_by_day (ship_date, count) values (d, greatest(n, 0))
-//        on conflict (ship_date) do update set count = greatest(shipments_by_day.count + n, 0) $$;
+// 注文ごとに1行（注文 ID が主キー）で持つので、同じ注文の Webhook を何度処理しても件数は増えない。
+//
+//   create table shipments (order_id text primary key, ship_date date not null);
+//   create view shipments_by_day as select ship_date, count(*)::int as count from shipments group by ship_date;
+//
+// 上限は「目安」：カートで日付を選んでから注文が確定するまでの間は枠を押さえないので、同時の注文で上限を少し超えることがある。
+// 超えた注文は Webhook が delivery-check タグを付けるので、出荷担当が調整する。
 
 import { deliveryRules, tokyoNow } from './delivery';
 
@@ -32,11 +35,20 @@ export async function bookedShipments(): Promise<Record<string, number>> {
   }
 }
 
-/** 出荷日の件数を増減する（注文で +1、キャンセルで −1） */
-export async function countShipment(shipDate: string, delta: 1 | -1 = 1): Promise<void> {
+async function write(path: string, init: RequestInit & { prefer?: string }): Promise<void> {
   const c = cfg();
   if (!c) return;
-  const res = await fetch(`${c.url}/rest/v1/rpc/increment_shipment`, { method: 'POST', headers: { apikey: c.key, Authorization: `Bearer ${c.key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ d: shipDate, n: delta }), signal: AbortSignal.timeout(3000) });
+  const res = await fetch(`${c.url}/rest/v1/shipments${path}`, { ...init, headers: { apikey: c.key, Authorization: `Bearer ${c.key}`, 'Content-Type': 'application/json', Prefer: init.prefer ?? 'return=minimal' }, signal: AbortSignal.timeout(3000) });
   // 記録に失敗したら知らせる（気づかないまま繁忙期の上限がずれないように）
   if (!res.ok) throw new Error(`出荷件数を記録できませんでした（${res.status}）`);
+}
+
+/** 注文の出荷日を記録する。同じ注文をもう一度記録しても、件数は増えない */
+export async function recordShipment(orderId: string, shipDate: string): Promise<void> {
+  await write('?on_conflict=order_id', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: JSON.stringify({ order_id: orderId, ship_date: shipDate }) });
+}
+
+/** キャンセルされた注文を、件数から外す */
+export async function removeShipment(orderId: string): Promise<void> {
+  await write(`?order_id=eq.${encodeURIComponent(orderId)}`, { method: 'DELETE' });
 }

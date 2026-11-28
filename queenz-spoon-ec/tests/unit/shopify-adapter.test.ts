@@ -112,16 +112,26 @@ describe('Shopify アダプター', () => {
     expect(v[1]).toEqual({ cartId: 'c', addresses: [{ selected: true, address: { deliveryAddress: { countryCode: 'JP', provinceCode: 'JP-01' } } }] });
   });
 
-  it('読み込みは、混雑（430）・一時的な失敗（5xx）のときに1回だけやり直す。書き込みはやり直さない', async () => {
+  it('読み込みは、一時的な失敗（5xx）のときに1回だけやり直す。430（ボット対策）と書き込みはやり直さない', async () => {
     const { storefront } = await import('@/lib/shopify/storefront');
     const { CART_LINES_ADD } = await import('@/lib/shopify/queries');
     let n = 0;
-    vi.stubGlobal('fetch', vi.fn(async () => (++n === 1 ? new Response('busy', { status: 430 }) : new Response(JSON.stringify({ data: { ok: true } })))));
+    let first = 503;
+    vi.stubGlobal('fetch', vi.fn(async () => (++n === 1 ? new Response('busy', { status: first }) : new Response(JSON.stringify({ data: { ok: true } })))));
     expect(await storefront('query { shop { name } }')).toEqual({ ok: true });
     expect(n).toBe(2);
     n = 0;
-    await expect(storefront(CART_LINES_ADD, {})).rejects.toThrow(/430/);
+    await expect(storefront(CART_LINES_ADD, {})).rejects.toThrow(/503/);
     expect(n).toBe(1);
+    n = 0;
+    first = 430;
+    await expect(storefront('query { shop { name } }')).rejects.toThrow(/430/);
+    expect(n).toBe(1);
+  });
+
+  it('すべての問い合わせを、日本のマーケット・日本語で行う（@inContext）', async () => {
+    const Q = await import('@/lib/shopify/queries');
+    for (const [name, q] of Object.entries(Q)) if (/^[A-Z_]+$/.test(name) && /\b(query|mutation) \w+\(/.test(q as string)) expect(q, name).toContain('@inContext(country: JP, language: JA)');
   });
 
   it('おまかせセットは、入っているフレーバーの在庫が足りなければ「在庫なし」。set_type の入れ忘れも売らない', async () => {

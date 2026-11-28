@@ -237,7 +237,11 @@ export async function checkout(input: { delivery: DeliveryInput; gift: GiftSelec
     session = await refreshSession(session);
     if (session) jar.set(SESSION_COOKIE, sealSession(session), { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30 });
   }
-  finalToken = (await commerce().setBuyer(finalToken, session?.kind === 'shopify' ? (session.accessToken ?? null) : null).catch(() => ({ token: finalToken }))).token;
+  finalToken = (await commerce().setBuyer(finalToken, session?.kind === 'shopify' ? (session.accessToken ?? null) : null).catch((e) => {
+    // 結び付けに失敗しても手続きは止めない（ゲストとしてチェックアウトに進む）。原因は残す
+    console.error('setBuyer failed', e);
+    return { token: finalToken };
+  })).token;
   // カートで選んだ都道府県と郵便番号を、チェックアウトの配送先に先に入れておく。失敗しても手続きは止めない（注文後の確認タグで拾う）
   const provinceCode = codeFromPrefecture(input.delivery.prefecture);
   if (provinceCode) {

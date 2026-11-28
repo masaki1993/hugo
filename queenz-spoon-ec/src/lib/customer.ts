@@ -57,6 +57,27 @@ export function sealSession(s: Session): string {
   return [iv, cipher.getAuthTag(), body].map((b) => b.toString('base64url')).join('.');
 }
 
+/** 文字列を同じ方法で暗号化する（ID トークンにはメールアドレスが入っているので、Cookie に平文で置かない） */
+export function sealText(text: string): string {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key(), iv);
+  const body = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
+  return [iv, cipher.getAuthTag(), body].map((b) => b.toString('base64url')).join('.');
+}
+
+export function openText(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  const [iv, tag, body] = value.split('.');
+  if (!iv || !tag || !body) return undefined;
+  try {
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key(), Buffer.from(iv, 'base64url'));
+    decipher.setAuthTag(Buffer.from(tag, 'base64url'));
+    return Buffer.concat([decipher.update(Buffer.from(body, 'base64url')), decipher.final()]).toString('utf8');
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Cookie の値からセッションを取り出す。復号できなければ（書き換えられていれば）null。
  * - Shopify モードではデモ用のセッションを受け付けない

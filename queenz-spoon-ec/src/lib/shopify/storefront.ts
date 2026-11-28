@@ -6,7 +6,7 @@ import { apiVersion } from './version';
 import { clientIp } from '../request';
 
 /** Shopify の応答を待つ上限。これを超えたら失敗にする（ページや Webhook が止まったままにならないように） */
-const TIMEOUT_MS = 8000;
+const TIMEOUT_MS = 5000;
 
 export class ShopifyError extends Error {
   constructor(message: string, public details?: unknown) {
@@ -27,7 +27,7 @@ export async function storefront<T>(query: string, variables: Record<string, unk
   const privateToken = process.env.SHOPIFY_STOREFRONT_PRIVATE_TOKEN;
   // キャッシュする読み込み（商品一覧）には IP を付けない（付けると人ごとに別のキャッシュになり、ページも静的にできない）
   const buyerIp = privateToken && !opts.revalidate ? await clientIp() : null;
-  // 読み込み（query）は、混雑（430）やサーバー側の一時的な失敗（5xx）・時間切れのときに1回だけやり直す。書き込み（mutation）は二重に実行しないよう、やり直さない
+  // 読み込み（query）は、サーバー側の一時的な失敗（5xx）・時間切れのときに1回だけやり直す。書き込み（mutation）は二重に実行しないよう、やり直さない
   const retryable = !/^\s*(\$\{|fragment[\s\S]*?)?\s*mutation\b/.test(query) && !/\bmutation\s+\w*\s*\(/.test(query);
   const call = () => fetch(`https://${cfg.domain}/api/${cfg.version}/graphql.json`, {
     method: 'POST',
@@ -44,7 +44,8 @@ export async function storefront<T>(query: string, variables: Record<string, unk
   let res: Response;
   try {
     res = await call();
-    if (retryable && (res.status === 430 || res.status >= 500)) {
+    // 430（ボット対策）はすぐにやり直しても通らないので、やり直さない
+    if (retryable && res.status >= 500) {
       await new Promise((r) => setTimeout(r, 300));
       res = await call();
     }

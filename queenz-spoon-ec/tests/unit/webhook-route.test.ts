@@ -14,6 +14,7 @@ const product = (handle: string, tags: string[], metafields: { key: string; valu
 
 let adminBodies: { query: string; variables: Record<string, unknown> }[] = [];
 let failLines = false;
+let adjusted = true;
 
 function request(topic: string, payload: unknown, eventId: string, secret = SECRET) {
   const body = JSON.stringify(payload);
@@ -31,6 +32,7 @@ const order = {
 beforeEach(() => {
   adminBodies = [];
   failLines = false;
+  adjusted = true;
   revalidateTag.mockClear();
   Object.assign(process.env, { SHOPIFY_STORE_DOMAIN: 't.myshopify.com', SHOPIFY_STOREFRONT_TOKEN: 'pub', SHOPIFY_ADMIN_TOKEN: 'shpat_x', SHOPIFY_WEBHOOK_SECRET: SECRET });
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
@@ -41,7 +43,7 @@ beforeEach(() => {
         if (failLines) return new Response(JSON.stringify({ errors: [{ message: 'throttled' }] }), { status: 200 });
         return new Response(JSON.stringify({ data: { order: { lineItems: { nodes: [{ title: 'クイーンズミルク', quantity: 6, variant: { id: 'gid://shopify/ProductVariant/milk', product: { handle: 'milk' } }, customAttributes: [], lineItemGroup: { id: 'g1', title: '選べる6個セット', variantId: 'gid://shopify/ProductVariant/8101', quantity: 1 } }] } } } }));
       }
-      if (body.query.includes('shipped_flavors')) return new Response(JSON.stringify({ data: { order: { shipped: { value: JSON.stringify([{ line: '選べる6個セット', variantId: 'v', quantity: 1, flavors: [{ handle: 'milk', title: 'クイーンズミルク', quantity: 6 }] }]) }, shipDate: { value: '2027-02-09' } } } }));
+      if (body.query.includes('shipped_flavors')) return new Response(JSON.stringify({ data: { order: { shipped: { value: JSON.stringify([{ line: '選べる6個セット', variantId: 'v', quantity: 1, flavors: [{ handle: 'milk', title: 'クイーンズミルク', quantity: 6 }] }]) }, shipDate: { value: '2027-02-09' }, adjusted: adjusted ? { value: 'true' } : null } } }));
       if (body.query.includes('products(')) return new Response(JSON.stringify({ data: { products: { nodes: [{ handle: 'milk', variants: { nodes: [{ inventoryItem: { id: 'gid://shopify/InventoryItem/1' } }] } }] } } }));
       const key = ['tagsAdd', 'metafieldsSet', 'inventoryAdjustQuantities'].find((k) => body.query.includes(k))!;
       return new Response(JSON.stringify({ data: { [key]: { userErrors: [] } } }));
@@ -106,6 +108,34 @@ describe('Webhook の受け口（/api/webhooks/shopify）', () => {
     const again = adminBodies.filter((b) => b.query.includes('inventoryAdjustQuantities'));
     expect(again).toHaveLength(2);
     expect(again[1].variables.idempotencyKey).toBe(key1);
+  });
+
+  it('キャンセル：在庫を減らした印のない注文（減らす前に失敗した・作成より先に届いた）では、在庫を戻さない', async () => {
+    process.env.INVENTORY_MODE = 'webhook';
+    process.env.SHOPIFY_LOCATION_ID = 'gid://shopify/Location/1';
+    adjusted = false;
+    const { POST } = await import('@/app/api/webhooks/shopify/route');
+    expect((await POST(request('orders/cancelled', order, 'evt-cancel-noadj'))).status).toBe(200);
+    expect(adminBodies.some((b) => b.query.includes('inventoryAdjustQuantities'))).toBe(false);
+  });
+
+  it('注文作成：webhook モードでは、在庫を減らしたあとに「減らした」印を注文に残す', async () => {
+    process.env.INVENTORY_MODE = 'webhook';
+    process.env.SHOPIFY_LOCATION_ID = 'gid://shopify/Location/1';
+    const { POST } = await import('@/app/api/webhooks/shopify/route');
+    expect((await POST(request('orders/create', { ...order, line_items: [{ title: '選べる6個セット', quantity: 1, variant_id: 8101, properties: [{ name: '_bundle_flavors', value: '[{"handle":"milk","quantity":6}]' }] }] }, 'evt-adj-1'))).status).toBe(200);
+    const i = adminBodies.findIndex((b) => b.query.includes('inventoryAdjustQuantities'));
+    const marker = adminBodies.findIndex((b) => b.query.includes('metafieldsSet') && JSON.stringify(b.variables).includes('inventory_adjusted'));
+    expect(i).toBeGreaterThan(-1);
+    expect(marker).toBeGreaterThan(i);
+  });
+
+  it('最初の処理が終わる前に同じ Webhook が届いたら、503 で再送を頼む（200 で止めると、最初が失敗したときに取りこぼす）', async () => {
+    const { POST } = await import('@/app/api/webhooks/shopify/route');
+    const both = await Promise.all([POST(request('orders/create', order, 'evt-race-1')), POST(request('orders/create', order, 'evt-race-1'))]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 503]);
+    // 終わったあとの再送は、処理済みとして 200
+    expect(await (await POST(request('orders/create', order, 'evt-race-1'))).json()).toMatchObject({ duplicate: true });
   });
 
   it('同じイベント ID でも、トピックが違えば別のものとして処理する。扱わないトピックは記録しない', async () => {

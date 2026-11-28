@@ -21,8 +21,14 @@ export function PurchasePanel({ set, flavors }: { set: SetProduct; flavors: Flav
     setPicks((p) => {
       const f = flavors.find((x) => x.handle === handle)!;
       if (d > 0 && picked >= set.size) return p;
-      return { ...p, [handle]: Math.max(0, Math.min((p[handle] ?? 0) + d, maxPickable(f, set))) };
+      return { ...p, [handle]: Math.max(0, Math.min((p[handle] ?? 0) + d, maxPickable(f, set, quantity))) };
     });
+  };
+
+  /** セットの数を変えたら、在庫に収まるように選んだ数を合わせ直す */
+  const changeQuantity = (q: number) => {
+    setQuantity(q);
+    setPicks((p) => Object.fromEntries(Object.entries(p).map(([handle, n]) => [handle, Math.min(n, maxPickable(flavors.find((x) => x.handle === handle)!, set, q))])));
   };
 
   const ready = set.type === 'omakase' ? set.available : remaining === 0;
@@ -53,7 +59,7 @@ export function PurchasePanel({ set, flavors }: { set: SetProduct; flavors: Flav
           <ul className="mt-3 divide-y divide-line border border-line bg-white" role="list">
             {flavors.map((f) => {
               const q = picks[f.handle] ?? 0;
-              const max = maxPickable(f, set);
+              const max = maxPickable(f, set, quantity);
               return (
                 <li key={f.handle} className="flex items-center gap-3 p-3" data-testid={`pick-${f.handle}`}>
                   <span className="h-3 w-3 flex-shrink-0 rounded-full" style={{ background: f.color }} aria-hidden="true" />
@@ -76,9 +82,9 @@ export function PurchasePanel({ set, flavors }: { set: SetProduct; flavors: Flav
       <div className="flex items-center gap-4">
         <span id="qty-label" className="text-sm">数量</span>
         <div className="flex items-center" role="group" aria-labelledby="qty-label">
-          <button type="button" className="grid h-11 w-11 place-items-center border border-line bg-white text-xl disabled:opacity-30" onClick={() => setQuantity((q) => Math.max(1, q - 1))} disabled={quantity <= 1} aria-label="数量を1つ減らす">−</button>
+          <button type="button" className="grid h-11 w-11 place-items-center border border-line bg-white text-xl disabled:opacity-30" onClick={() => changeQuantity(Math.max(1, quantity - 1))} disabled={quantity <= 1} aria-label="数量を1つ減らす">−</button>
           <output className="grid h-11 w-14 place-items-center border-y border-line bg-white tabular-nums" data-testid="qty" aria-live="polite">{quantity}</output>
-          <button type="button" className="grid h-11 w-11 place-items-center border border-line bg-white text-xl disabled:opacity-30" onClick={() => setQuantity((q) => Math.min(10, q + 1))} disabled={quantity >= 10} aria-label="数量を1つ増やす">＋</button>
+          <button type="button" className="grid h-11 w-11 place-items-center border border-line bg-white text-xl disabled:opacity-30" onClick={() => changeQuantity(Math.min(10, quantity + 1))} disabled={quantity >= 10} aria-label="数量を1つ増やす">＋</button>
         </div>
       </div>
 

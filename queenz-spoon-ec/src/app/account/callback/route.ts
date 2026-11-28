@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { ID_TOKEN_COOKIE, PKCE_COOKIE, SESSION_COOKIE, exchangeCode, nonceMatches, sealSession } from '@/lib/customer';
+import { ID_TOKEN_COOKIE, PKCE_COOKIE, SESSION_COOKIE, exchangeCode, nonceMatches, sealSession, sealText } from '@/lib/customer';
 
 const cookie = { httpOnly: true, secure: true, sameSite: 'lax' as const, path: '/' };
 
@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
     const res = NextResponse.redirect(new URL('/account', origin));
     // Cookie は30日。アクセストークン（約1時間）は middleware がリフレッシュトークンで取り直す
     res.cookies.set(SESSION_COOKIE, sealSession(session), { ...cookie, maxAge: 60 * 60 * 24 * 30 });
-    if (idToken) res.cookies.set(ID_TOKEN_COOKIE, idToken, { ...cookie, maxAge: 60 * 60 * 24 * 30 });
+    if (idToken) res.cookies.set(ID_TOKEN_COOKIE, sealText(idToken), { ...cookie, maxAge: 60 * 60 * 24 * 30 });
     res.cookies.set(PKCE_COOKIE, '', { path: '/account', maxAge: 0 });
     return res;
   } catch (e) {

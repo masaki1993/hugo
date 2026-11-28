@@ -58,8 +58,8 @@ const itemId: Record<string, string> = {};
 
 export const adminActions: AdminActions = {
   async getOrderRecord(orderGid) {
-    const d = await admin<{ order: { shipped: { value: string } | null; shipDate: { value: string } | null } | null }>(
-      `query($id: ID!) { order(id: $id) { shipped: metafield(namespace: "custom", key: "shipped_flavors") { value } shipDate: metafield(namespace: "custom", key: "ship_date") { value } } }`,
+    const d = await admin<{ order: { shipped: { value: string } | null; shipDate: { value: string } | null; adjusted: { value: string } | null } | null }>(
+      `query($id: ID!) { order(id: $id) { shipped: metafield(namespace: "custom", key: "shipped_flavors") { value } shipDate: metafield(namespace: "custom", key: "ship_date") { value } adjusted: metafield(namespace: "custom", key: "inventory_adjusted") { value } } }`,
       { id: orderGid },
     );
     if (!d.order) return null;
@@ -69,7 +69,7 @@ export const adminActions: AdminActions = {
     } catch {
       shipped = [];
     }
-    return { shipped, shipDate: d.order.shipDate?.value ?? '' };
+    return { shipped, shipDate: d.order.shipDate?.value ?? '', inventoryAdjusted: d.order.adjusted?.value === 'true' };
   },
   /** バンドルを展開した注文では、明細がフレーバー（構成品）になる。親のセット（lineItemGroup）つきで読む */
   async getOrderLines(orderGid) {

@@ -245,3 +245,20 @@ test('応答ヘッダー：CSP・HSTS・フレーム禁止などが付く。サ�
   // デモモードは検索に載せない
   expect(await (await request.get('/robots.txt')).text()).toContain('Disallow: /');
 });
+
+test('ギフト包装：選んだ時点で合計に入り、手続きに進んでも金額が変わらない', async ({ page }) => {
+  await page.goto('/products/gift-6');
+  await page.getByRole('button', { name: 'カートに追加する' }).click();
+  await expect(page).toHaveURL(/\/cart$/);
+  await saveTokyo(page);
+  const yenOf = async (id: string) => Number((await page.getByTestId(id).innerText()).replace(/[^\d]/g, ''));
+  const before = await yenOf('total');
+  await page.getByLabel('包装', { exact: true }).selectOption('standard');
+  // まだ保存していなくても、包装料（1セット 330円）が合計に入る
+  await expect(page.getByTestId('wrap-pending')).toContainText('330');
+  expect(await yenOf('total')).toBe(before + 330);
+  await page.getByRole('button', { name: 'ギフトの指定を保存' }).click();
+  // 保存すると包装がカートの行になり、「あとで追加」の表示は消える。合計は同じ
+  await expect(page.getByTestId('wrap-pending')).toHaveCount(0);
+  expect(await yenOf('total')).toBe(before + 330);
+});

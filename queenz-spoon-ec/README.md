@@ -27,6 +27,7 @@
 ```bash
 npm install
 npm run dev          # http://localhost:3000（デモモード）
+npm run lint         # ESLint（Next.js の推奨設定）
 npm test             # ユニットテスト（Vitest）
 npm run build && npm run e2e   # E2E（Playwright。ビルドしたものを起動して検証）
 npm run typecheck
@@ -54,7 +55,7 @@ npm run typecheck
 | 5 コンテンツ管理（お知らせをメタオブジェクトで） | ✅ お知らせは実装済み（登録がなければリポジトリの内容）。よくある質問・スライド・休業日は定義と移行の順番を文書化 | `src/lib/content.ts`, docs/shopify-setup.md 8章 |
 | 7 セキュリティ：応答ヘッダー（CSP・HSTS・フレーム禁止など）、Server Actions の引数の検査、操作の回数制限、プライベートトークン＋買い物客の IP | ✅ | `next.config.ts`, `src/app/actions.ts`, `src/lib/request.ts`, `src/lib/shopify/storefront.ts` |
 | 7 表示速度・SEO：トップ・商品・案内ページは作り置きして配信（商品は60秒／Webhook で更新）、画像は CDN で幅ごとに縮小、サイトマップ・robots・商品の構造化データ、エラー画面 | ✅ | `src/components/HeaderLive.tsx`, `src/components/Media.tsx`, `src/app/sitemap.ts`, `src/app/error.tsx` |
-| 9 自動テスト | ✅ ユニット88件・E2E 82件（定期便を除く）＋開発ストア用の2件（ふだんはスキップ） | `tests/` |
+| 9 自動テスト | ✅ ユニット92件・E2E 84件（定期便を除く）＋開発ストア用の2件（ふだんはスキップ） | `tests/` |
 
 ## 自動テスト（仕様 9章）
 
@@ -102,5 +103,5 @@ tests/unit, tests/e2e
 ## 置き場所と CI
 
 このフォルダは `masaki1993/hugo` リポジトリの中にあります（ホームページのプロトタイプ `queenz-spoon/` と同じリポジトリ）。
-CI はリポジトリ直下の `.github/workflows/queenz-spoon-ec.yml` で、このフォルダが変わったときだけ型チェック・ユニットテスト・ビルド・E2E を実行します。
+CI はリポジトリ直下の `.github/workflows/queenz-spoon-ec.yml` で、このフォルダが変わったときだけ型チェック・ESLint・ユニットテスト・ビルド・E2E を実行します。
 独立したリポジトリに移すときは、このフォルダをそのままコピーし、ワークフローの `working-directory` を外してください。

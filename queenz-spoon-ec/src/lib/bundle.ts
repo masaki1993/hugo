@@ -45,7 +45,8 @@ export function omakaseAvailable(set: SetProduct, flavors: Flavor[], setQuantity
 }
 
 /** 選べるセットで、1つのフレーバーを最大いくつまで選べるか（在庫とセットの大きさの小さいほう） */
-export function maxPickable(flavor: Flavor, set: SetProduct): number {
+/** 1セットの中で選べる上限。セットを複数買うときは、在庫をセットの数で割る（2セットなら、1セットあたり在庫の半分まで） */
+export function maxPickable(flavor: Flavor, set: SetProduct, setQuantity = 1): number {
   if (!flavor.available) return 0;
-  return Math.min(set.size, flavor.quantityAvailable);
+  return Math.min(set.size, Math.floor(flavor.quantityAvailable / Math.max(1, setQuantity)));
 }
