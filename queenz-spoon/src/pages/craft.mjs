@@ -1,7 +1,9 @@
+import { scrolly } from '../partials/scrolly.mjs';
+
 const STEPS = [
   ['C01', '届く', 'Arrive', '和栗は、国内でも数少ない生産者さんが私たちのために確保してくださったもの。箱を開けた瞬間から、もう香りがちがいます。'],
-  ['C02', '追熟させる', 'Ripen', '届いてすぐには使いません。しばらく置いて追熟させ、でんぷんが甘みに変わるのを待ちます。'],
-  ['C03', '蒸す', 'Steam', '甘みがのったら、蒸し器へ。ゆでずに蒸すことで、水っぽくならず、ほっくりとした味が残ります。'],
+  ['C02', '追熟させる', 'Ripen', '届いてすぐには使いません。しばらく置いて追熟させ、甘みがのるのを待ちます。'],
+  ['C03', '蒸す', 'Steam', '甘みがのったら、蒸し器へ。じっくり蒸して、ほっくりとした栗に。'],
   ['C04', 'ひとつずつ、ほじる', 'Scoop by hand', '蒸しあがった栗を半分に割り、スプーンで中身をひとつずつほじり出します。いちばん時間のかかる、いちばん大切な工程です。'],
   ['C05', '香りを閉じ込める', 'Purée', '香りが逃げないうちに、すぐにピューレに。ここで閉じ込めた香りが、そのままジェラートの香りになります。'],
   ['C06', 'ジェラートに仕上げる', 'Churn', 'ピューレをミルクと合わせて、ジェラートに。冷たすぎず甘すぎない、ふわりとした口当たりに仕上げます。'],
@@ -37,16 +39,7 @@ export default {
     <p class="eyebrow" lang="en">From Chestnut to Gelato</p>
     <h2 id="steps-title" class="display">和栗のジェラートが、<br>できるまで。</h2>
   </div>
-  <ol class="steps__list" role="list">
-    ${STEPS.map(([id, t, en, d], i) => `<li class="step reveal">
-      <div class="step__media">${m(id, { hideLabel: true, alt: t })}</div>
-      <div class="step__body">
-        <p class="step__num" lang="en"><span>${String(i + 1).padStart(2, '0')}</span>${en}</p>
-        <h3 class="step__title">${t}</h3>
-        <p>${d}</p>
-      </div>
-    </li>`).join('')}
-  </ol>
+  ${scrolly({ m, label: '和栗のジェラートができるまで', steps: STEPS.map(([id, title, en, text]) => ({ id, title, en, text })) })}
 </section>
 
 <section class="section section--paper compare" aria-labelledby="compare-title">
@@ -73,7 +66,7 @@ export default {
       <p class="eyebrow" lang="en">Next Season</p>
       <h2 id="amaou-title" class="display">次は、博多のあまおう。</h2>
       <div class="prose">
-        <p>冬のいちごは、博多のあまおう。産地から直接届けていただけることになりました。市場を通さないぶん、摘んでからお店に届くまでが短く、香りのいちばん良いうちに仕込めます。</p>
+        <p>冬のいちごは、博多のあまおう。産地から直接届けていただけることになりました。いちごの香りがいちばん良いうちに仕込めるよう、産地から直接届けていただきます。</p>
       </div>
       <a class="link-arrow" href="${root}news/2026-11-27-amaou.html">お知らせを読む</a>
     </div>

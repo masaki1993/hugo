@@ -48,8 +48,8 @@ ${open ? '' : `<div class="notice wrap wrap--narrow" role="status">
   <div class="wrap wrap--narrow reveal">
     <h2 id="ship-title" class="display display--sm">お届けについて</h2>
     <dl class="spec-list">
-      <div><dt>お届け方法</dt><dd>冷凍便でお届けします。</dd></div>
-      <div><dt>同封物</dt><dd>フレーバーガイド（それぞれの味と、おいしく食べるためのひと手間をご紹介）</dd></div>
+      <div><dt>お届け方法</dt><dd>冷凍便でお届けする予定です。</dd></div>
+      <div><dt>同封物</dt><dd>フレーバーガイド（それぞれの味と、おいしく食べるためのひと手間をご紹介。いま製作中です）</dd></div>
       <div><dt>食べごろ</dt><dd>冷凍庫から出して、少し置いてやわらかくなってから。お店と同じ、ふわりとした口当たりになります。</dd></div>
       <div><dt>価格・送料</dt><dd>オープン時にオンラインショップでご案内します。</dd></div>
     </dl>

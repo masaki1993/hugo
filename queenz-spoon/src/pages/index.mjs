@@ -1,12 +1,17 @@
+import { scrolly } from '../partials/scrolly.mjs';
+
 export default {
   out: 'index.html',
   title: '',
   heroHeader: true,
   bodyClass: 'page-home',
-  render: ({ root, site, flavors, news, m, esc, fmtDate, CATEGORY }) => `
-<section class="hero" aria-labelledby="hero-title">
+  render: ({ root, site, flavors, news, media, m, esc, fmtDate, CATEGORY }) => {
+    // 横の動画がまだなく、撮影済みの縦型動画だけあるときは、PC でも縦の動画を中央に置き、まわりをぼかして画面を埋める
+    const tallOnly = !media.H01.src && !!media.H02.src;
+    return `
+<section class="hero${tallOnly ? ' hero--tall-only' : ''}" aria-labelledby="hero-title">
   <div class="hero__media">
-    ${m('H01', { fill: true, cls: 'hero__wide', eager: true, hideLabel: true })}
+    ${tallOnly ? `<div class="hero__blur" aria-hidden="true">${m('H02', { fill: true, decorative: true, hideLabel: true })}</div>` : m('H01', { fill: true, cls: 'hero__wide', eager: true, hideLabel: true })}
     ${m('H02', { fill: true, cls: 'hero__tall', eager: true, hideLabel: true })}
   </div>
   <div class="hero__body">
@@ -23,7 +28,7 @@ export default {
     <h2 id="concept-title" class="display">毎日を頑張るあなたは、<br class="pc">みんなクイーン。</h2>
     <div class="prose prose--center">
       <p>仕事に、子育てに、学びに。毎日を一生懸命に生きるすべての女性を、私たちは「クイーン」と呼んでいます。</p>
-      <p>一日の終わりや、ほっとひと息つきたいときに。ひとさじ口に運んだら、すこし元気になって「明日もがんばろう」と思える。Queen'z Spoon は、そんな一杯をつくっています。</p>
+      <p>一日の終わりや、ほっとひと息つきたいときに。ひとさじ口に運んだら、すこし元気になって「明日も頑張ろう」と思える。Queen'z Spoon は、そんな一杯をつくっています。</p>
     </div>
     <a class="link-arrow" href="${root}story.html">ブランドについて</a>
   </div>
@@ -35,19 +40,14 @@ export default {
     <h2 id="craft-title" class="display">素材は産地から。<br>あとは、手間を惜しまない。</h2>
     <p class="craft-teaser__lead">たとえば、和栗。届いた栗を追熟させ、蒸して、ひとつずつ手でほじり、香りを閉じ込めたピューレにしてから、ジェラートに仕込みます。</p>
   </div>
-  <ol class="process-strip" aria-label="和栗のジェラートができるまで" tabindex="0">
-    ${[
-      ['C01', '届く', '数少ない生産者さんから'],
-      ['C02', '追熟', '甘みがのるのを待つ'],
-      ['C03', '蒸す', 'ほっくりと'],
-      ['C04', 'ほじる', 'ひとつずつ、手で'],
-      ['C05', 'ピューレに', '香りを閉じ込める'],
-      ['C06', 'ジェラートへ', 'その日のうちに'],
-    ].map(([id, t, s], i) => `<li class="process-strip__item reveal">
-      ${m(id, { hideLabel: true })}
-      <p class="process-strip__step"><span class="num" lang="en">${String(i + 1).padStart(2, '0')}</span><strong>${t}</strong><span>${s}</span></p>
-    </li>`).join('')}
-  </ol>
+  ${scrolly({ m, compact: true, label: '和栗のジェラートができるまで', steps: [
+    { id: 'C01', title: '届く', en: 'Arrive', text: '数少ない和栗の生産者さんから、私たちのために確保していただいた栗が届きます。' },
+    { id: 'C02', title: '追熟させる', en: 'Ripen', text: 'すぐには使わず、甘みがのるのを待ちます。' },
+    { id: 'C03', title: '蒸す', en: 'Steam', text: 'じっくり蒸して、ほっくりと。' },
+    { id: 'C04', title: 'ひとつずつ、ほじる', en: 'Scoop by hand', text: '半分に割って、スプーンでひとつずつ。いちばん手間のかかる工程です。' },
+    { id: 'C05', title: '香りを閉じ込める', en: 'Purée', text: '香りが逃げないうちに、ピューレにします。' },
+    { id: 'C06', title: 'ジェラートへ', en: 'Churn', text: '冷たすぎず、甘すぎず、ふわりとした口当たりに仕上げます。' },
+  ] })}
   <div class="wrap craft-teaser__foot reveal">
     <a class="link-arrow" href="${root}craft.html">素材と手間ひまについて</a>
   </div>
@@ -146,11 +146,12 @@ export default {
   <div class="wrap wrap--narrow center reveal">
     <p class="eyebrow eyebrow--light" lang="en">Instagram</p>
     <h2 id="insta-title" class="display">今日の味は、Instagram で。</h2>
-    <p>季節のフレーバーの入れ替わり、デリバリーのご案内、お店の毎日をお届けしています。</p>
+    <p>季節のフレーバーの入れ替わりや、お店の毎日をお届けしています。<br>Uber Eats でのお届けも始めました。ご注文ページへは Instagram のストーリーズから。</p>
     ${site.instagramUrl
       ? `<a class="btn btn--light" href="${esc(site.instagramUrl)}" target="_blank" rel="noopener">Instagram を見る<span class="sr-only">（新しいタブで開きます）</span></a>`
       : `<p class="btn btn--light is-disabled" aria-disabled="true">Instagram（アカウント設定後にリンク）</p>`}
   </div>
 </section>
-`,
+`;
+  },
 };

@@ -29,10 +29,10 @@ ${flavors.items.map((f, i) => `
       <p class="flavor__catch">${esc(f.ja.catch)}</p>
       <p>${esc(f.ja.desc)}</p>
       <div class="flavor__meters">${meter('濃さ', f.rich)}${meter('甘さ', f.sweet)}</div>
-      <dl class="flavor__spec">
+      ${flavors.detailsVerified ? `<dl class="flavor__spec">
         <div><dt>おもな原材料</dt><dd>${esc(f.ja.ingredients)}</dd></div>
         <div><dt>アレルギー物質</dt><dd>${f.allergens.map((a) => esc(flavors.allergenNames[a].ja)).join('、')}</dd></div>
-      </dl>
+      </dl>` : '<p class="flavor__pending">原材料・アレルギー物質は確認中です。店頭のスタッフにおたずねください。</p>'}
     </div>
   </div>
 </section>`).join('')}

@@ -36,7 +36,7 @@ export default {
       <p class="eyebrow" lang="en">What we offer</p>
       <h2 id="offer-title" class="display">ご相談いただけること</h2>
       <ul class="check-list">
-        <li><strong>業務用サイズでのお届け</strong><span>定番・季節のフレーバーを業務用の容器でお届けします。</span></li>
+        <li><strong>まとまった量でのお届け</strong><span>定番・季節のフレーバーを、お店で使いやすい量と形でご用意します（量・形はご相談ください）。</span></li>
         <li><strong>お店の料理に合わせたフレーバー</strong><span>コースの流れや季節の食材に合わせて、一緒に考えます。</span></li>
         <li><strong>コラボレーション・イベント</strong><span>期間限定のメニューやイベントでのご提供もご相談ください。</span></li>
       </ul>
@@ -49,13 +49,13 @@ export default {
   <div class="wrap">
     <div class="section-head reveal">
       <p class="eyebrow" lang="en">How it works</p>
-      <h2 id="flow-title" class="display">お取り引きまでの流れ</h2>
+      <h2 id="flow-title" class="display">お取引までの流れ</h2>
     </div>
     <ol class="flow" role="list">
       <li class="reveal"><span class="flow__num" lang="en">01</span><h3>お問い合わせ</h3><p>下のフォームから、お店の情報とご希望をお送りください。</p></li>
-      <li class="reveal"><span class="flow__num" lang="en">02</span><h3>ご試食</h3><p>実際の味と口当たりを、シェフやスタッフの皆さまでお確かめください。</p></li>
+      <li class="reveal"><span class="flow__num" lang="en">02</span><h3>お打ち合わせ</h3><p>お店のコースや季節のメニュー、ご希望の量をうかがいます。</p></li>
       <li class="reveal"><span class="flow__num" lang="en">03</span><h3>ご提案</h3><p>フレーバー・数量・お届けの頻度をご提案します。</p></li>
-      <li class="reveal"><span class="flow__num" lang="en">04</span><h3>お届け開始</h3><p>冷凍の状態でお届けします。季節ごとのご相談も続けて承ります。</p></li>
+      <li class="reveal"><span class="flow__num" lang="en">04</span><h3>お届け開始</h3><p>季節が変わるごとのご相談も、続けて承ります。</p></li>
     </ol>
   </div>
 </section>
@@ -65,7 +65,7 @@ export default {
     <div class="section-head reveal">
       <p class="eyebrow" lang="en">Inquiry</p>
       <h2 id="inquiry-title" class="display">お問い合わせ</h2>
-      <p>2〜3営業日以内に、担当者からご連絡します。<span class="req-mark" aria-hidden="true">＊</span>は必須項目です。</p>
+      <p>内容を確認のうえ、担当者からご連絡します。<span class="req-mark" aria-hidden="true">＊</span>は必須項目です。</p>
     </div>
     ${form('b2b')}
   </div>
@@ -87,7 +87,7 @@ export function form(kind) {
 <form class="form" data-form="${kind}" novalidate>
   ${b2b ? '' : field('topic', 'お問い合わせの種類', `<select ${attrs('topic', 'required')}><option value="">選んでください</option><option>ホテル・レストラン・カフェでのお取り扱い</option><option>オンラインショップのご注文について</option><option>取材・撮影のご依頼</option><option>その他</option></select>`, { req: true })}
   ${b2b ? field('company', '店舗名・会社名', `<input type="text" ${attrs('company', 'required autocomplete="organization"')}>`, { req: true }) : ''}
-  ${b2b ? field('type', '業態', `<select ${attrs('type', 'required')}><option value="">選んでください</option><option>ホテル</option><option>レストラン</option><option>カフェ</option><option>その他</option></select>`, { req: true }) : ''}
+  ${b2b ? field('type', 'お店の種類', `<select ${attrs('type', 'required')}><option value="">選んでください</option><option>ホテル</option><option>レストラン</option><option>カフェ</option><option>その他</option></select>`, { req: true }) : ''}
   ${field('name', 'お名前', `<input type="text" ${attrs('name', 'required autocomplete="name"')}>`, { req: true })}
   ${field('email', 'メールアドレス', `<input type="email" ${attrs('email', 'required autocomplete="email" inputmode="email"')}>`, { req: true })}
   ${field('tel', '電話番号', `<input type="tel" ${attrs('tel', 'autocomplete="tel" inputmode="tel"')}>`)}

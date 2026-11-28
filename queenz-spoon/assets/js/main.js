@@ -193,12 +193,18 @@
       var ui = data.ui[lang];
       document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
       document.title = ui.title + "｜Queen'z Spoon";
-      $$('[data-ui]', app).forEach(function (el) { el.textContent = ui[el.getAttribute('data-ui')]; });
+      $$('[data-ui]').forEach(function (el) { el.textContent = ui[el.getAttribute('data-ui')]; });
       $$('[data-lang]', app).forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === lang)); });
       $('[data-list="signature"]', app).innerHTML = data.signature.map(function (it) { return card(it, false); }).join('');
       var seasonalHtml = seasonalNow.map(function (it) { return card(it, false); }).join('') +
         seasonalSoon.map(function (it) { return card(it, true); }).join('');
       $('[data-list="seasonal"]', app).innerHTML = seasonalHtml || '<li class="menu-empty">' + escapeHTML(ui.noSeasonal) + '</li>';
+      var order = $('[data-order]', app);
+      if (order && data.prices && data.prices.length) {
+        order.innerHTML = '<h2 class="menu-order__title">' + escapeHTML(ui.prices) + '</h2><dl class="menu-prices">' +
+          data.prices.map(function (p) { return '<div><dt>' + escapeHTML(p[lang] || p.en || p.ja) + '</dt><dd>' + escapeHTML(p.price) + '</dd></div>'; }).join('') +
+          '</dl><p>' + escapeHTML(ui.order.split(/[。.]\s?/)[0] + (lang === 'ja' || lang === 'zh' ? '。' : '.')) + '</p>';
+      }
       var sw = $('[data-lang-switch]', app);
       if (sw) sw.setAttribute('aria-label', ui.lang + ' / Language');
     };
@@ -214,7 +220,7 @@
       if (!it || !sheet) return;
       var ui = data.ui[lang];
       var tx = t(it);
-      var sub = lang === 'en' ? (it.ja && it.ja.name) : (it.en && it.en.name);
+      var sub = lang === 'ja' ? (it.en && it.en.name) : '';
       var allergens = (it.allergens || []).map(function (a) { var n = data.allergenNames[a]; return n ? (n[lang] || n.en) : a; }).join(lang === 'ja' ? '、' : ', ');
       var period = periodText(it, ui);
       sheetBody.innerHTML =
@@ -224,13 +230,14 @@
         (it.seasonal ? '<p class="tag tag--seasonal">' + escapeHTML(ui.seasonal + (period ? ' · ' + period : '')) + '</p>' : '') +
         '<h2 id="sheet-title">' + escapeHTML(tx.name) + '</h2>' +
         (sub && sub !== tx.name ? '<p class="sheet__sub" lang="' + (lang === 'en' ? 'ja' : 'en') + '">' + escapeHTML(sub) + '</p>' : '') +
+        (lang !== 'ja' && it.ja ? '<p class="staff-card"><span>' + escapeHTML(ui.showStaff) + '</span><strong lang="ja">' + escapeHTML(it.ja.name) + '</strong></p>' : '') +
         (tx.catch ? '<p class="sheet__catch">' + escapeHTML(tx.catch) + '</p>' : '') +
         '<p>' + escapeHTML(tx.desc) + '</p>' +
         (it.rich ? '<div class="flavor__meters">' + meter(ui.rich, it.rich) + meter(ui.sweet, it.sweet) + '</div>' : '') +
-        '<dl class="flavor__spec">' +
+        (data.verified ? '<dl class="flavor__spec">' +
         (tx.ingredients ? '<div><dt>' + escapeHTML(ui.ingredients) + '</dt><dd>' + escapeHTML(tx.ingredients) + '</dd></div>' : '') +
         (allergens ? '<div><dt>' + escapeHTML(ui.allergens) + '</dt><dd>' + escapeHTML(allergens) + '</dd></div>' : '') +
-        '</dl>' +
+        '</dl>' : '<p class="flavor__pending">' + escapeHTML(ui.pending) + '</p>') +
         '<p class="small" style="margin-top:16px">' + escapeHTML(ui.allergyNote) + '</p>' +
         '</div>';
       lastTrigger = trigger || null;
@@ -321,7 +328,7 @@
             .then(function (res) {
               if (!res.ok) throw new Error(res.status);
               form.reset();
-              finish('<h3>送信しました</h3><p>お問い合わせありがとうございます。2〜3営業日以内に、担当者からご連絡します。</p>');
+              finish('<h3>送信しました</h3><p>お問い合わせありがとうございます。内容を確認のうえ、担当者からご連絡します。</p>');
             })
             .catch(function () {
               finish('<h3>送信できませんでした</h3><p>通信の状態をご確認のうえ、もう一度お試しください。</p>');
@@ -341,6 +348,26 @@
     });
   }
 
+  /* ---------- 画面いっぱいの工程（スクロールで写真が切り替わる） ---------- */
+  function initScrolly() {
+    $$('[data-scrolly]').forEach(function (box) {
+      if (!('IntersectionObserver' in window)) return;
+      box.classList.add('scrolly--on');
+      var frames = $$('[data-frame]', box);
+      var dots = $$('[data-dot]', box);
+      var set = function (n) {
+        frames.forEach(function (f, i) { f.classList.toggle('is-active', i === n); });
+        dots.forEach(function (d, i) { d.classList.toggle('is-active', i === n); });
+      };
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (en.isIntersecting) set(Number(en.target.getAttribute('data-step')));
+        });
+      }, { rootMargin: '-45% 0px -45% 0px' });
+      $$('[data-step]', box).forEach(function (st) { io.observe(st); });
+    });
+  }
+
   function initDraftBar() {
     var b = $('[data-draft-close]');
     if (!b) return;
@@ -354,6 +381,7 @@
 
   var start = function () {
     initDraftBar();
+    initScrolly();
     initHeader();
     initReveal();
     initVideos();

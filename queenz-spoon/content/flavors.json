@@ -1,5 +1,6 @@
 {
-  "_note": "定番フレーバー。文章・原材料・アレルゲンは仮です（店で確定後に差し替え）。言語: ja / en / zh / es / fr。",
+  "_note": "定番フレーバー。種類・文章・原材料・アレルゲンは仮です（店で確定後に差し替え）。言語: ja / en / zh / es / fr。detailsVerified を true にするまで、原材料とアレルギー物質はサイトに出さず「確認中」と表示します。",
+  "detailsVerified": false,
   "languages": [
     { "code": "ja", "label": "日本語" },
     { "code": "en", "label": "English" },
@@ -21,7 +22,7 @@
       "en": { "name": "Queen'z Milk", "catch": "Where every visit should begin.", "desc": "Our simplest scoop, made with nothing but the gentle richness of fresh milk. Light and airy at first, then a quiet milky sweetness unfolds. The flavor we recommend most to first-time guests.", "ingredients": "Milk, fresh cream, sugar" },
       "zh": { "name": "女王牛奶", "catch": "第一次来，就从这一杯开始。", "desc": "只用牛奶的温和醇厚制成，是我们最简单的一款。入口轻盈蓬松，随后奶香的甜味慢慢散开。最推荐给第一次光临的客人。", "ingredients": "牛奶、鲜奶油、砂糖" },
       "es": { "name": "Leche Queen'z", "catch": "El mejor punto de partida.", "desc": "Nuestro sabor más sencillo, hecho solo con la suave cremosidad de la leche fresca. Ligero y esponjoso al principio; después, un dulzor lácteo que se abre poco a poco. El que más recomendamos para una primera visita.", "ingredients": "Leche, nata fresca, azúcar" },
-      "fr": { "name": "Lait Queen'z", "catch": "Le parfum par lequel commencer.", "desc": "Notre parfum le plus simple, fait uniquement de la douce rondeur du lait frais. Léger et aérien en bouche, puis une délicate douceur lactée s'installe. Celui que nous conseillons pour une première visite.", "ingredients": "Lait, crème fraîche, sucre" }
+      "fr": { "name": "Lait Queen'z", "catch": "Le parfum par lequel commencer.", "desc": "Notre parfum le plus simple, fait uniquement de la douce rondeur du lait frais. Léger et aérien en bouche, puis une délicate douceur lactée s'installe. Celui que nous conseillons pour une première visite.", "ingredients": "Lait, crème, sucre" }
     },
     {
       "id": "pistachio", "shot": "F02", "tone": "pistachio", "color": "#C9D1A3",
@@ -30,7 +31,7 @@
       "en": { "name": "Pistachio", "catch": "Like tasting the nut itself.", "desc": "Generously blended with roasted pistachios. The aroma rises from the very first bite and lingers to the end, yet the texture stays silky and never heavy.", "ingredients": "Milk, pistachios, fresh cream, sugar, salt" },
       "zh": { "name": "开心果", "catch": "浓郁得像在直接品尝坚果。", "desc": "加入大量烘焙过的开心果。第一口就香气四溢，余韵浓厚，口感却依然顺滑，毫不腻口。", "ingredients": "牛奶、开心果、鲜奶油、砂糖、盐" },
       "es": { "name": "Pistacho", "catch": "Como comer el propio fruto.", "desc": "Con abundante pistacho tostado. El aroma aparece desde el primer bocado y perdura hasta el final, pero la textura sigue siendo sedosa y nada pesada.", "ingredients": "Leche, pistacho, nata fresca, azúcar, sal" },
-      "fr": { "name": "Pistache", "catch": "Comme croquer la pistache elle-même.", "desc": "Généreusement préparée avec des pistaches torréfiées. Le parfum se révèle dès la première bouchée et persiste longtemps, tout en gardant une texture soyeuse, jamais lourde.", "ingredients": "Lait, pistaches, crème fraîche, sucre, sel" }
+      "fr": { "name": "Pistache", "catch": "Comme croquer la pistache elle-même.", "desc": "Généreusement préparée avec des pistaches torréfiées. Le parfum se révèle dès la première bouchée et persiste longtemps, tout en gardant une texture soyeuse, jamais lourde.", "ingredients": "Lait, pistaches, crème, sucre, sel" }
     },
     {
       "id": "chocolate", "shot": "F03", "tone": "cocoa", "color": "#A98471",
@@ -39,7 +40,7 @@
       "en": { "name": "Chocolat", "catch": "Gentle sweetness beneath a bittersweet depth.", "desc": "A chocolate that honors the aroma and gentle bitterness of cacao. We keep the sweetness restrained so the cacao itself comes forward. A good pick even if you're not big on sweets.", "ingredients": "Milk, chocolate, cocoa, fresh cream, sugar (contains soy-derived emulsifier)" },
       "zh": { "name": "巧克力", "catch": "微苦之中，藏着温柔的甜。", "desc": "珍视可可香气与微苦口感的巧克力。甜度控制得较低，让可可本身的味道更加突出。不太喜欢甜食的人也能享受。", "ingredients": "牛奶、巧克力、可可粉、鲜奶油、砂糖（含大豆来源乳化剂）" },
       "es": { "name": "Chocolate", "catch": "Dulzura suave tras un fondo amargo.", "desc": "Un chocolate que respeta el aroma y el ligero amargor del cacao. Con poco azúcar, para que el cacao sea el protagonista. Ideal incluso si no eres muy de dulces.", "ingredients": "Leche, chocolate, cacao, nata fresca, azúcar (contiene emulsionante de soja)" },
-      "fr": { "name": "Chocolat", "catch": "Une douceur tendre derrière l'amertume.", "desc": "Un chocolat qui respecte l'arôme et la légère amertume du cacao. Peu sucré, pour laisser le cacao s'exprimer. Parfait même si vous n'aimez pas trop le sucré.", "ingredients": "Lait, chocolat, cacao, crème fraîche, sucre (contient un émulsifiant à base de soja)" }
+      "fr": { "name": "Chocolat", "catch": "Une douceur tendre derrière l'amertume.", "desc": "Un chocolat qui respecte l'arôme et la légère amertume du cacao. Peu sucré, pour laisser le cacao s'exprimer. Parfait même si vous n'aimez pas trop le sucré.", "ingredients": "Lait, chocolat, cacao, crème, sucre (contient un émulsifiant à base de soja)" }
     },
     {
       "id": "matcha", "shot": "F04", "tone": "matcha", "color": "#B3C08F",
@@ -48,7 +49,7 @@
       "en": { "name": "Matcha", "catch": "The fragrance of tea, clear and clean.", "desc": "Fragrant matcha wrapped in the sweetness of milk. Mellow at first, then the gentle astringency and aroma of green tea come through as it melts away.", "ingredients": "Milk, matcha green tea, fresh cream, sugar" },
       "zh": { "name": "抹茶", "catch": "茶香清新，余韵悠长。", "desc": "用牛奶的甜味包裹香气浓郁的抹茶。入口醇和，咽下后茶的微涩与清香缓缓散开。", "ingredients": "牛奶、抹茶、鲜奶油、砂糖" },
       "es": { "name": "Matcha", "catch": "El aroma del té, limpio y fresco.", "desc": "Matcha aromático envuelto en el dulzor de la leche. Suave al principio; al terminar, se percibe el ligero amargor y el aroma del té verde.", "ingredients": "Leche, té matcha, nata fresca, azúcar" },
-      "fr": { "name": "Matcha", "catch": "Le parfum du thé, net et frais.", "desc": "Un matcha parfumé enveloppé de la douceur du lait. Rond en bouche, puis la légère astringence et l'arôme du thé vert se dévoilent en finale.", "ingredients": "Lait, thé matcha, crème fraîche, sucre" }
+      "fr": { "name": "Matcha", "catch": "Le parfum du thé, net et frais.", "desc": "Un matcha parfumé enveloppé de la douceur du lait. Rond en bouche, puis la légère astringence et l'arôme du thé vert se dévoilent en finale.", "ingredients": "Lait, thé matcha, crème, sucre" }
     },
     {
       "id": "caramel", "shot": "F05", "tone": "caramel", "color": "#DDB98A",
@@ -57,7 +58,7 @@
       "en": { "name": "Salted Caramel", "catch": "Toasty caramel and a pinch of salt.", "desc": "Slowly cooked caramel finished with just a pinch of salt. The salt sharpens the sweetness and leaves a clean finish — the kind of scoop that makes you want one more spoonful.", "ingredients": "Milk, sugar, fresh cream, salt" },
       "zh": { "name": "海盐焦糖", "catch": "焦香之中，一小撮盐。", "desc": "慢慢熬煮的焦糖，再加入一小撮盐。甜味的轮廓更加清晰，余味清爽，让人忍不住再来一口。", "ingredients": "牛奶、砂糖、鲜奶油、盐" },
       "es": { "name": "Caramelo salado", "catch": "Caramelo tostado y una pizca de sal.", "desc": "Caramelo cocinado a fuego lento con una pizca de sal. La sal realza el dulzor y deja un final limpio. De esos sabores que piden otra cucharada.", "ingredients": "Leche, azúcar, nata fresca, sal" },
-      "fr": { "name": "Caramel au sel", "catch": "Un caramel torréfié et une pincée de sel.", "desc": "Un caramel cuit lentement, relevé d'une pincée de sel. Le sel souligne la douceur et laisse une finale nette : on en reprend toujours une cuillère.", "ingredients": "Lait, sucre, crème fraîche, sel" }
+      "fr": { "name": "Caramel au sel", "catch": "Un caramel torréfié et une pincée de sel.", "desc": "Un caramel cuit lentement, relevé d'une pincée de sel. Le sel souligne la douceur et laisse une finale nette : on en reprend toujours une cuillère.", "ingredients": "Lait, sucre, crème, sel" }
     }
   ]
 }

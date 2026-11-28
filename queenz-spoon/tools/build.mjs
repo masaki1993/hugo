@@ -118,7 +118,7 @@ export function makeMedia(root) {
       if (m.kind === 'video') {
         const poster = m.poster ? ` poster="${root}assets/media/${esc(m.poster)}"` : '';
         inner = `<video class="media__el" src="${esc(src)}"${poster} muted loop playsinline autoplay preload="metadata" aria-label="${esc(alt)}"></video>
-<button class="media__toggle" type="button" aria-label="動画を一時停止" data-video-toggle><span aria-hidden="true"></span></button>`;
+${opt.decorative ? '' : '<button class="media__toggle" type="button" aria-label="動画を一時停止" data-video-toggle><span aria-hidden="true"></span></button>'}`;
       } else {
         inner = `<img class="media__el" src="${esc(src)}" alt="${esc(alt)}" ${opt.eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" width="${w * 400}" height="${h * 400}">`;
       }
@@ -205,8 +205,13 @@ ${page.head || ''}
 </head>
 <body class="${page.bodyClass || ''}">
 <a class="skip" href="#main">本文へ移動</a>
-${site.draft ? `<aside class="draft-bar" aria-label="制作中のお知らせ">制作中のデモです。写真・動画の枠は撮影予定の素材、文章とフレーバーの内容は仮のものです。<a href="${root}shots.html">撮影リストを見る</a><button class="draft-bar__close" type="button" data-draft-close>閉じる</button></aside>` : ''}
-<header class="site-header${page.heroHeader ? ' site-header--over' : ''}" data-header>
+${site.draft && !page.bare ? `<aside class="draft-bar" aria-label="制作中のお知らせ">制作中のデモです。写真・動画の枠は撮影予定の素材、文章とフレーバーの内容は仮のものです。<a href="${root}shots.html">撮影リストを見る</a><button class="draft-bar__close" type="button" data-draft-close>閉じる</button></aside>` : ''}
+${page.bare ? `<header class="site-header site-header--bare">
+  <div class="site-header__inner">
+    <a class="logo" href="${root}index.html" aria-label="${esc(site.name)} トップページ">${LOGO(root)}<span class="logo__word">Queen<span class="logo__z">’z</span> Spoon</span></a>
+    <a class="bare-link" href="${root}index.html" data-ui="site">ホームページ</a>
+  </div>
+</header>` : `<header class="site-header${page.heroHeader ? ' site-header--over' : ''}" data-header>
   <div class="site-header__inner">
     <a class="logo" href="${root}index.html" aria-label="${esc(site.name)} トップページ">${LOGO(root)}<span class="logo__word">Queen<span class="logo__z">’z</span> Spoon</span></a>
     <nav class="gnav" id="gnav" aria-label="メインメニュー">
@@ -215,11 +220,11 @@ ${site.draft ? `<aside class="draft-bar" aria-label="制作中のお知らせ">�
     </nav>
     <button class="menu-btn" type="button" aria-controls="gnav" aria-expanded="false" data-menu-btn><span class="menu-btn__bars" aria-hidden="true"></span><span class="menu-btn__label">メニュー</span></button>
   </div>
-</header>
+</header>`}
 <main id="main" tabindex="-1">
 ${body}
 </main>
-<footer class="site-footer">
+${page.bare ? `<footer class="site-footer site-footer--bare"><p class="site-footer__copy"><small>&copy; ${new Date().getFullYear()} ${esc(site.name)}</small>${site.draft ? '<br><small>制作中のデモです（内容は仮）。</small>' : ''}</p></footer>` : `<footer class="site-footer">
   <div class="site-footer__top">
     <div class="site-footer__brand">
       <a class="logo logo--footer" href="${root}index.html">${LOGO(root)}<span class="logo__word">Queen<span class="logo__z">’z</span> Spoon</span></a>
@@ -240,7 +245,7 @@ ${body}
   </div>
   <p class="site-footer__note">季節のフレーバーの入れ替わりやデリバリーのご案内は Instagram でお知らせしています。</p>
   <p class="site-footer__copy"><small>&copy; ${new Date().getFullYear()} ${esc(site.name)}</small></p>
-</footer>
+</footer>`}
 </body>
 </html>
 `;

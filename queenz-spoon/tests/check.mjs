@@ -161,7 +161,8 @@ await scenario('店内メニュー：詳細', SP, async (page) => {
   const sheet = page.locator('[data-sheet]');
   expect(await sheet.isVisible(), '詳細が開きません');
   const txt = await sheet.textContent();
-  expect(txt.includes('Pistachio') && txt.includes('Allergens') && txt.includes('tree nuts'), '詳細の内容が英語になっていません');
+  expect(txt.includes('Pistachio') && txt.includes('Show this to our staff') && txt.includes('ピスタチオ'), '詳細が英語にならないか、店員に見せる日本語名が出ません');
+  expect(txt.includes('being confirmed') && !txt.includes('tree nuts'), '確認前のアレルギー情報が表示されています');
   await page.keyboard.press('Escape');
   expect(!(await sheet.isVisible()), 'Esc で閉じません');
   expect(await trigger.evaluate((el) => el === document.activeElement), '閉じたあとフォーカスが戻りません');
