@@ -49,7 +49,7 @@ describe('Shopify アダプター', () => {
     expect(calls[1].init.next).toBeUndefined();
   });
 
-  it('カートがなければ cartCreate、あれば cartLinesAdd。割引は「割引前の合計 − Shopify の合計」、カップ数を数える', async () => {
+  it('カートがなければ cartCreate、あれば cartLinesAdd。割引は Shopify が返す割引の割り当て（カート全体＋行ごと）の合計、カップ数を数える', async () => {
     const { shopifyAdapter } = await import('@/lib/commerce/shopify');
     respond = (b) => {
       if (b.query.includes('cartCreate')) return { cartCreate: { cart: sfCart('gid://shopify/Cart/1'), userErrors: [] } };
@@ -146,6 +146,17 @@ describe('Shopify アダプター', () => {
     });
     const sets = await shopifyAdapter.getSets();
     expect(Object.fromEntries(sets.map((x) => [x.handle, x.available]))).toEqual({ 'ok-6': true, 'short-6': false, 'choose-6': true, 'typo-6': false });
+  });
+
+  it('在庫切れ・在庫不足の warnings（Shopify が行を外した／数を減らした）を、呼び出し元に伝える', async () => {
+    const { shopifyAdapter } = await import('@/lib/commerce/shopify');
+    const { CART_LINES_ADD } = await import('@/lib/shopify/queries');
+    expect(CART_LINES_ADD).toContain('warnings { code message }');
+    let warnings: { code: string; message: string }[] = [{ code: 'MERCHANDISE_NOT_ENOUGH_STOCK', message: 'only 1 left' }];
+    respond = (b) => (b.query.includes('cartLinesAdd') ? { cartLinesAdd: { cart: sfCart('c'), userErrors: [], warnings } } : { products: { nodes: [] } });
+    expect((await shopifyAdapter.addLines('c', [{ merchandiseId: 'v', quantity: 5 }])).stockWarning).toBe(true);
+    warnings = [];
+    expect((await shopifyAdapter.addLines('c', [{ merchandiseId: 'v', quantity: 1 }])).stockWarning).toBeUndefined();
   });
 
   it('Shopify が返した userErrors は例外にする（在庫切れなどを握りつぶさない）', async () => {

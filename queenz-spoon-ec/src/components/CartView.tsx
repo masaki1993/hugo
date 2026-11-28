@@ -5,7 +5,7 @@ import Link from 'next/link';
 import type { Cart } from '@/lib/types';
 import { applyCoupon, checkout, removeLine, saveDelivery, saveGift, updateLineQuantity, type ActionResult } from '@/app/actions';
 import { CART_ATTR } from '@/lib/attributes';
-import { PREFECTURES, deliveryDateOptions, deliveryRules, isExcludedPostalCode } from '@/lib/delivery';
+import { PREFECTURES, deliveryDateOptions, deliveryRules, isExcludedPostalCode, reconcileDeliveryDate } from '@/lib/delivery';
 import { estimateShipping } from '@/lib/shipping';
 import { giftOptions, readGift } from '@/lib/gift';
 import { splitProportional, taxBreakdown, yen } from '@/lib/money';
@@ -43,10 +43,12 @@ export function CartView({ cart, booked, now }: { cart: Cart; booked: Record<str
   const pay = useAction();
 
   const [prefecture, setPrefecture] = useState(a[CART_ATTR.deliveryPrefecture] ?? '');
-  const [date, setDate] = useState(a[CART_ATTR.deliveryDate] ?? '');
+  const [pickedDate, setDate] = useState(a[CART_ATTR.deliveryDate] ?? '');
   const [slot, setSlot] = useState(a[CART_ATTR.deliveryTime] ?? '');
   const [postal, setPostal] = useState(a[CART_ATTR.deliveryPostalCode] ?? '');
   const dateOptions = useMemo(() => (prefecture ? deliveryDateOptions(new Date(now), prefecture, undefined, booked) : []), [prefecture, booked, now]);
+  // 前に保存した日が、もう選べなくなっていることがある（日がたった、休業日になった、など）。そのときは「指定なし」に戻して知らせる
+  const { date, expired: dateExpired } = reconcileDeliveryDate(pickedDate, dateOptions);
   const g0 = readGift(a);
   const [g, setG] = useState(g0);
   const [code, setCode] = useState(cart.discountCodes[0]?.code ?? '');
@@ -130,6 +132,7 @@ export function CartView({ cart, booked, now }: { cart: Cart; booked: Record<str
                 <option value="">指定なし（いちばん早い日）</option>
                 {dateOptions.map((o) => <option key={o.date} value={o.date}>{o.label}</option>)}
               </select>
+              {dateExpired && <p role="status" className="text-xs font-bold text-rose-deep" data-testid="date-expired">前に選んだお届け日は選べなくなりました。もう一度お選びください。</p>}
               {prefecture && dateOptions[0] && <p className="note">いちばん早いお届け：{dateOptions[0].label}</p>}
             </div>
             <div className="field">

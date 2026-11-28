@@ -38,5 +38,6 @@
 | 注文メタフィールド | `custom.hide_prices` | 納品書で金額を出さない |
 | 注文メタフィールド | `custom.shipped_flavors` | 発送したフレーバー（JSON：`[{"line":"商品名","variantId":"…","quantity":セットの数,"flavors":[{"handle":"milk","title":"注文時点の名前","quantity":合計}]}]`）。マイページの注文履歴と再注文に使う |
 | 在庫 | フレーバーの在庫 | `INVENTORY_MODE=webhook` のときだけ、発送フレーバーの数ぶん減らす。`orders/cancelled` で戻す |
+| 注文メタフィールド | `custom.inventory_adjusted` | `INVENTORY_MODE=webhook` で在庫を減らし終えた印（真偽値）。キャンセルのとき、この印がある注文だけ在庫を戻す |
 | 注文メタフィールド | `custom.ship_date` | 出荷予定日（お届け希望日 − 配達日数。指定がなければいちばん早い出荷日） |
 | 注文メタフィールド | `custom.staff_notes` | 確認が必要な理由 |

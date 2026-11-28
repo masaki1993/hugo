@@ -8,6 +8,8 @@ export interface LineInput {
 
 /** カートの持ち方：Shopify ならカート ID、デモならカートの中身そのもの（Cookie に入れる文字列） */
 export interface CartResult {
+  /** 在庫切れ・在庫不足で、頼んだ数が入らなかったとき true（Shopify が行を外した／数を減らした） */
+  stockWarning?: boolean;
   token: string;
   cart: Cart;
 }

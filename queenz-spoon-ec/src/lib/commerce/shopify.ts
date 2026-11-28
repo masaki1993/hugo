@@ -43,12 +43,13 @@ function withFlavorStock(set: SetProduct, flavors: Flavor[]): SetProduct {
   return { ...set, available };
 }
 
-type Payload = { cart: SfCart | null; userErrors: { message: string }[] };
+type Payload = { cart: SfCart | null; userErrors: { message: string }[]; warnings?: { code: string; message: string }[] };
 
 async function cartResult(payload: Payload): Promise<CartResult> {
   assertNoUserErrors(payload);
   if (!payload.cart) throw new Error('カートを取得できませんでした');
-  return { token: payload.cart.id, cart: mapCart(payload.cart, await flavorTitles()) };
+  const stockWarning = (payload.warnings ?? []).some((x) => /OUT_OF_STOCK|NOT_ENOUGH_STOCK/.test(x.code));
+  return { token: payload.cart.id, cart: mapCart(payload.cart, await flavorTitles()), ...(stockWarning ? { stockWarning } : {}) };
 }
 
 export const shopifyAdapter: CommerceAdapter = {

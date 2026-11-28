@@ -77,6 +77,27 @@ describe('Server Actions の入力チェック', () => {
   });
 });
 
+describe('売り切れ・古い指定', () => {
+  it('販売していないセット（売り切れ・設定の不備）は、画面を通さない呼び出しでもカートに入らない', async () => {
+    const { demoAdapter } = await import('@/lib/commerce/demo');
+    const real = demoAdapter.getSet.bind(demoAdapter);
+    const spy = vi.spyOn(demoAdapter, 'getSet').mockImplementation(async (h) => ({ ...(await real(h))!, available: false }));
+    try {
+      expect(await addSetToCart({ handle: 'choose-6', quantity: 1, purpose: 'home', picks: [{ handle: 'milk', quantity: 6 }] })).toEqual({ ok: false, error: 'このセットはただいま販売していません' });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('前に保存したお届け日が選べなくなっていたら「指定なし」に戻し、戻したことを知らせる', async () => {
+    const { deliveryDateOptions, reconcileDeliveryDate } = await import('@/lib/delivery');
+    const options = deliveryDateOptions(new Date('2027-02-01T01:00:00Z'), '東京都');
+    expect(reconcileDeliveryDate(options[2].date, options)).toEqual({ date: options[2].date, expired: false });
+    expect(reconcileDeliveryDate('2027-01-20', options)).toEqual({ date: '', expired: true });
+    expect(reconcileDeliveryDate('', options)).toEqual({ date: '', expired: false });
+  });
+});
+
 describe('金額の割り当て', () => {
   it('割引を行に分けても、合計は必ず割引額と同じ', () => {
     expect(splitProportional(1000, [3300, 3300, 3300])).toEqual([333, 333, 334]);

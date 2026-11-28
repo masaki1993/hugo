@@ -145,3 +145,9 @@ export function earliestDeliveryLabel(now: Date): string | null {
   }
   return best?.label ?? null;
 }
+
+/** 前に保存したお届け日が、いまの選択肢にあればそのまま、なければ「指定なし」（空）に戻す。expired は、戻したことを知らせるための印 */
+export function reconcileDeliveryDate(picked: string, options: DeliveryDateOption[]): { date: string; expired: boolean } {
+  const ok = !!picked && options.some((o) => o.date === picked);
+  return { date: ok ? picked : '', expired: !!picked && !ok && options.length > 0 };
+}

@@ -58,7 +58,7 @@
 - 行の属性 `_bundle_flavors` は公開トークンから書けるため、個数がセットと合わない注文は Cart Transform が展開せず、Webhook が `bundle-check` のタグを付ける。チェックアウトで止めたい場合は、検証用の Function（Cart and Checkout Validation）を足す［要検証・Plus］
 
 ### 注文のメタフィールド
-- `custom.shipped_flavors`（JSON）、`custom.hide_prices`（真偽値）、`custom.ship_date`（日付・出荷予定日）、`custom.staff_notes`（複数行テキスト）の定義を作る
+- `custom.shipped_flavors`（JSON）、`custom.hide_prices`（真偽値）、`custom.ship_date`（日付・出荷予定日）、`custom.staff_notes`（複数行テキスト）の定義を作る。`INVENTORY_MODE=webhook` にするなら `custom.inventory_adjusted`（真偽値。在庫を減らし終えた印）も
 - `custom.shipped_flavors` は**「顧客アカウント API でのアクセス」を「読み取り」**にする（マイページの注文履歴に発送フレーバーを出すため）
 
 ### オプション

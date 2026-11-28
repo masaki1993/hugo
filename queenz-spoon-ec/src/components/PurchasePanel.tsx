@@ -31,7 +31,7 @@ export function PurchasePanel({ set, flavors }: { set: SetProduct; flavors: Flav
     setPicks((p) => Object.fromEntries(Object.entries(p).map(([handle, n]) => [handle, Math.min(n, maxPickable(flavors.find((x) => x.handle === handle)!, set, q))])));
   };
 
-  const ready = set.type === 'omakase' ? set.available : remaining === 0;
+  const ready = set.available && (set.type === 'omakase' || remaining === 0);
 
   const submit = () => {
     setError(null);

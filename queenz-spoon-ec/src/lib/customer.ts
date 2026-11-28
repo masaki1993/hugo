@@ -175,6 +175,7 @@ async function tokenRequest(params: Record<string, string>): Promise<TokenRespon
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'queenz-spoon-ec', ...(origin ? { Origin: origin } : {}) },
     body: new URLSearchParams({ client_id: process.env.SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID!, ...params }),
     cache: 'no-store',
+    signal: AbortSignal.timeout(5000),
   });
   if (!res.ok) throw new Error(`token ${res.status}`);
   return (await res.json()) as TokenResponse;

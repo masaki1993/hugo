@@ -66,6 +66,8 @@ export async function addSetToCart(input: { handle: string; quantity: number; pu
   const c = commerce();
   const set = await c.getSet(input.handle);
   if (!set) return { ok: false, error: '商品が見つかりません' };
+  // 売り切れ・設定に不備のあるセットは、画面を通さない呼び出しでも受け付けない
+  if (!set.available) return { ok: false, error: 'このセットはただいま販売していません' };
   const qty = Math.max(1, Math.min(10, Math.floor(input.quantity || 1)));
   const flavors = await c.getFlavors({ fresh: true });
   const attributes: { key: string; value: string }[] = [{ key: LINE_ATTR.purpose, value: input.purpose }];
@@ -88,6 +90,11 @@ export async function addSetToCart(input: { handle: string; quantity: number; pu
   if (stock) return { ok: false, error: stock };
   const res = await c.addLines(await token(), [{ merchandiseId: set.variantId, quantity: qty, attributes }]);
   let t = res.token;
+  if (res.stockWarning) {
+    // Shopify 側の在庫で入らなかった（こちらの確認のあとに売れた、など）。カートは Shopify が直した状態のまま保存し、入らなかったことを伝える
+    await save(t);
+    return { ok: false, error: '在庫が足りないため、ご希望の数をカートに入れられませんでした' };
+  }
   if (input.purpose === 'gift' && res.cart.attributes[CART_ATTR.gift] !== 'true') {
     t = (await c.setAttributes(t, giftAttributes({ isGift: true, noshi: 'none', wrapping: 'none' }))).token;
   }
@@ -113,6 +120,10 @@ export async function updateLineQuantity(lineId: string, quantity: number): Prom
     if (stock) return { ok: false, error: stock };
   }
   const res = await commerce().updateLine(t, lineId, q);
+  if (res.stockWarning) {
+    await save(await syncWrapping(res.token, res.cart));
+    return { ok: false, error: '在庫が足りないため、数量を変更できませんでした' };
+  }
   await save(await syncWrapping(res.token, res.cart));
   return { ok: true };
 }

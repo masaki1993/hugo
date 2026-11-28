@@ -83,7 +83,10 @@ function parseFlavors(attrs: Attribute[]): { handle: string; quantity: number }[
   const raw = attrs.find((a) => a.key === LINE_ATTR.bundleFlavors)?.value;
   if (!raw) return [];
   try {
-    return JSON.parse(raw);
+    const v: unknown = JSON.parse(raw);
+    // 書き換えられた値でも落ちないように、形の合うものだけ使う
+    if (!Array.isArray(v)) return [];
+    return v.filter((x): x is { handle: string; quantity: number } => !!x && typeof x.handle === 'string' && Number.isInteger(x.quantity) && x.quantity > 0).map((x) => ({ handle: x.handle, quantity: x.quantity }));
   } catch {
     return [];
   }
