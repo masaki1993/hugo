@@ -59,12 +59,12 @@
     <div class="section-head reveal">
       <p class="eyebrow" lang="en">Why Queen'z Spoon</p>
       <h2 id="why-title" class="display">食事の余韻を、<br class="sp">こわさないデザート。</h2>
-      <p>コース料理の締めくくりとして取り入れていただくお店が増えています。とくに、ホテルや本格的なレストランで喜ばれています。</p>
+      <p>コース料理の締めくくりとして取り入れたい、というお声をいただいています。とくに、ホテルや本格的なレストランで喜ばれています。</p>
     </div>
     <ul class="feature-grid" role="list">
       <li class="reveal"><h3>素材が主役の味</h3><p>産地から届く素材を手間ひまかけて仕込むので、季節の素材の香りがそのまま伝わります。</p></li>
       <li class="reveal"><h3>甘すぎない、重すぎない</h3><p>冷たすぎず甘すぎない口当たりは、コースの最後でも軽やかに楽しんでいただけます。</p></li>
-      <li class="reveal"><h3>季節に合わせて</h3><p>1〜2週間ごとに入れ替わる季節のフレーバーから、メニューに合わせてお選びいただけます。</p></li>
+      <li class="reveal"><h3>季節に合わせて</h3><p>季節の素材を使ったフレーバーのご提案も、ご相談ください。</p></li>
     </ul>
   </div>
 </section>
@@ -150,6 +150,20 @@
     </div>
   
     <div class="field">
+      <label for="area">お店の地域</label>
+      
+      <input type="text" id="area" name="area" autocomplete="address-level1" placeholder="例：福岡市中央区" aria-describedby="area-error">
+      <p class="field__error" id="area-error" data-error-for="area" hidden></p>
+    </div>
+  
+    <div class="field">
+      <label for="volume">ご希望の量の目安</label>
+      
+      <input type="text" id="volume" name="volume" placeholder="例：週に1回、コース30名分ほど" aria-describedby="volume-error">
+      <p class="field__error" id="volume-error" data-error-for="volume" hidden></p>
+    </div>
+  
+    <div class="field">
       <label for="start">ご希望の開始時期</label>
       
       <input type="text" id="start" name="start" placeholder="例：2月のコースから" aria-describedby="start-error">
@@ -164,7 +178,7 @@
     </div>
   <div class="field field--check">
     <input type="checkbox" id="agree" name="agree" required aria-describedby="agree-error">
-    <label for="agree">入力した内容を、お問い合わせへの返信のために使うことに同意します</label>
+    <label for="agree">入力した内容を、お問い合わせへの返信のために使うことに同意します（<a href="privacy.html" target="_blank" rel="noopener">個人情報の取り扱い<span class="sr-only">（新しいタブで開きます）</span></a>）</label>
     <p class="field__error" id="agree-error" data-error-for="agree" hidden></p>
   </div>
   <button class="btn btn--wide" type="submit">送信する</button>
@@ -189,6 +203,7 @@
       <ul>
         <li><a href="menu.html" hreflang="ja">店内メニュー（多言語 / Menu in English・中文・Español・Français）</a></li>
         <li><a href="contact.html">お問い合わせ</a></li>
+        <li><a href="privacy.html">個人情報の取り扱い</a></li>
         <li><span class="is-pending">Instagram（アカウント設定後にリンク）</span></li>
       </ul>
     </nav>

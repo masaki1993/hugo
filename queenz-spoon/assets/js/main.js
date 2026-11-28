@@ -150,7 +150,8 @@
       return d.toISOString().slice(0, 10);
     };
     var seasonalNow = data.seasonal.filter(function (s) { return s.start <= ymd && (!s.end || ymd <= s.end); });
-    var seasonalSoon = data.seasonal.filter(function (s) { return s.start > ymd && s.start <= addDays(ymd, 21); });
+    // 日付が確定していない季節フレーバーは「まもなく」に出さず、期間も表示しない
+    var seasonalSoon = data.seasonal.filter(function (s) { return s.confirmed && s.start > ymd && s.start <= addDays(ymd, 21); });
     var all = data.signature.concat(data.seasonal);
 
     var pickLang = function () {
@@ -170,7 +171,7 @@
       catch (e) { return p[1] + '/' + p[2]; }
     };
     var periodText = function (it, ui) {
-      if (!it.seasonal) return '';
+      if (!it.seasonal || !it.confirmed) return '';
       if (it.start > ymd) {
         return lang === 'ja' || lang === 'zh' ? fmtMD(it.start) + ui.from : ui.from + ' ' + fmtMD(it.start);
       }
@@ -182,7 +183,9 @@
     var card = function (it, soon) {
       var ui = data.ui[lang];
       var tx = t(it);
-      var badge = it.seasonal ? '<span class="menu-item__badge">' + escapeHTML(soon ? ui.soon + ' · ' + periodText(it, ui) : periodText(it, ui)) + '</span>' : '';
+      var period = periodText(it, ui);
+      var badgeText = soon ? ui.soon + (period ? ' · ' + period : '') : period;
+      var badge = badgeText ? '<span class="menu-item__badge">' + escapeHTML(badgeText) + '</span>' : '';
       return '<li><button class="menu-item" type="button" data-item="' + escapeHTML(it.id) + '" style="--flavor:' + escapeHTML(it.color) + '">' +
         data.shots[it.shot] +
         '<span class="menu-item__text"><span class="menu-item__name">' + escapeHTML(tx.name) + '</span>' +
@@ -239,6 +242,7 @@
         (allergens ? '<div><dt>' + escapeHTML(ui.allergens) + '</dt><dd>' + escapeHTML(allergens) + '</dd></div>' : '') +
         '</dl>' : '<p class="flavor__pending">' + escapeHTML(ui.pending) + '</p>') +
         '<p class="small" style="margin-top:16px">' + escapeHTML(ui.allergyNote) + '</p>' +
+        (it.url ? '<p><a class="link-arrow" href="' + escapeHTML(it.url) + '" hreflang="ja">' + escapeHTML(ui.article) + '</a></p>' : '') +
         '</div>';
       lastTrigger = trigger || null;
       if (typeof sheet.showModal === 'function') sheet.showModal(); else sheet.setAttribute('open', '');

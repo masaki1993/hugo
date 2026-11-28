@@ -1,7 +1,7 @@
 export default {
   out: 'shop.html',
   title: 'オンラインショップ',
-  description: "Queen'z Spoon のジェラートを、ご自宅へ冷凍便でお届けします。季節のおまかせ6個セット、選べる6個セット。",
+  description: "Queen'z Spoon のジェラートを、ご自宅へ冷凍便でお届けする予定です。季節のおまかせ6個セット、選べる6個セット。",
   nav: 'shop',
   render: ({ root, site, m, esc }) => {
     const open = !!site.ecUrl;
@@ -14,7 +14,7 @@ export default {
   <div class="page-hero__body wrap">
     <p class="eyebrow eyebrow--light" lang="en">Online Shop</p>
     <h1 class="page-title">おうちにも、<br>ひとさじの元気を。</h1>
-    <p class="page-hero__lead page-hero__lead--light">お店のジェラートを、冷凍便でご自宅へお届けします。</p>
+    <p class="page-hero__lead page-hero__lead--light">お店のジェラートを、冷凍便でご自宅へお届けする予定です。</p>
   </div>
 </header>
 
@@ -32,12 +32,12 @@ ${open ? '' : `<div class="notice wrap wrap--narrow" role="status">
       <li class="set reveal">
         ${m('E01', { hideLabel: true, alt: '季節のおまかせ6個セット' })}
         <h3 class="set__name">季節のおまかせ6個セット</h3>
-        <p>その時期いちばんおいしい季節のフレーバーを中心に、お店がおまかせで6個詰め合わせます。何が届くかは、開けてからのお楽しみ。</p>
+        <p>その時期いちばんおいしい季節のフレーバーを中心に、お店がおまかせで6個詰め合わせるセットを予定しています。</p>
       </li>
       <li class="set reveal">
         ${m('E02', { hideLabel: true, alt: '選べる6個セット' })}
         <h3 class="set__name">選べる6個セット</h3>
-        <p>定番フレーバーから、お好きな味を6個お選びいただけます。はじめての方や、贈りものにも。</p>
+        <p>お好きな味を6個選べるセットを予定しています。はじめての方や、贈りものにも。</p>
       </li>
     </ul>
     <div class="center reveal">${cta}</div>
@@ -50,7 +50,7 @@ ${open ? '' : `<div class="notice wrap wrap--narrow" role="status">
     <dl class="spec-list">
       <div><dt>お届け方法</dt><dd>冷凍便でお届けする予定です。</dd></div>
       <div><dt>同封物</dt><dd>フレーバーガイド（それぞれの味と、おいしく食べるためのひと手間をご紹介。いま製作中です）</dd></div>
-      <div><dt>食べごろ</dt><dd>冷凍庫から出して、少し置いてやわらかくなってから。お店と同じ、ふわりとした口当たりになります。</dd></div>
+      <div><dt>食べごろ</dt><dd>おいしく食べるためのひと手間は、同封のフレーバーガイドでご案内します。</dd></div>
       <div><dt>価格・送料</dt><dd>オープン時にオンラインショップでご案内します。</dd></div>
     </dl>
     <p class="small">ホテル・レストランなど業務用のご注文は <a href="${root}wholesale.html">こちら</a> からご相談ください。</p>

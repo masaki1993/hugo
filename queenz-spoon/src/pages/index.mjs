@@ -123,7 +123,7 @@ export default {
     <div class="shop-teaser__body reveal">
       <p class="eyebrow" lang="en">Online Shop</p>
       <h2 id="shop-title" class="display">おうちにも、<br>ひとさじの元気を。</h2>
-      <p>季節のおまかせセットや、好きな味を選べるセットを、冷凍便でお届けします。</p>
+      <p>季節のおまかせセットや、好きな味を選べるセットを、冷凍便でお届けする予定です。</p>
       <a class="btn" href="${root}shop.html">オンラインショップへ</a>
     </div>
   </div>
@@ -135,7 +135,7 @@ export default {
     <div class="split__body reveal">
       <p class="eyebrow" lang="en">Our Store</p>
       <h2 id="store-title" class="display">お店で、<br>できたての一杯を。</h2>
-      <p>ショーケースに並ぶのは、毎日お店で仕込んでいるジェラート。混み合う時間も、メニューを読みながらゆっくり選んでいただけるように、日本語・English・中文・Español・Français のメニューを用意しています。</p>
+      <p>ショーケースに並ぶのは、お店で仕込んだジェラート。混み合う時間も、メニューを読みながらゆっくり選んでいただけるように、日本語・English・中文・Español・Français のメニューを用意しています。</p>
       ${site.store.address ? `<p class="small">${esc(site.store.address)}${site.store.hours ? `<br>営業時間 ${esc(site.store.hours)}` : ''}</p>` : '<p class="small">住所・営業時間は確定後に掲載します。</p>'}
       <a class="link-arrow" href="${root}menu.html">店内メニューを見る</a>
     </div>

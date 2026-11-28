@@ -88,12 +88,13 @@ export function seasonalMenu() {
         id: p.slug, shot: p.shot, tone: p.tone || 'milk', color: p.color || '#E9DFCF',
         rich: Number(p.rich || 0), sweet: Number(p.sweet || 0),
         allergens: (p.allergens || '').split(',').map((s) => s.trim()).filter(Boolean),
-        start: p.menu_start, end: p.menu_end || '', url: `news/${p.slug}.html`, seasonal: true,
+        start: p.menu_start, end: p.menu_end || '', confirmed: p.menu_confirmed === 'true', url: `news/${p.slug}.html`, seasonal: true,
       };
       for (const { code } of flavors.languages) {
         entry[code] = {
           name: code === 'ja' ? p.title.replace(/^.*「(.+?)」.*$/, '$1') : lang(code, 'name'),
           desc: lang(code, 'desc') || p.excerpt,
+          catch: lang(code, 'catch'),
         };
       }
       return entry;
@@ -239,6 +240,7 @@ ${page.bare ? `<footer class="site-footer site-footer--bare"><p class="site-foot
       <ul>
         <li><a href="${root}menu.html" hreflang="ja">店内メニュー（多言語 / Menu in English・中文・Español・Français）</a></li>
         <li><a href="${root}contact.html">お問い合わせ</a></li>
+        <li><a href="${root}privacy.html">個人情報の取り扱い</a></li>
         <li>${insta}</li>
       </ul>
     </nav>

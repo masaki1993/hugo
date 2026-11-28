@@ -22,7 +22,8 @@ const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { chromium } = require('playwright');
 let axeSource = null;
-try { axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'); } catch { console.warn('axe-core が見つからないため、アクセシビリティ検査を省略します'); }
+const skipped = [];
+try { axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'); } catch { skipped.push('アクセシビリティ（axe-core 未インストール）'); }
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.webp': 'image/webp', '.txt': 'text/plain' };
 const server = http.createServer((req, res) => {
@@ -138,7 +139,8 @@ await scenario('店内メニュー：言語', SP, async (page) => {
   expect((await page.locator('[data-list="signature"] .menu-item').count()) === 5, '定番が5つ並びません');
   const seasonal = await page.locator('[data-list="seasonal"]').textContent();
   expect(seasonal.includes('和栗'), '販売期間中の和栗が出ません');
-  expect(seasonal.includes('あまおう') && seasonal.includes('まもなく'), '3週間以内に始まるあまおうが「まもなく」で出ません');
+  expect(!seasonal.includes('あまおう'), '日付が未確定のあまおうが「まもなく」に出ています');
+  expect(!/\d+月\d+日/.test(seasonal), '未確定の販売期間の日付が表示されています');
   for (const [code, word] of [['en', 'Menu'], ['zh', '菜单'], ['es', 'Carta'], ['fr', 'Carte']]) {
     await page.click(`[data-lang="${code}"]`);
     expect((await page.locator('h1').textContent()).trim() === word, `${code} に切り替わりません`);
@@ -212,13 +214,14 @@ try {
   }
   console.log('html-validate: 検査しました');
 } catch (e) {
-  if (e.code === 'MODULE_NOT_FOUND') console.warn('html-validate が見つからないため、HTML の文法チェックを省略します'); else throw e;
+  if (e.code === 'MODULE_NOT_FOUND') skipped.push('HTML の文法（html-validate 未インストール）'); else throw e;
 }
 
 await browser.close();
 server.close();
 
 console.log(`${pages.length} ページ × ${viewports.length} 画面幅、axe ${axeCount} 回、操作シナリオ 5 本`);
+if (skipped.length) { console.log(`\n未検査：${skipped.join('、')}。npm install のあと実行してください。`); if (!problems.length) process.exit(2); }
 if (problems.length) {
   console.log(`\n問題 ${problems.length} 件:\n- ` + problems.join('\n- '));
   process.exit(1);

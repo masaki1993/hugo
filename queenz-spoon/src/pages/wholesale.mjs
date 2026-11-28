@@ -19,12 +19,12 @@ export default {
     <div class="section-head reveal">
       <p class="eyebrow" lang="en">Why Queen'z Spoon</p>
       <h2 id="why-title" class="display">食事の余韻を、<br class="sp">こわさないデザート。</h2>
-      <p>コース料理の締めくくりとして取り入れていただくお店が増えています。とくに、ホテルや本格的なレストランで喜ばれています。</p>
+      <p>コース料理の締めくくりとして取り入れたい、というお声をいただいています。とくに、ホテルや本格的なレストランで喜ばれています。</p>
     </div>
     <ul class="feature-grid" role="list">
       <li class="reveal"><h3>素材が主役の味</h3><p>産地から届く素材を手間ひまかけて仕込むので、季節の素材の香りがそのまま伝わります。</p></li>
       <li class="reveal"><h3>甘すぎない、重すぎない</h3><p>冷たすぎず甘すぎない口当たりは、コースの最後でも軽やかに楽しんでいただけます。</p></li>
-      <li class="reveal"><h3>季節に合わせて</h3><p>1〜2週間ごとに入れ替わる季節のフレーバーから、メニューに合わせてお選びいただけます。</p></li>
+      <li class="reveal"><h3>季節に合わせて</h3><p>季節の素材を使ったフレーバーのご提案も、ご相談ください。</p></li>
     </ul>
   </div>
 </section>
@@ -91,11 +91,13 @@ export function form(kind) {
   ${field('name', 'お名前', `<input type="text" ${attrs('name', 'required autocomplete="name"')}>`, { req: true })}
   ${field('email', 'メールアドレス', `<input type="email" ${attrs('email', 'required autocomplete="email" inputmode="email"')}>`, { req: true })}
   ${field('tel', '電話番号', `<input type="tel" ${attrs('tel', 'autocomplete="tel" inputmode="tel"')}>`)}
+  ${b2b ? field('area', 'お店の地域', `<input type="text" ${attrs('area', 'autocomplete="address-level1" placeholder="例：福岡市中央区"')}>`) : ''}
+  ${b2b ? field('volume', 'ご希望の量の目安', `<input type="text" ${attrs('volume', 'placeholder="例：週に1回、コース30名分ほど"')}>`) : ''}
   ${b2b ? field('start', 'ご希望の開始時期', `<input type="text" ${attrs('start', 'placeholder="例：2月のコースから"')}>`) : ''}
   ${field('message', b2b ? 'ご相談内容' : 'お問い合わせ内容', `<textarea rows="6" ${attrs('message', 'required')}${b2b ? ' placeholder="例：コースのデザートとして、月に◯回ほど。季節のフレーバーで検討しています。"' : ''}></textarea>`, { req: true })}
   <div class="field field--check">
     <input type="checkbox" id="agree" name="agree" required aria-describedby="agree-error">
-    <label for="agree">入力した内容を、お問い合わせへの返信のために使うことに同意します</label>
+    <label for="agree">入力した内容を、お問い合わせへの返信のために使うことに同意します（<a href="privacy.html" target="_blank" rel="noopener">個人情報の取り扱い<span class="sr-only">（新しいタブで開きます）</span></a>）</label>
     <p class="field__error" id="agree-error" data-error-for="agree" hidden></p>
   </div>
   <button class="btn btn--wide" type="submit">送信する</button>

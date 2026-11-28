@@ -1,0 +1,15 @@
+{
+  "name": "queenz-spoon-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node tests/check.mjs",
+    "images": "node tools/make-images.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "^4.10.0",
+    "html-validate": "^9.0.0",
+    "playwright": "^1.48.0"
+  }
+}
