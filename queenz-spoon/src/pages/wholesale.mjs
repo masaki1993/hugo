@@ -3,7 +3,7 @@ export default {
   title: 'ホテル・レストランの方へ',
   description: "ホテル・レストラン・カフェのデザートに。Queen'z Spoon のジェラートの業務用のお届け、季節のフレーバーやコラボレーションのご相談を承っています。",
   nav: 'wholesale',
-  render: ({ root, m }) => `
+  render: ({ root, m, site, esc }) => `
 <header class="page-hero page-hero--media">
   ${m('B01', { fill: true, cls: 'page-hero__media', hideLabel: true })}
   <div class="page-hero__body wrap">
@@ -45,18 +45,19 @@ export default {
   </div>
 </section>
 
-<section class="section section--tight" aria-labelledby="case-title">
+${site.cases.length || site.draft ? `<section class="section section--tight" aria-labelledby="case-title">
   <div class="wrap">
     <div class="section-head reveal">
       <p class="eyebrow" lang="en">Our Partners</p>
       <h2 id="case-title" class="display display--sm">取り入れていただいているお店</h2>
     </div>
     <ul class="case-list" role="list">
-      <li class="case reveal"><h3>導入事例 1（掲載の許可をいただいてから掲載）</h3><p>お店の名前、コースでのお出しの仕方、シェフのひと言をご紹介する枠です。</p></li>
-      <li class="case reveal"><h3>導入事例 2（掲載の許可をいただいてから掲載）</h3><p>ホテルのデザートやイベントでのご提供例をご紹介する枠です。</p></li>
+      ${site.cases.length
+        ? site.cases.map((c) => `<li class="case case--real reveal"><h3>${esc(c.name)}</h3><p>${esc(c.text)}</p></li>`).join('')
+        : `<li class="case reveal"><h3>導入事例の枠（制作中のみ表示）</h3><p>掲載の許可をいただいたお店を content/site.json の cases に入れると、ここに並びます。公開版では、空のあいだはこの欄ごと表示されません。</p></li>`}
     </ul>
   </div>
-</section>
+</section>` : ''}
 
 <section class="section" aria-labelledby="flow-title">
   <div class="wrap">

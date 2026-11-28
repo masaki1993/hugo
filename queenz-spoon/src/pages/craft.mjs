@@ -1,20 +1,12 @@
 import { scrolly } from '../partials/scrolly.mjs';
 
-const STEPS = [
-  ['C01', '届く', 'Arrive', '和栗は、国内でも数少ない生産者さんが私たちのために確保してくださったもの。箱を開けた瞬間から、もう香りがちがいます。'],
-  ['C02', '追熟させる', 'Ripen', '届いてすぐには使いません。しばらく置いて追熟させ、甘みがのるのを待ちます。'],
-  ['C03', '蒸す', 'Steam', '甘みがのったら、蒸し器へ。じっくり蒸して、ほっくりとした栗に。'],
-  ['C04', 'ひとつずつ、手でくり抜く', 'Scoop by hand', '蒸しあがった栗を半分に割り、スプーンで中身をひとつずつくり抜きます。いちばん時間のかかる、いちばん大切な工程です。'],
-  ['C05', '香りを閉じ込める', 'Purée', '香りが逃げないうちに、すぐにピューレに。ここで閉じ込めた香りが、そのままジェラートの香りになります。'],
-  ['C06', 'ジェラートに仕上げる', 'Churn', 'ピューレをミルクと合わせて、ジェラートに。冷たすぎず甘すぎない、ふわりとした口当たりに仕上げます。'],
-];
 
 export default {
   out: 'craft.html',
   title: '素材と手間ひま',
   description: '産地から届く素材と、追熟・蒸す・手でくり抜く、という手間ひま。和栗のジェラートができるまでをご紹介します。',
   nav: 'craft',
-  render: ({ root, m, media }) => `
+  render: ({ root, m, media, craft, site, esc }) => `
 <header class="page-hero page-hero--media">
   ${m('C04', { fill: true, cls: 'page-hero__media', hideLabel: true })}
   <div class="page-hero__body wrap">
@@ -39,7 +31,7 @@ export default {
     <p class="eyebrow" lang="en">From Chestnut to Gelato</p>
     <h2 id="steps-title" class="display">和栗のジェラートが、<br>できるまで。</h2>
   </div>
-  ${scrolly({ m, media, label: '和栗のジェラートができるまで', steps: STEPS.map(([id, title, en, text]) => ({ id, title, en, text })) })}
+  ${scrolly({ m, media, label: '和栗のジェラートができるまで', steps: craft.steps.map((s) => ({ ...s, text: s.long })) })}
 </section>
 
 <section class="section section--paper compare" aria-labelledby="compare-title">
@@ -54,6 +46,7 @@ export default {
         <tr><th scope="row">下ごしらえ</th><td>解凍してそのままマシンへ</td><td>追熟・蒸す・手でくり抜く</td></tr>
       </tbody>
     </table>
+    ${site.craftFacts.length ? `<dl class="spec-list craft-facts">${site.craftFacts.map((f) => `<div><dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd></div>`).join('')}</dl>` : ''}
     <div class="prose">
       <p>市販の冷凍ピューレを使えば、仕込みはずっと短く済みます。それでも私たちが追熟から手でくり抜くところまで続けるのは、そのぶんだけ素材の香りが残るから。</p>
       <p>手間ひまと、一級品の素材。そのぶん、お値段はチェーン店のアイスクリームと同じにはできません。一杯の価格には、産地の素材と、この手間ひまが入っています。ひと口食べて、その理由を感じていただけたらうれしいです。</p>

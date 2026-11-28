@@ -5,7 +5,7 @@ export default {
   title: '',
   heroHeader: true,
   bodyClass: 'page-home',
-  render: ({ root, site, flavors, news, media, m, esc, fmtDate, CATEGORY }) => {
+  render: ({ root, site, flavors, news, media, craft, m, esc, fmtDate, CATEGORY }) => {
     // 横の動画がまだなく、撮影済みの縦型動画だけあるときは、PC でも縦の動画を中央に置き、まわりをぼかして画面を埋める
     const tallOnly = !media.H01.src && !!media.H02.src;
     return `
@@ -40,14 +40,7 @@ export default {
     <h2 id="craft-title" class="display">素材は産地から。<br>あとは、手間を惜しまない。</h2>
     <p class="craft-teaser__lead">たとえば、和栗。届いた栗を追熟させ、蒸して、ひとつずつ手でくり抜き、香りを閉じ込めたピューレにしてから、ジェラートに仕込みます。</p>
   </div>
-  ${scrolly({ m, media, compact: true, label: '和栗のジェラートができるまで', steps: [
-    { id: 'C01', title: '届く', en: 'Arrive', text: '数少ない和栗の生産者さんから、私たちのために確保していただいた栗が届きます。' },
-    { id: 'C02', title: '追熟させる', en: 'Ripen', text: 'すぐには使わず、甘みがのるのを待ちます。' },
-    { id: 'C03', title: '蒸す', en: 'Steam', text: 'じっくり蒸して、ほっくりと。' },
-    { id: 'C04', title: 'ひとつずつ、手でくり抜く', en: 'Scoop by hand', text: '半分に割って、スプーンでひとつずつ。いちばん手間のかかる工程です。' },
-    { id: 'C05', title: '香りを閉じ込める', en: 'Purée', text: '香りが逃げないうちに、ピューレにします。' },
-    { id: 'C06', title: 'ジェラートへ', en: 'Churn', text: '冷たすぎず、甘すぎず、ふわりとした口当たりに仕上げます。' },
-  ] })}
+  ${scrolly({ m, media, compact: true, label: '和栗のジェラートができるまで', steps: craft.steps.map((s) => ({ ...s, text: s.short })) })}
   <div class="wrap craft-teaser__foot reveal">
     <a class="link-arrow" href="${root}craft.html">素材と手間ひまについて</a>
     <a class="link-arrow" href="${root}craft.html#compare-title">お値段の理由</a>
@@ -147,7 +140,7 @@ export default {
   <div class="wrap wrap--narrow center reveal">
     <p class="eyebrow eyebrow--light" lang="en">Instagram</p>
     <h2 id="insta-title" class="display">今日の味は、Instagram で。</h2>
-    <p>季節のフレーバーの入れ替わりや、お店の毎日をお届けしています。<br>Uber Eats でのお届けも始めました。ご注文ページへは Instagram のストーリーズから。</p>
+    <p>季節のフレーバーの入れ替わりや、お店の毎日をお届けしています。${site.deliveryNote ? `<br>${esc(site.deliveryNote)}` : ''}</p>
     ${site.instagramUrl
       ? `<a class="btn btn--light" href="${esc(site.instagramUrl)}" target="_blank" rel="noopener">Instagram を見る<span class="sr-only">（新しいタブで開きます）</span></a>`
       : `<p class="btn btn--light is-disabled" aria-disabled="true">Instagram（アカウント設定後にリンク）</p>`}

@@ -14,6 +14,7 @@ const readJSON = (p) => JSON.parse(read(p));
 export const site = readJSON('content/site.json');
 export const media = readJSON('content/media.json');
 export const flavors = readJSON('content/flavors.json');
+export const craft = readJSON('content/craft.json');
 
 // ---------- helpers ----------
 export const esc = (s = '') =>
@@ -275,7 +276,7 @@ async function build() {
     for (const page of [].concat(pages)) {
       const depth = page.out.split('/').length - 1;
       const root = '../'.repeat(depth);
-      const ctx = { root, site, media, flavors, news, esc, fmtDate, CATEGORY, seasonalMenu, m: makeMedia(root) };
+      const ctx = { root, site, media, flavors, craft, news, esc, fmtDate, CATEGORY, seasonalMenu, m: makeMedia(root) };
       write(page.out, layout(page, page.render(ctx), root));
     }
   }

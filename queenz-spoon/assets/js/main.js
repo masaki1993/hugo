@@ -220,7 +220,7 @@
     var meter = function (label, v) {
       var dots = '';
       for (var i = 1; i <= 5; i++) dots += '<i class="' + (i <= v ? 'on' : '') + '"></i>';
-      return '<div class="meter"><span class="meter__label">' + escapeHTML(label) + '</span><span class="meter__dots" role="img" aria-label="' + escapeHTML(label) + ' ' + v + '/5">' + dots + '</span></div>';
+      return '<div class="meter" role="img" aria-label="' + escapeHTML(label) + ' ' + v + '/5"><span class="meter__label" aria-hidden="true">' + escapeHTML(label) + '</span><span class="meter__dots" aria-hidden="true">' + dots + '</span></div>';
     };
 
     var open = function (id, trigger) {

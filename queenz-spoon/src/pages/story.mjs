@@ -48,7 +48,7 @@ export default {
     <ol class="promise" role="list">
       <li class="reveal"><span class="promise__num" lang="en">01</span><h3>素材は、産地から</h3><p>できるだけ産地から直接届けていただき、無農薬かどうかなども調べながら選んでいます。</p></li>
       <li class="reveal"><span class="promise__num" lang="en">02</span><h3>手間は、惜しまない</h3><p>追熟させ、蒸して、手でくり抜く。できあいのものでは出せない香りのために。</p></li>
-      <li class="reveal"><span class="promise__num" lang="en">03</span><h3>本物だけを見せる</h3><p>写真と動画は、すべて本物。AI で作った画像は使いません。</p></li>
+      <li class="reveal"><span class="promise__num" lang="en">03</span><h3>甘さは、控えめに</h3><p>冷たすぎず、甘すぎず。甘いものが少し苦手な人にも「これなら食べられる」と言ってもらえる一杯に。</p></li>
     </ol>
   </div>
 </section>
@@ -61,7 +61,7 @@ export default {
       <h2 id="team-title" class="display">毎日の一杯は、<br>店のみんなで。</h2>
       <div class="prose">
         <p>レシピの考え方と味の基準は、シェフ${site.chef.name ? `の${esc(site.chef.name)}` : ''}とともにつくりました。</p>
-        <p>そして毎日の仕込みは、そのレシピと手順を受け継いだお店のスタッフが、ひとつずつ丁寧に行っています。誰がつくっても同じ「ふわり」になるように、手順をそろえています。</p>
+        <p>そして毎日の仕込みは、そのレシピと手順を受け継いだお店のスタッフが、ひとつずつ丁寧に行っています。毎日同じ手順で、ひとつずつ。いつ来ても同じ「ふわり」に出会えるように。</p>
       </div>
       <div class="chef-note">
         ${m('S03', { hideLabel: true, alt: 'シェフ' })}

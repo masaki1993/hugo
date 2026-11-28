@@ -1,5 +1,5 @@
 const meter = (label, v) =>
-  `<div class="meter"><span class="meter__label">${label}</span><span class="meter__dots" role="img" aria-label="${label} 5段階中${v}">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= v ? 'on' : ''}"></i>`).join('')}</span></div>`;
+  `<div class="meter" role="img" aria-label="${label} 5段階中${v}"><span class="meter__label" aria-hidden="true">${label}</span><span class="meter__dots" aria-hidden="true">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= v ? 'on' : ''}"></i>`).join('')}</span></div>`;
 
 export default {
   out: 'flavors.html',
