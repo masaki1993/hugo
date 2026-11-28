@@ -24,7 +24,7 @@
 | キー | 値 |
 |---|---|
 | `_bundle_flavors` | 選べるセットで選んだフレーバー（JSON：`[{"handle":"milk","variantId":"gid://shopify/ProductVariant/…","quantity":3}]`）。Cart Transform で構成品に展開する |
-| `_purpose` | 用途（`home` / `gift`） |
+| `_purpose` | カートに入れた時点の用途（`home` / `gift`）。参考値。**ギフトかどうかは、注文属性 `gift` で判断する**（カートでギフトの指定を外すと、`gift` は `false` になるが、この値は変わらない） |
 
 先頭が `_` のキーは、チェックアウトで顧客に表示されません。
 

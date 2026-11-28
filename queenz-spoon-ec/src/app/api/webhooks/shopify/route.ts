@@ -1,7 +1,7 @@
 // Shopify Webhook の受け口（カスタムアプリ）。
 // 処理は 200 を返す前に終える（先に返してあとで処理すると、失敗しても Shopify が再送してくれない）。
 // Shopify が待つのは5秒。読み込みは同時に行い、在庫の商品 ID は覚えておく。超えるようなら、キュー（Vercel Queues など）に積んで受け取りだけ返す形に変える。
-// 登録するトピック：orders/create、orders/cancelled、products/update、inventory_levels/update
+// 登録するトピック（extensions/shopify.app.toml.example と同じ）：orders/create、orders/cancelled、products/create・update・delete、inventory_levels/update、metaobjects/create・update・delete
 import { NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
 import { MemoryEventStore, SupabaseEventStore, applyCancel, applyPlan, inventoryMode, planOrderCreated, variantGid, verifyShopifyHmac, type Catalog, type EventStore, type WebhookOrder } from '@/lib/webhook';

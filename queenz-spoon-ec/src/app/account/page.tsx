@@ -68,7 +68,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
                 <Link href={orderPath(o.id)} className="card block p-4 no-underline hover:border-rose" data-testid="order-row">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-bold">{o.name}</span>
-                    <span className="note">{new Date(o.processedAt).toLocaleDateString('ja-JP')}</span>
+                    <span className="note">{new Date(o.processedAt).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' })}</span>
                   </div>
                   <p className="mt-1 text-sm">{o.lines.filter((l) => l.flavors.length).map((l) => l.title).join('、')}</p>
                   <div className="mt-2 flex flex-wrap gap-2">

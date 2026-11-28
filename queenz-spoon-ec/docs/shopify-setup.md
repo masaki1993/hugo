@@ -12,7 +12,7 @@
 | Headless チャネルを追加し、Storefront API の公開トークンを発行 | 販売チャネル → Headless | `SHOPIFY_STORE_DOMAIN`, `SHOPIFY_STOREFRONT_TOKEN` |
 | 新顧客アカウントを有効化し、Customer Account API のクライアント（公開クライアント・PKCE）を作成。コールバック URL：`{サイトURL}/account/callback`、ログアウト後の URL：`{サイトURL}/account`、JavaScript オリジン：`{サイトURL}` | Headless チャネル → Customer Account API | `SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID`, `SHOPIFY_SHOP_ID`, `NEXT_PUBLIC_SITE_URL`, `SESSION_SECRET` |
 | Admin API を呼ぶアプリを用意（下の「Admin API のアプリ」） | 管理画面または Dev Dashboard | `SHOPIFY_ADMIN_TOKEN` または `SHOPIFY_CLIENT_ID`＋`SHOPIFY_CLIENT_SECRET` |
-| Webhook を `{サイトURL}/api/webhooks/shopify` に登録：`orders/create`、`orders/cancelled`、`products/update`、`inventory_levels/update` | アプリの設定（`shopify.app.toml` の `[webhooks]`、または Admin API の `webhookSubscriptionCreate`） | `SHOPIFY_WEBHOOK_SECRET` |
+| Webhook を `{サイトURL}/api/webhooks/shopify` に登録：`orders/create`、`orders/cancelled`、`products/create`、`products/update`、`products/delete`、`inventory_levels/update`、`metaobjects/create`、`metaobjects/update`、`metaobjects/delete`（`extensions/shopify.app.toml.example` と同じ） | アプリの設定（`shopify.app.toml` の `[webhooks]`、または Admin API の `webhookSubscriptionCreate`） | `SHOPIFY_WEBHOOK_SECRET` |
 
 ### Admin API のアプリ［要検証：Phase 0 で最新の公式ドキュメントを確認］
 - **管理画面で作るカスタムアプリ**（設定 → アプリと販売チャネル → アプリを開発）：固定のトークン（`shpat_…`）を `SHOPIFY_ADMIN_TOKEN` に入れる。新規作成ができないストアでは次の方法を使う
@@ -122,7 +122,7 @@ create view shipments_by_day as select ship_date, count(*)::int as count from sh
 {% if order.attributes.gift_message != blank %}メッセージ：{{ order.attributes.gift_message }}{% endif %}
 ```
 
-［要検証］明細表（packing slip）のテンプレートでは、注文のメタフィールドが使えないことがある。そのときは上のとおり注文属性 `gift` だけで判定する（Order Printer では両方使える）。
+［要検証］明細表（packing slip）のテンプレートでは、注文のメタフィールドや `line_item.final_line_price` が使えないことがある（使える変数は Shopify の「明細表テンプレートの変数」で確かめ、なければ `line_item.price` などに置き換える）。そのときは上のとおり注文属性 `gift` だけで判定する（Order Printer では両方使える）。
 
 ### 開発ストアでの E2E（テスト決済）
 1. 開発ストアを作り、決済を「テストモード（Bogus Gateway または Shopify Payments のテストモード）」にする
@@ -212,3 +212,4 @@ create view shipments_by_day as select ship_date, count(*)::int as count from sh
 - [ ] カートの割引額は、Shopify が返す割引の割り当て（`discountAllocations`）の合計で表示している。カート全体のクーポン・商品ごとの割引・送料無料クーポンのそれぞれで、表示とチェックアウトの金額が合うか（`src/lib/shopify/map.ts`）
 - [ ] 最初の処理が終わる前に同じ Webhook が再送された場合に 503 を返す。Shopify が時間をおいて再送し、最終的に 200（処理済み）になるか
 - [ ] Storefront API の問い合わせに `@inContext(country: JP, language: JA)` を付けている。日本のマーケットの価格・在庫が返るか
+- [ ] 注文を完了したあと、同じブラウザでもう一度カートに入れられるか（完了したカートの ID は使えなくなる。新しいカートが作られること）

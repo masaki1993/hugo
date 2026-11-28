@@ -33,6 +33,18 @@ async function token() {
   return (await cookies()).get(CART_COOKIE)?.value;
 }
 
+/**
+ * いま使えるカートの ID。Cookie に ID が残っていても、Shopify 側のカートがなくなっていれば（注文が完了した・期限が切れた）undefined。
+ * その ID に書き込もうとすると失敗し続けるので、なくなったカートの Cookie は消して、次の追加で新しいカートを作る
+ */
+async function liveToken(): Promise<string | undefined> {
+  const t = await token();
+  if (!t) return undefined;
+  if (await commerce().getCart(t)) return t;
+  (await cookies()).delete(CART_COOKIE);
+  return undefined;
+}
+
 async function save(t: string) {
   (await cookies()).set(CART_COOKIE, t, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 60 * 24 * 14 });
   revalidatePath('/', 'layout');
@@ -88,7 +100,8 @@ export async function addSetToCart(input: { handle: string; quantity: number; pu
   if ((current?.totalCups ?? 0) + set.size * qty > shippingConfig.maxCupsPerOrder) return { ok: false, error: `1回のご注文は${shippingConfig.maxCupsPerOrder}個までです。分けてご注文ください` };
   const stock = await stockError(current, wanted);
   if (stock) return { ok: false, error: stock };
-  const res = await c.addLines(await token(), [{ merchandiseId: set.variantId, quantity: qty, attributes }]);
+  // カートがなくなっていたら（注文の完了後・期限切れ）、古い ID は使わずに新しいカートを作る
+  const res = await c.addLines(current ? await token() : undefined, [{ merchandiseId: set.variantId, quantity: qty, attributes }]);
   let t = res.token;
   if (res.stockWarning) {
     // Shopify 側の在庫で入らなかった（こちらの確認のあとに売れた、など）。カートは Shopify が直した状態のまま保存し、入らなかったことを伝える
@@ -107,8 +120,8 @@ export async function addSetToCart(input: { handle: string; quantity: number; pu
 export async function updateLineQuantity(lineId: string, quantity: number): Promise<ActionResult> {
   if (!str(lineId, 300) || typeof quantity !== 'number' || !Number.isFinite(quantity)) return BAD;
   if (await busy()) return BUSY;
-  const t = await token();
-  if (!t) return { ok: false, error: 'カートが見つかりません' };
+  const t = await liveToken();
+  if (!t) return { ok: false, error: 'カートが見つかりません。商品をもう一度カートに入れてください' };
   const cart = await getCart();
   const line = cart?.lines.find((l) => l.id === lineId);
   if (!line) return { ok: false, error: 'カートの商品が見つかりません' };
@@ -131,8 +144,8 @@ export async function updateLineQuantity(lineId: string, quantity: number): Prom
 export async function removeLine(lineId: string): Promise<ActionResult> {
   if (!str(lineId, 300)) return BAD;
   if (await busy()) return BUSY;
-  const t = await token();
-  if (!t) return { ok: false, error: 'カートが見つかりません' };
+  const t = await liveToken();
+  if (!t) return { ok: false, error: 'カートが見つかりません。商品をもう一度カートに入れてください' };
   const res = await commerce().removeLines(t, [lineId]);
   await save(await syncWrapping(res.token, res.cart));
   return { ok: true };
@@ -172,8 +185,8 @@ function deliveryAttributes(input: DeliveryInput): Record<string, string> {
 
 export async function saveDelivery(input: DeliveryInput): Promise<ActionResult> {
   if (await busy()) return BUSY;
-  const t = await token();
-  if (!t) return { ok: false, error: 'カートが見つかりません' };
+  const t = await liveToken();
+  if (!t) return { ok: false, error: 'カートが見つかりません。商品をもう一度カートに入れてください' };
   const err = await deliveryError(input);
   if (err) return { ok: false, error: err };
   const res = await commerce().setAttributes(t, deliveryAttributes(input));
@@ -196,8 +209,8 @@ async function syncWrapping(t: string, cart: Cart): Promise<string> {
 
 export async function saveGift(sel: GiftSelection): Promise<ActionResult> {
   if (await busy()) return BUSY;
-  const t = await token();
-  if (!t) return { ok: false, error: 'カートが見つかりません' };
+  const t = await liveToken();
+  if (!t) return { ok: false, error: 'カートが見つかりません。商品をもう一度カートに入れてください' };
   const err = validateGift(sel);
   if (err) return { ok: false, error: err };
   const res = await commerce().setAttributes(t, giftAttributes(sel));
@@ -209,8 +222,8 @@ export async function applyCoupon(code: string): Promise<ActionResult> {
   if (!str(code, 64) || !/^[\p{L}\p{N}_\-]*$/u.test(code)) return { ok: false, error: 'このクーポンは使えません' };
   // クーポンの総当たりを止める（同じ接続元から10分に10回まで）
   if (await tooMany('coupon', 10, 600_000)) return BUSY;
-  const t = await token();
-  if (!t) return { ok: false, error: 'カートが見つかりません' };
+  const t = await liveToken();
+  if (!t) return { ok: false, error: 'カートが見つかりません。商品をもう一度カートに入れてください' };
   const before = (await getCart())?.discountCodes.filter((d) => d.applicable).map((d) => d.code) ?? [];
   const res = await commerce().setDiscountCodes(t, code ? [code] : []);
   if (code && !res.cart.discountCodes.some((d) => d.applicable && d.code.toLowerCase() === code.toLowerCase())) {
@@ -229,8 +242,8 @@ export async function applyCoupon(code: string): Promise<ActionResult> {
 export async function checkout(input: { delivery: DeliveryInput; gift: GiftSelection }): Promise<ActionResult> {
   if (!input || !input.delivery || !input.gift) return BAD;
   if (await busy()) return BUSY;
-  const t = await token();
-  const cart = await getCart();
+  const t = await liveToken();
+  const cart = t ? await getCart() : null;
   if (!t || !cart || cart.totalQuantity === 0) return { ok: false, error: 'カートが空です' };
   const dErr = await deliveryError(input.delivery);
   if (dErr) return { ok: false, error: dErr };

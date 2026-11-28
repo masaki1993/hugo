@@ -28,7 +28,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         {order.isGift && <span className="tag tag-rose">ギフト</span>}
       </div>
       <dl className="mt-6 grid grid-cols-[8em_1fr] gap-y-1 text-sm">
-        <dt className="text-ink-soft">ご注文日</dt><dd>{new Date(order.processedAt).toLocaleString('ja-JP')}</dd>
+        <dt className="text-ink-soft">ご注文日</dt><dd>{new Date(order.processedAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })}</dd>
         {order.shippingAddress && <><dt className="text-ink-soft">お届け先</dt><dd>{order.shippingAddress}</dd></>}
         <dt className="text-ink-soft">お届け日時</dt><dd>{order.deliveryDate ? formatJaDate(order.deliveryDate) : '指定なし'}・{slot ?? '時間帯指定なし'}</dd>
         {order.trackingNumbers.length > 0 && <><dt className="text-ink-soft">追跡番号</dt><dd>{order.trackingNumbers.join('、')}</dd></>}

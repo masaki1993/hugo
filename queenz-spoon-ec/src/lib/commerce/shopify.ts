@@ -80,6 +80,14 @@ export const shopifyAdapter: CommerceAdapter = {
       return cartResult(data.cartCreate);
     }
     const data = await storefront<{ cartLinesAdd: Payload }>(Q.CART_LINES_ADD, { cartId: token, lines });
+    // 確認から追加までの間にカートがなくなった（注文が完了した）ときは、新しいカートを作って入れる
+    // （在庫切れなど、ほかの理由のエラーはそのまま知らせる）
+    const errs = data.cartLinesAdd.userErrors ?? [];
+    const gone = !data.cartLinesAdd.cart && (errs.length === 0 || errs.some((e) => /cart.*(does not exist|not found)|カートが(存在|見つか)/i.test(e.message)));
+    if (gone) {
+      const created = await storefront<{ cartCreate: Payload }>(Q.CART_CREATE, { input: { lines } });
+      return cartResult(created.cartCreate);
+    }
     return cartResult(data.cartLinesAdd);
   },
   async updateLine(token, lineId, quantity) {

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const jar = new Map<string, string>();
 let ip = '203.0.113.1';
 vi.mock('next/headers', () => ({
-  cookies: async () => ({ get: (k: string) => (jar.has(k) ? { value: jar.get(k) } : undefined), set: (k: string, v: string) => void jar.set(k, v) }),
+  cookies: async () => ({ get: (k: string) => (jar.has(k) ? { value: jar.get(k) } : undefined), set: (k: string, v: string) => void jar.set(k, v), delete: (k: string) => void jar.delete(k) }),
   headers: async () => new Headers({ 'x-real-ip': ip }),
 }));
 vi.mock('server-only', () => ({}));
@@ -171,6 +171,51 @@ describe('ログインの戻り先（/account/callback）', () => {
       expect(fetched).toBe(0);
     } finally {
       globalThis.fetch = realFetch;
+    }
+  });
+});
+
+describe('Shopify モードでの操作（Storefront API を差し替えて、Server Action から通す）', () => {
+  const product = (handle: string, tags: string[], qty: number, metafields: { key: string; value: string }[] = []) => ({
+    id: `gid://shopify/Product/${handle}`, handle, title: handle, description: '', tags, availableForSale: true, featuredImage: null, images: { nodes: [] },
+    variants: { nodes: [{ id: `gid://shopify/ProductVariant/${handle}`, availableForSale: true, quantityAvailable: qty, price: { amount: '4800.0' } }] }, metafields,
+  });
+  const setMeta = [{ key: 'set_type', value: 'omakase' }, { key: 'set_size', value: '6' }, { key: 'fixed_flavors', value: '[{"handle":"milk","quantity":6}]' }];
+  const sfCart = (id: string) => ({
+    id, checkoutUrl: `https://shop.example/cart/c/${id}`, totalQuantity: 1, attributes: [], discountCodes: [], discountAllocations: [], cost: { subtotalAmount: { amount: '4800.0' }, totalAmount: { amount: '4800.0' } },
+    lines: { nodes: [{ id: 'l1', quantity: 1, attributes: [], discountAllocations: [], cost: { amountPerQuantity: { amount: '4800.0' }, totalAmount: { amount: '4800.0' } }, merchandise: { id: 'gid://shopify/ProductVariant/omakase-6', product: product('omakase-6', ['set'], 10, setMeta) } }] },
+  });
+
+  it('注文の完了・期限切れでなくなったカートの ID が Cookie に残っていても、新しいカートを作って入れる。ほかの操作は古い ID に書き込まず、Cookie を消す', async () => {
+    const calls: string[] = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (_url: unknown, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as { query: string; variables: Record<string, unknown> };
+      const op = /(?:query|mutation) (\w+)/.exec(body.query)![1];
+      calls.push(op === 'Cart' ? `Cart:${body.variables.id}` : op);
+      const data =
+        op === 'ProductsByTag' ? { products: { nodes: String(body.variables.query) === 'tag:flavor' ? [product('milk', ['flavor'], 50)] : String(body.variables.query) === 'tag:set' ? [product('omakase-6', ['set'], 10, setMeta)] : [] } }
+        : op === 'ProductByHandle' ? { product: product('omakase-6', ['set'], 10, setMeta) }
+        : op === 'Cart' ? { cart: body.variables.id === 'new-cart' ? sfCart('new-cart') : null }
+        : op === 'CartCreate' ? { cartCreate: { cart: sfCart('new-cart'), userErrors: [], warnings: [] } }
+        : {};
+      return new Response(JSON.stringify({ data }));
+    }) as typeof fetch;
+    Object.assign(process.env, { SHOPIFY_STORE_DOMAIN: 'x.myshopify.com', SHOPIFY_STOREFRONT_TOKEN: 'public' });
+    try {
+      jar.set('qs_cart', 'completed-cart');
+      // 古いカートへの書き込みはしない
+      expect(await saveDelivery({ prefecture: '東京都', date: '', timeSlot: '' })).toMatchObject({ ok: false, error: expect.stringContaining('カートが見つかりません') });
+      expect(calls.some((c) => c.startsWith('CartAttributesUpdate'))).toBe(false);
+      jar.set('qs_cart', 'completed-cart');
+      expect(await addSetToCart({ handle: 'omakase-6', quantity: 1, purpose: 'home' })).toEqual({ ok: true });
+      expect(calls).toContain('Cart:completed-cart');
+      expect(calls).toContain('CartCreate');
+      expect(calls).not.toContain('CartLinesAdd');
+      expect(jar.get('qs_cart')).toBe('new-cart');
+    } finally {
+      globalThis.fetch = realFetch;
+      for (const k of ['SHOPIFY_STORE_DOMAIN', 'SHOPIFY_STOREFRONT_TOKEN']) delete process.env[k];
     }
   });
 });
