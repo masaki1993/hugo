@@ -42,7 +42,7 @@ export default {
   </div>
   ${scrolly({ m, media, compact: true, label: '和栗のジェラートができるまで', steps: craft.steps.map((s) => ({ ...s, text: s.short })) })}
   <div class="wrap craft-teaser__foot reveal">
-    <p class="craft-teaser__value">チェーン店のアイスと同じ価格にできないのは、この手間ひまと、産地から届く素材のぶんです。</p>
+    <p class="craft-teaser__value">チェーン店のアイスと同じお値段にできないのは、この手間ひまと、産地から届く素材があるからです。</p>
     <a class="link-arrow" href="${root}craft.html">素材と手間ひまについて</a>
     <a class="link-arrow" href="${root}craft.html#price-title">お値段の理由</a>
   </div>

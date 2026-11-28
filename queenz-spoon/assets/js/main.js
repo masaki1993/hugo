@@ -29,7 +29,7 @@
     var label = $('.menu-btn__label', btn);
     var setOpen = function (open) {
       btn.setAttribute('aria-expanded', String(open));
-      if (label) label.textContent = open ? '閉じる' : 'メニュー';
+      if (label) label.textContent = open ? '閉じる' : 'ページ一覧';
       document.body.classList.toggle('nav-open', open);
       if (open) {
         nav.setAttribute('data-open', '');

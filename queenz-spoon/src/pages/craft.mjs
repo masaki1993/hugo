@@ -24,6 +24,7 @@ export default {
     <h2 id="source-title" class="display">ほとんどの素材を、<br>産地から直接。</h2>
     <div class="prose">
       <p>Queen'z Spoon の素材は、そのほとんどを産地から直接届けていただいています。どこで、誰が、どんなふうに育てたのか。無農薬かどうかなども調べながら、使う素材を選んでいます。</p>
+      <p>たとえば和栗は、国内でも数少ない生産者さんから。いちごは、博多のあまおうを産地から直接届けていただく約束をしています。</p>
       <p>素材がよければ、ジェラートはそれだけでおいしくなる。だから私たちの仕事は、まずいい素材に出会うことから始まります。</p>
     </div>
   </div>
@@ -60,6 +61,11 @@ export default {
   <div class="wrap wrap--narrow reveal">
     <p class="eyebrow" lang="en">About our price</p>
     <h2 id="price-title" class="display display--sm">このお値段の理由</h2>
+    <ul class="price-points" role="list">
+      <li><span class="price-points__num" lang="en">01</span><strong>産地から届く素材</strong><span>和栗やあまおうなど、産地から直接。</span></li>
+      <li><span class="price-points__num" lang="en">02</span><strong>手でかける時間</strong><span>追熟させ、蒸して、ひとつずつ手でくり抜く。</span></li>
+      <li><span class="price-points__num" lang="en">03</span><strong>お店でつくるピューレ</strong><span>香りが逃げないうちに、その場で。<a href="#compare-title">仕込み方のちがい</a></span></li>
+    </ul>
     ${site.craftFacts.length ? `<dl class="spec-list craft-facts">${site.craftFacts.map((f) => `<div><dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd></div>`).join('')}</dl>` : ''}
     <div class="prose">
       <p>手間ひまと、一級品の素材。そのぶん、お値段はチェーン店のアイスクリームと同じにはできません。一杯の価格には、産地から届く素材と、仕込みにかける時間が入っています。ひと口食べて、その理由を感じていただけたらうれしいです。</p>

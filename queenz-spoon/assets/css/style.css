@@ -189,6 +189,7 @@ html:not(.js) .draft-bar__close { display: none; }
 .gnav a:not(.btn)::after { content: ''; position: absolute; left: 50%; right: 50%; bottom: 0; height: 1px; background: currentColor; transition: left 0.3s var(--ease), right 0.3s var(--ease); }
 .gnav a:not(.btn):hover::after, .gnav a[aria-current='page']::after { left: 0; right: 0; }
 .menu-btn { display: none; }
+@media (min-width: 1241px) { .gnav__extra { display: none; } }
 
 /* トップは動画の上にヘッダーを重ねる */
 .site-header--over { position: fixed; left: 0; right: 0; background: linear-gradient(180deg, rgba(42, 30, 24, 0.42), rgba(42, 30, 24, 0)); color: var(--white); -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -228,8 +229,8 @@ html:not(.js) .draft-bar__close { display: none; }
   .js .gnav[data-open] { visibility: visible; opacity: 1; transition: opacity 0.3s; }
   .gnav ul { flex-direction: column; gap: 4px; }
   .gnav a:not(.btn) { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 16px; font-family: var(--serif); font-size: 1.2rem; padding: 14px 0; border-bottom: 1px solid var(--line); }
-  .gnav a span { word-break: auto-phrase; }
-  .gnav a small { white-space: nowrap; }
+  .gnav a span { word-break: auto-phrase; white-space: normal; min-width: 0; }
+  .gnav a small { white-space: normal; text-align: right; max-width: 8em; line-height: 1.3; flex-shrink: 0; }
   .gnav a:not(.btn)::after { display: none; }
   .site-header--over .gnav a small { color: var(--ink-soft); }
   .gnav a small { font-size: 0.95rem; }
@@ -375,6 +376,7 @@ html:not(.draft-closed) .page-home .scrolly__toggle { bottom: 84px; }
 .scrolly--on .scrolly__step:first-child { min-height: 80vh; }
 .scrolly--on .scrolly__inline { display: none; }
 .scrolly--on .scrolly__card { background: rgba(250, 246, 240, 0.94); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); padding: clamp(24px, 3vw, 40px); border-radius: 6px; max-width: 440px; box-shadow: var(--shadow); }
+.scrolly--on.scrolly--compact .scrolly__step { min-height: 72vh; min-height: 72svh; }
 .scrolly--compact .step__title { font-size: clamp(1.3rem, 2.2vw, 1.7rem); }
 @media (max-width: 640px) {
   .scrolly--on .scrolly__step { align-items: flex-end; padding-bottom: 12vh; }
@@ -520,6 +522,13 @@ html:not(.draft-closed) .page-home .scrolly__toggle { bottom: 84px; }
 @media (min-width: 900px) { .scrolly .media--fill.is-portrait .media__el { object-position: 68% 50%; } .scrolly--on .scrolly__card { max-width: 400px; } }
 .season-latest { display: grid; gap: 2px; border-left: 2px solid var(--rose); padding-left: 14px; }
 .season-latest__label { font-size: 0.75rem; color: var(--ink-soft); }
+.price-points { display: grid; gap: 16px; margin: 8px 0 32px; }
+@media (min-width: 760px) { .price-points { grid-template-columns: repeat(3, 1fr); } }
+.price-points li { display: grid; gap: 4px; border-top: 1px solid var(--ink); padding-top: 16px; }
+.price-points__num { font-family: var(--latin); font-style: italic; color: var(--rose); font-size: 1.6rem; line-height: 1; }
+.price-points strong { font-family: var(--serif); font-size: 1.1rem; letter-spacing: 0.04em; }
+.price-points span:last-child { font-size: 0.9rem; color: var(--ink-soft); }
+.price-points a { display: inline-block; margin-top: 4px; }
 .flavor__pending { font-size: 0.875rem; color: var(--ink-soft); border-top: 1px solid var(--line); padding-top: 12px; }
 .flavor__spec, .spec-list { margin: 0; border-top: 1px solid var(--line); font-size: 0.9rem; }
 .flavor__spec div, .spec-list div { display: grid; grid-template-columns: 8.5em 1fr; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }

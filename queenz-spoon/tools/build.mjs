@@ -152,7 +152,7 @@ const NAV = [
   { href: 'craft.html', label: '素材と手間ひま', en: 'Craft', key: 'craft' },
   { href: 'flavors.html', label: 'フレーバー', en: 'Flavors', key: 'flavors' },
   { href: 'news/index.html', label: 'ニュース', en: 'News', key: 'news' },
-  { href: 'wholesale.html', label: 'ホテル・レストランの方へ', en: 'Hotels, Restaurants & Cafés', key: 'wholesale' },
+  { href: 'wholesale.html', label: 'ホテル・レストランの方へ', en: 'For Business', key: 'wholesale' },
 ];
 
 export const MARK = `<svg class="logo__mark" viewBox="0 0 40 60" aria-hidden="true" focusable="false"><path d="M8 15 11 4l5.5 6L20 2l3.5 8L29 4l3 11z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8.5 18.5h23" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><ellipse cx="20" cy="32" rx="9" ry="10.5" fill="currentColor"/><rect x="18.4" y="41" width="3.2" height="17" rx="1.6" fill="currentColor"/></svg>`;
@@ -225,10 +225,10 @@ ${page.bare ? `<header class="site-header site-header--bare">
   <div class="site-header__inner">
     <a class="logo" href="${root}index.html" aria-label="${esc(site.name)} トップページ">${LOGO(root)}<span class="logo__word">Queen<span class="logo__z">’z</span> Spoon</span></a>
     <nav class="gnav" id="gnav" aria-label="メインメニュー">
-      <ul>${navHtml}</ul>
+      <ul>${navHtml}<li class="gnav__extra"><a href="${root}menu.html"><span>店内メニュー（多言語）</span><small lang="en">Menu</small></a></li><li class="gnav__extra"><a href="${root}contact.html"><span>お問い合わせ</span><small lang="en">Contact</small></a></li></ul>
       <a class="btn btn--small gnav__shop" href="${root}shop.html"${page.nav === 'shop' ? ' aria-current="page"' : ''}>オンラインショップ</a>
     </nav>
-    <button class="menu-btn" type="button" aria-controls="gnav" aria-expanded="false" data-menu-btn><span class="menu-btn__bars" aria-hidden="true"></span><span class="menu-btn__label">メニュー</span></button>
+    <button class="menu-btn" type="button" aria-controls="gnav" aria-expanded="false" data-menu-btn><span class="menu-btn__bars" aria-hidden="true"></span><span class="menu-btn__label">ページ一覧</span></button>
   </div>
 </header>`}
 <main id="main" tabindex="-1">
