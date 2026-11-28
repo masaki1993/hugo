@@ -152,7 +152,15 @@ export function shippedSets(lines: OrderLine[], catalog: Catalog, notes: string[
     else g.flavors.push({ handle, title: l.handle ? title(l.handle) : l.title, quantity: l.quantity });
     groups.set(l.group.id, g);
   }
-  out.push(...groups.values());
+  for (const g of groups.values()) {
+    // 展開された構成品も確かめる：取り扱いのあるフレーバーか、個数がセットと合っているか
+    const set = catalog.sets[g.variantId];
+    const cups = g.flavors.reduce((n, f) => n + f.quantity, 0);
+    const unknown = Object.keys(catalog.flavorTitles).length ? g.flavors.filter((f) => !(f.handle in catalog.flavorTitles)).map((f) => f.title) : [];
+    if (set && cups !== set.size * g.quantity) notes.push(`「${g.line}」の構成品の数（${cups}個）が、セットの個数（${set.size}個 × ${g.quantity}）と合いません`);
+    if (unknown.length) notes.push(`「${g.line}」に、フレーバー以外の商品が入っています（${unknown.join('、')}）`);
+    out.push(g);
+  }
   // 2) 展開していない注文：行の属性（選べる）か、固定の中身（おまかせ）から
   for (const l of lines) {
     if (l.group) continue;

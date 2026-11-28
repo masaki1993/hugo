@@ -52,7 +52,7 @@
 - 分類用のタグ：`6cups` / `12cups` / `18cups` / `omakase` / `choose` / `classic` / `gift` / `limited`（`content/collections.json` と対応）
 - **選べるセット**：カートの行属性 `_bundle_flavors` を Cart Transform（`extensions/cart-transform/`・下書き）で構成品に展開し、フレーバー単位で在庫を引き当てる［要検証：プランと Functions の可否］
 - **おまかせセット**：固定バンドル（Shopify Bundles などで構成品を登録）。`fixed_flavors` は表示と発送フレーバーの記録に使う
-- Cart Transform を有効にする手順：Shopify CLI でアプリにこの拡張を入れて `shopify app deploy` → ストアにインストール → Admin API で `cartTransformCreate(functionId: …)` を1回実行（1ストアに1つ）［要検証：target 名は API バージョンで変わるため、CLI の雛形（`shopify app generate extension`）と見比べる］
+- Cart Transform を有効にする手順：`extensions/shopify.app.toml.example` をもとにアプリを作り、Shopify CLI で `extensions/cart-transform` を入れて `shopify app deploy` → ストアにインストール → Admin API で `cartTransformCreate(functionId: …, metafields: [{ namespace: "queenz", key: "flavors", type: "json", value: "{\"milk\":\"gid://shopify/ProductVariant/…\", …}" }])` を1回実行（1ストアに1つ）。**フレーバーを追加・削除したら、このメタフィールド（ハンドル → バリアント ID の一覧）も更新する**。関数はこの一覧にあるフレーバーだけを展開し、展開後の合計がセットの価格になるように1個あたりの価格を指定する［要検証：target 名は API バージョンで変わるため、CLI の雛形（`shopify app generate extension`）と見比べる］
 - Functions が使えない場合は `INVENTORY_MODE=webhook` にすると、注文作成の Webhook がフレーバーの在庫を減らし、キャンセルで戻す（`extensions/README.md`）
 - 行の属性 `_bundle_flavors` は公開トークンから書けるため、個数がセットと合わない注文は Cart Transform が展開せず、Webhook が `bundle-check` のタグを付ける。チェックアウトで止めたい場合は、検証用の Function（Cart and Checkout Validation）を足す［要検証・Plus］
 
@@ -68,6 +68,8 @@
 - 配送プロファイル：全商品を冷凍便。Shopify の送料の条件は「重量」か「注文金額」なので、**カップ1個の重量を決めて、重量帯で箱の大きさを表す**
   - 例：フレーバー1個＝0.15kg とし、セット商品（バンドルの親）とギフト包装は 0kg にする（展開しない場合は、セットの重量を 0.15kg × 個数にする）
   - 都道府県ごとのゾーンに、0〜0.9kg（6個まで）／0.9〜1.8kg（12個まで）／1.8〜3.6kg（24個まで）の料金を `content/shipping.json` と同じ値で登録する
+  - 24個を超える注文は箱を分ける。3.6〜4.5kg（30個まで）＝100サイズ＋60サイズ、4.5〜5.4kg（36個まで）＝100＋80、5.4〜7.2kg（48個まで）＝100×2 の料金も登録する。カートの目安も同じ計算（`tests/e2e/purchase.spec.ts` の送料のテスト）
+  - 1回の注文は48個まで（`content/shipping.json` の `maxCupsPerOrder`。ストア側で止めている）
   - カートの送料の目安（`src/lib/shipping.ts`）は同じ表から計算している。確定額はチェックアウトで Shopify が出す
 - 配送日時アプリを使う場合は、休業日・締め時刻・最遠日を `content/delivery.json` と同じ値に。アプリがカート属性を読めない場合は、このストアの計算（`src/lib/delivery.ts`）と注文属性のキー名を物流側に合わせる［要検証］
 - 離島など：配送ゾーンから除外し、`content/delivery.json` の `excludedPostalPrefixes` にも登録
@@ -94,12 +96,44 @@ create function increment_shipment(d date, n int default 1) returns void languag
 ```
 `SUPABASE_URL` と `SUPABASE_SERVICE_ROLE_KEY` を入れると有効になります。入れない場合、重複判定はメモリ内、出荷上限は「上限なし」として動きます（配送日時アプリ側で上限を扱える場合は不要）。注文・顧客の正本は Supabase に持たせません。
 
-## 7. Phase 0 で確かめること（このリポジトリの［要検証］）
+## 7. 運用の設定（仕様 5・6・9章）
+
+| 項目 | 設定する場所 | 内容 |
+|---|---|---|
+| 通知メール | 設定 → 通知 → 「注文の確認」「発送のお知らせ」 | 本文に「冷凍便でお届けします。届いたら、すぐに冷凍庫（−18℃以下）へ入れてください。」を入れる。お届け希望日は `{{ attributes.delivery_date }}` で出せる |
+| 納品書 | 設定 → 配送と配達 → 明細表のテンプレート（または Order Printer） | ギフトには金額を出さない。例は下 |
+| Shop Pay・Apple Pay・Google Pay | 設定 → 決済 → Shopify Payments | 高速チェックアウトを有効にする |
+| 領収書（インボイス対応） | 領収書発行アプリ［要決定］ | 登録番号と、8%・10% の税率ごとの内訳が出ること。顧客アカウントから取得できるものを選ぶ |
+| スタッフの権限 | 設定 → ユーザーと権限 | 出荷担当は「注文」「配送」のみ、返金は責任者のみ。全員に二段階認証を必須にする |
+| バックアップ | 商品・顧客・注文の CSV エクスポート（週1回）またはバックアップアプリ | メタオブジェクト・メタフィールド定義は `shopify app` の TOML か Admin API でエクスポート。復元の手順を1度試す |
+| 注文の絞り込み | 注文一覧の保存済みフィルター | タグ `gift`（ギフト）、`delivery-check`・`bundle-check`（要確認）、メタフィールド `custom.ship_date`（出荷予定日）で作る |
+
+納品書テンプレートで、ギフトのときに金額を出さない例（Liquid）：
+
+```liquid
+{% assign hide_prices = order.metafields.custom.hide_prices %}
+{% for line_item in line_items %}
+  {{ line_item.title }} × {{ line_item.quantity }}
+  {% unless hide_prices %}{{ line_item.final_line_price | money }}{% endunless %}
+{% endfor %}
+{% unless hide_prices %}合計 {{ order.total_price | money }}{% endunless %}
+{% if order.attributes.gift_message != blank %}メッセージ：{{ order.attributes.gift_message }}{% endif %}
+```
+
+### 開発ストアでの E2E（テスト決済）
+1. 開発ストアを作り、決済を「テストモード（Bogus Gateway または Shopify Payments のテストモード）」にする
+2. この文書の 1〜5章を設定し、`.env.local` に開発ストアの値を入れる
+3. `npm run build && npm run start` のあと、`E2E_STORE=1 npx playwright test store.spec.ts`（商品の表示と、チェックアウトへの引き渡しまで）
+4. チェックアウトから先は手で進め、テスト用のカード番号で注文する。管理画面の注文で、注文属性（[attribute-keys.md](attribute-keys.md)）、タグ、`custom.shipped_flavors`・`custom.ship_date`・`custom.hide_prices` を確かめる
+5. 本番ストアでは実行しない
+
+## 8. Phase 0 で確かめること（このリポジトリの［要検証］）
 - [ ] Storefront API：商品・メタフィールド・在庫数が読める／カートの作成・属性・クーポンが通る（`src/lib/shopify/queries.ts`）
 - [ ] Customer Account API：ログイン・トークンの更新・ログアウト、注文と `custom.shipped_flavors` が読める、明細の `group` の形（`src/lib/customer.ts`）
 - [ ] カートと会員の結び付け（`cartBuyerIdentityUpdate` に Customer Account API のトークンを渡す）で、チェックアウトがログイン済みになるか
 - [ ] 設定 → 顧客アカウント／通知で「メール登録の確認（ダブルオプトイン）」を有効にする（メールマガジンの登録は確認待ちで記録する）
 - [ ] Webhook：`orders/create` の中身（`note_attributes`、`shipping_address.province_code`、明細の `properties`）が `tests/unit/webhook.test.ts` の形と合っている。バンドルを展開した注文で、Admin API の `lineItemGroup` から親のセットが取れる
 - [ ] 配送日時アプリ・ギフトアプリが、カート属性（[attribute-keys.md](attribute-keys.md)）を読めるか
-- [ ] Cart Transform が使えるプランか（使えなければ `INVENTORY_MODE=webhook`）
+- [ ] Cart Transform が使えるプランか（使えなければ `INVENTORY_MODE=webhook`）。展開後の合計がセットの価格と同じになるか、フレーバー単位で在庫が減るか
+- [ ] 個数の合わない `_bundle_flavors` を公開トークンから書いた場合に、展開されず `bundle-check` が付くか。チェックアウトで止める必要があれば検証用の Function を足す
 - [ ] Admin API のアプリの作り方（固定トークンか、クライアント資格情報か）

@@ -13,7 +13,7 @@
 | `delivery_prefecture` | カートで選んだ都道府県（配達日数・送料の計算用） | `福岡県` |
 | `delivery_postal_code` | カートで入れた郵便番号（任意。お届けできる地域かの確認用） | `810-0001` |
 | `gift` | ギフト注文か | `true` / `false` |
-| `gift_noshi` | 熨斗の種類 ID（`none` / `oseibo` / `ochugen` / `oiwai` / `orei` / `sunshi` / `plain`） | `oiwai` |
+| `gift_noshi` | 熨斗の種類 ID（`none` / `uchiiwai` / `oseibo` / `ochugen` / `oiwai` / `orei` / `sunshi` / `plain`） | `oiwai` |
 | `gift_noshi_name` | 名入れ（20文字まで） | `山田` |
 | `gift_wrapping` | 包装 ID（`none` / `standard`） | `standard` |
 | `gift_message` | メッセージカード（120文字まで） | |

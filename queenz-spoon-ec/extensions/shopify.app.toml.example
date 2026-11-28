@@ -1,0 +1,17 @@
+# Shopify アプリの設定の雛形（Shopify CLI 用）。`shopify app config link` で実際の値に置き換える。
+# このアプリの役割：Webhook の受け取り（Next.js の /api/webhooks/shopify）、Admin API の呼び出し、Cart Transform 関数。
+name = "queenz-spoon-ec"
+client_id = "<Dev Dashboard のクライアント ID>"
+application_url = "https://<サイトのURL>"
+embedded = false
+
+[access_scopes]
+# INVENTORY_MODE=webhook のときは write_inventory, read_locations も
+scopes = "read_orders,write_orders,read_products,read_legal_policies,write_customers,write_cart_transforms"
+
+[webhooks]
+api_version = "2025-07"
+
+  [[webhooks.subscriptions]]
+  topics = ["orders/create", "orders/cancelled", "products/update", "inventory_levels/update"]
+  uri = "https://<サイトのURL>/api/webhooks/shopify"

@@ -80,9 +80,20 @@ function demoCustomer(id: string | undefined): DemoCustomer | null {
 
 // ---- Shopify Customer Account API ----
 async function discovery() {
-  const shopId = process.env.SHOPIFY_SHOP_ID;
-  const res = await fetch(`https://shopify.com/authentication/${shopId}/.well-known/openid-configuration`, { cache: 'force-cache' });
-  return (await res.json()) as { authorization_endpoint: string; token_endpoint: string; end_session_endpoint: string };
+  type Config = { authorization_endpoint: string; token_endpoint: string; end_session_endpoint: string };
+  // いまの公式の置き場所はストアのドメイン。古い置き場所（shopify.com/authentication/{shopId}）も試す［要検証］
+  const urls = [`https://${process.env.SHOPIFY_STORE_DOMAIN}/.well-known/openid-configuration`, `https://shopify.com/authentication/${process.env.SHOPIFY_SHOP_ID}/.well-known/openid-configuration`];
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, { cache: 'force-cache' });
+      if (!res.ok) continue;
+      const j = (await res.json()) as Config;
+      if (j.authorization_endpoint && j.token_endpoint) return j;
+    } catch {
+      /* 次を試す */
+    }
+  }
+  throw new Error('ログインの設定（openid-configuration）を取得できません');
 }
 
 async function customerApiUrl() {
@@ -96,10 +107,11 @@ export function pkcePair() {
   const verifier = crypto.randomBytes(32).toString('base64url');
   const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
   const state = crypto.randomBytes(16).toString('base64url');
-  return { verifier, challenge, state };
+  const nonce = crypto.randomBytes(16).toString('base64url');
+  return { verifier, challenge, state, nonce };
 }
 
-export async function authorizationUrl(redirectUri: string, challenge: string, state: string) {
+export async function authorizationUrl(redirectUri: string, challenge: string, state: string, nonce?: string) {
   const d = await discovery();
   const u = new URL(d.authorization_endpoint);
   u.searchParams.set('client_id', process.env.SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID!);
@@ -107,6 +119,7 @@ export async function authorizationUrl(redirectUri: string, challenge: string, s
   u.searchParams.set('redirect_uri', redirectUri);
   u.searchParams.set('scope', 'openid email customer-account-api:full');
   u.searchParams.set('state', state);
+  if (nonce) u.searchParams.set('nonce', nonce);
   u.searchParams.set('code_challenge', challenge);
   u.searchParams.set('code_challenge_method', 'S256');
   return u.toString();
@@ -140,6 +153,17 @@ function toSession(t: TokenResponse, previous?: Session): Session {
 export async function exchangeCode(code: string, verifier: string, redirectUri: string): Promise<{ session: Session; idToken?: string }> {
   const t = await tokenRequest({ grant_type: 'authorization_code', redirect_uri: redirectUri, code, code_verifier: verifier });
   return { session: toSession(t), idToken: t.id_token };
+}
+
+/** ID トークンの nonce が、ログイン開始時に作ったものと同じか（別のログインの結果を差し込まれていないか） */
+export function nonceMatches(idToken: string | undefined, nonce: string | undefined): boolean {
+  if (!nonce) return true;
+  if (!idToken) return false;
+  try {
+    return JSON.parse(Buffer.from(idToken.split('.')[1], 'base64url').toString()).nonce === nonce;
+  } catch {
+    return false;
+  }
 }
 
 /** アクセストークンの期限が近い・切れているとき、リフレッシュトークンで取り直す。できなければ null（ログインし直し） */

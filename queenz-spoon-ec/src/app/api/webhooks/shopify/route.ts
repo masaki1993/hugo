@@ -48,7 +48,8 @@ export async function POST(req: Request) {
         flavorTitles: Object.fromEntries(flavors.map((f) => [f.handle, f.title])),
       };
       // バンドルを展開するモードでは、注文の明細がフレーバーになっているので、親のセットつきで読み直す
-      const lines = inventoryMode() === 'bundle' ? await adminActions.getOrderLines(order.admin_graphql_api_id).catch(() => undefined) : undefined;
+      // 読み直しに失敗したら、そのまま失敗にして Shopify に再送してもらう（Webhook の明細だけで進めると、発送フレーバーが空のまま確定してしまう）
+      const lines = inventoryMode() === 'bundle' ? await adminActions.getOrderLines(order.admin_graphql_api_id) : undefined;
       const plan = planOrderCreated(order, catalog, lines?.length ? lines : undefined);
       if (topic === 'orders/cancelled') {
         await applyCancel(order.admin_graphql_api_id, plan, adminActions);

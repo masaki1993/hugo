@@ -5,6 +5,10 @@ import { maxPickable, normalizePicks, omakaseAvailable, validatePicks } from '@/
 import { giftAttributes, readGift, validateGift } from '@/lib/gift';
 import { ALL_CART_ATTR_KEYS, CART_ATTR, LINE_ATTR } from '@/lib/attributes';
 import { demoAdapter, demoFlavors, demoSets } from '@/lib/commerce/demo';
+import fs from 'node:fs';
+import path from 'node:path';
+import { deliveryRules } from '@/lib/delivery';
+import { giftOptions } from '@/lib/gift';
 
 describe('送料（冷凍便）', () => {
   it('地域と個数で箱の大きさと送料が決まる', () => {
@@ -97,6 +101,18 @@ describe('ギフト', () => {
     expect(validateGift({ isGift: true, noshi: 'xxx' })).toMatch(/熨斗/);
     expect(validateGift({ isGift: true, noshi: 'none', noshiName: '山田' })).toMatch(/名入れ/);
     expect(validateGift({ isGift: true, noshi: 'oseibo', noshiName: '山田', wrapping: 'standard', message: 'ありがとう' })).toBeNull();
+  });
+});
+
+describe('文書と設定の一致（物流・アプリ連携の基準になる一覧）', () => {
+  const doc = fs.readFileSync(path.resolve(__dirname, '../../docs/attribute-keys.md'), 'utf8');
+  it('属性キー一覧に、すべてのキーが載っている', () => {
+    for (const k of [...ALL_CART_ATTR_KEYS, ...Object.values(LINE_ATTR)]) expect(doc, k).toContain(`\`${k}\``);
+  });
+  it('熨斗・包装・時間帯の ID が、設定ファイルと一致している', () => {
+    for (const n of giftOptions.noshi) expect(doc, n.id).toContain(`\`${n.id}\``);
+    for (const w of giftOptions.wrapping) expect(doc, w.id).toContain(`\`${w.id}\``);
+    for (const t of deliveryRules.timeSlots) expect(doc, t.id).toContain(`\`${t.id}\``);
   });
 });
 

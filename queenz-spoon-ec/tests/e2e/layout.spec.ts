@@ -27,3 +27,37 @@ for (const path of PAGES) {
     }
   });
 }
+
+// 中身のある画面（商品の入ったカート、チェックアウトへの引き渡し、注文の詳細）
+async function check(page: import('@playwright/test').Page, name: string, project: string) {
+  await page.waitForLoadState('networkidle');
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow, `${name}：横にはみ出していない`).toBeLessThanOrEqual(1);
+  const axe = await new AxeBuilder({ page } as unknown as ConstructorParameters<typeof AxeBuilder>[0]).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`)).toEqual([]);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${project}_${name}.png`, fullPage: true });
+}
+
+test('表示：商品の入ったカート（ギフト指定あり）→ チェックアウトへの引き渡し', async ({ page }, info) => {
+  await page.goto('/products/gift-12');
+  await page.getByRole('button', { name: 'カートに追加する' }).click();
+  await expect(page).toHaveURL(/\/cart$/);
+  await page.getByLabel('お届け先の都道府県').selectOption('北海道');
+  await page.getByLabel('熨斗').selectOption('uchiiwai');
+  await page.getByLabel('包装').selectOption('standard');
+  await check(page, 'cart-filled', info.project.name);
+  await page.getByRole('button', { name: 'ご購入手続きへ' }).click();
+  await expect(page).toHaveURL(/\/demo-checkout/);
+  await expect(page.locator('[data-key="gift_noshi"]')).toHaveText('uchiiwai');
+  await check(page, 'demo-checkout', info.project.name);
+});
+
+test('表示：マイページ（注文履歴）と注文の詳細', async ({ page }, info) => {
+  await page.goto('/account/demo-login');
+  await page.getByRole('button', { name: 'ログイン' }).click();
+  await expect(page).toHaveURL(/\/account$/);
+  await check(page, 'account-orders', info.project.name);
+  await page.goto('/account/orders/6002');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('#1007');
+  await check(page, 'order-detail', info.project.name);
+});

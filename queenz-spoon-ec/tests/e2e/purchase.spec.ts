@@ -213,3 +213,20 @@ test('メニュー：左のメニューから商品カテゴリーとご利用�
   await expect(page.getByRole('heading', { level: 1, name: 'ご利用ガイド' })).toBeVisible();
   await expect(page.getByRole('table')).toContainText('北海道');
 });
+
+test('1回の注文は48個まで：超える分はカートに入らない', async ({ page }) => {
+  for (const handle of ['milk-chocolat-12', 'gift-12']) {
+    await page.goto(`/products/${handle}`);
+    await page.getByRole('button', { name: '数量を1つ増やす' }).click();
+    await page.getByRole('button', { name: 'カートに追加する' }).click();
+    await expect(page).toHaveURL(/\/cart$/);
+  }
+  // ここまでで 48 個。もう1セットは入らない
+  await page.goto('/products/milk-chocolat-6');
+  await page.getByRole('button', { name: 'カートに追加する' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: '48個まで' })).toBeVisible();
+  await page.goto('/cart');
+  await page.getByLabel('お届け先の都道府県').selectOption('東京都');
+  // 48個：100サイズ × 2
+  await expect(page.getByTestId('shipping')).toHaveText('¥4,600');
+});

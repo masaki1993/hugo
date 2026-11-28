@@ -1,9 +1,14 @@
 query RunInput {
+  # 取り扱いフレーバーの一覧（ハンドル → バリアント ID）。cartTransformCreate のときにメタフィールドとして登録する
+  cartTransform {
+    flavors: metafield(namespace: "queenz", key: "flavors") { value }
+  }
   cart {
     lines {
       id
       quantity
       bundleFlavors: attribute(key: "_bundle_flavors") { value }
+      cost { amountPerQuantity { amount } }
       merchandise {
         __typename
         ... on ProductVariant {

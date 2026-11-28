@@ -10,8 +10,9 @@ import { CART_ATTR, LINE_ATTR } from '@/lib/attributes';
 import { normalizePicks, omakaseAvailable, validatePicks, type Pick } from '@/lib/bundle';
 import { validateDeliverySelection } from '@/lib/delivery';
 import { bookedShipments } from '@/lib/booked';
+import shippingConfig from '@content/shipping.json';
 import { giftAttributes, validateGift, type GiftSelection } from '@/lib/gift';
-import { SESSION_COOKIE, openSession, getOrder } from '@/lib/customer';
+import { SESSION_COOKIE, getOrder, needsRefresh, openSession, refreshSession, sealSession } from '@/lib/customer';
 import type { Cart } from '@/lib/types';
 
 const CART_COOKIE = 'qs_cart';
@@ -69,6 +70,7 @@ export async function addSetToCart(input: { handle: string; quantity: number; pu
     wanted = (set.fixedFlavors ?? []).map((f) => ({ handle: f.handle, quantity: f.quantity * qty }));
   }
   const current = await getCart();
+  if ((current?.totalCups ?? 0) + set.size * qty > shippingConfig.maxCupsPerOrder) return { ok: false, error: `1回のご注文は${shippingConfig.maxCupsPerOrder}個までです。分けてご注文ください` };
   const stock = await stockError(current, wanted);
   if (stock) return { ok: false, error: stock };
   const res = await c.addLines(await token(), [{ merchandiseId: set.variantId, quantity: qty, attributes }]);
@@ -87,6 +89,7 @@ export async function updateLineQuantity(lineId: string, quantity: number): Prom
   const line = cart?.lines.find((l) => l.id === lineId);
   if (!line) return { ok: false, error: 'カートの商品が見つかりません' };
   const q = Math.max(0, Math.min(10, Math.floor(quantity)));
+  if (q > line.quantity && (cart?.totalCups ?? 0) + (line.set?.size ?? 0) * (q - line.quantity) > shippingConfig.maxCupsPerOrder) return { ok: false, error: `1回のご注文は${shippingConfig.maxCupsPerOrder}個までです。分けてご注文ください` };
   if (q > line.quantity) {
     const extra = line.flavors.map((f) => ({ handle: f.handle, quantity: f.quantity * (q - line.quantity) }));
     const stock = await stockError(cart, extra);
@@ -190,7 +193,13 @@ export async function checkout(input: { delivery: DeliveryInput; gift: GiftSelec
   const res = await commerce().setAttributes(t, { ...deliveryAttributes(input.delivery), ...giftAttributes(input.gift) });
   let finalToken = await syncWrapping(res.token, res.cart);
   // ログインしていれば会員とカートを結び付ける（チェックアウトで住所帳が使え、ログインし直さずに済む）。国は日本に固定
-  const session = openSession((await cookies()).get(SESSION_COOKIE)?.value);
+  const jar = await cookies();
+  let session = openSession(jar.get(SESSION_COOKIE)?.value, { allowExpired: true });
+  if (session && needsRefresh(session)) {
+    // ログインから時間がたっていても、ここでトークンを取り直してから渡す
+    session = await refreshSession(session);
+    if (session) jar.set(SESSION_COOKIE, sealSession(session), { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30 });
+  }
   finalToken = (await commerce().setBuyer(finalToken, session?.kind === 'shopify' ? (session.accessToken ?? null) : null).catch(() => ({ token: finalToken }))).token;
   await save(finalToken);
   const final = finalToken === res.token ? res.cart : await commerce().getCart(finalToken);

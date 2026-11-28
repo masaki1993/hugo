@@ -117,22 +117,47 @@ describe('Shopify アダプター', () => {
 });
 
 describe('選べるセットの展開（Cart Transform の下書き）', () => {
-  it('属性のフレーバーを構成品に展開する。個数がセットと合わない・属性が壊れている行は展開しない。価格は指定しない', async () => {
-    const path = '../../extensions/cart-transform/src/run.js';
-    const { run } = (await import(/* @vite-ignore */ path)) as { run: (i: unknown) => { operations: { expand: { cartLineId: string; title: string; expandedCartItems: { merchandiseId: string; quantity: number; price?: unknown }[] } }[] } };
-    const line = (id: string, value: string | null, size = '6') => ({ id, quantity: 1, bundleFlavors: value === null ? null : { value }, merchandise: { __typename: 'ProductVariant', id: 'v', product: { title: '選べる6個セット', setSize: { value: size } } } });
-    const ok = '[{"handle":"milk","variantId":"gid://shopify/ProductVariant/9101","quantity":4},{"handle":"pistachio","variantId":"gid://shopify/ProductVariant/9102","quantity":2}]';
-    const out = run({ cart: { lines: [
-      line('a', ok),
+  const path = '../../extensions/cart-transform/src/run.js';
+  type Item = { merchandiseId: string; quantity: number; price: { adjustment: { fixedPricePerUnit: { amount: string } } } };
+  const load = async () => (await import(/* @vite-ignore */ path)) as { run: (i: unknown) => { operations: { expand: { cartLineId: string; title: string; expandedCartItems: Item[] } }[] }; allocate: (total: number, picks: { quantity: number }[]) => { quantity: number; amount: number }[] };
+  const known = { value: JSON.stringify({ milk: 'gid://shopify/ProductVariant/9101', pistachio: 'gid://shopify/ProductVariant/9102' }) };
+  const line = (id: string, value: string | null, price = '5200.0', size = '6') => ({ id, quantity: 1, bundleFlavors: value === null ? null : { value }, cost: { amountPerQuantity: { amount: price } }, merchandise: { __typename: 'ProductVariant', id: 'v', product: { title: '選べるセット', setSize: { value: size } } } });
+  const total = (items: Item[]) => items.reduce((s, i) => s + Number(i.price.adjustment.fixedPricePerUnit.amount) * i.quantity, 0);
+
+  it('登録済みのフレーバーだけを、一覧のバリアント ID で展開する。個数が合わない・知らない味・壊れた属性は展開しない', async () => {
+    const { run } = await load();
+    const out = run({ cartTransform: { flavors: known }, cart: { lines: [
+      line('a', '[{"handle":"milk","quantity":4},{"handle":"pistachio","quantity":2}]'),
       line('b', null),
       line('c', 'not json'),
-      line('d', '[{"handle":"milk","quantity":6}]'), // variantId なし
-      line('e', '[{"handle":"milk","variantId":"gid://shopify/ProductVariant/9101","quantity":18}]'), // 6個セットに18個
-      line('f', '[{"handle":"milk","variantId":"gid://shopify/ProductVariant/9101","quantity":6.5}]'),
+      // 属性に別の商品のバリアント ID を書いても使われない（一覧から引く）。知らないハンドルは展開しない
+      line('d', '[{"handle":"gold-bar","variantId":"gid://shopify/ProductVariant/1","quantity":6}]'),
+      line('e', '[{"handle":"milk","quantity":18}]'), // 6個セットに18個
+      line('f', '[{"handle":"milk","quantity":6.5}]'),
+      line('g', '[{"handle":"milk","variantId":"gid://shopify/ProductVariant/EVIL","quantity":6}]'),
     ] } });
-    expect(out.operations.map((o) => o.expand.cartLineId)).toEqual(['a']);
-    expect(out.operations[0].expand.title).toBe('選べる6個セット');
-    expect(out.operations[0].expand.expandedCartItems).toEqual([{ merchandiseId: 'gid://shopify/ProductVariant/9101', quantity: 4 }, { merchandiseId: 'gid://shopify/ProductVariant/9102', quantity: 2 }]);
+    expect(out.operations.map((o) => o.expand.cartLineId)).toEqual(['a', 'g']);
+    // 5200 ÷ 6 は割り切れないので、最後の1個だけ別の行（端数つき）になる。フレーバーごとの合計は選んだとおり
+    const perVariant = (items: Item[]) => Object.fromEntries([...new Set(items.map((i) => i.merchandiseId))].map((id) => [id, items.filter((i) => i.merchandiseId === id).reduce((n, i) => n + i.quantity, 0)]));
+    expect(perVariant(out.operations[0].expand.expandedCartItems)).toEqual({ 'gid://shopify/ProductVariant/9101': 4, 'gid://shopify/ProductVariant/9102': 2 });
+    expect(out.operations[1].expand.expandedCartItems[0].merchandiseId).toBe('gid://shopify/ProductVariant/9101');
+    // フレーバーの一覧が登録されていなければ、何も展開しない
+    expect(run({ cartTransform: { flavors: null }, cart: { lines: [line('a', '[{"handle":"milk","quantity":6}]')] } }).operations).toEqual([]);
+  });
+
+  it('展開後の合計は、必ずセットの価格と同じ（円で割り切れない分は最後の1個に寄せる）', async () => {
+    const { run, allocate } = await load();
+    const six = run({ cartTransform: { flavors: known }, cart: { lines: [line('a', '[{"handle":"milk","quantity":4},{"handle":"pistachio","quantity":2}]', '5200.0')] } }).operations[0].expand.expandedCartItems;
+    expect(total(six)).toBe(5200);
+    const eighteen = run({ cartTransform: { flavors: known }, cart: { lines: [line('a', '[{"handle":"milk","quantity":11},{"handle":"pistachio","quantity":7}]', '14000.0', '18')] } }).operations[0].expand.expandedCartItems;
+    expect(total(eighteen)).toBe(14000);
+    expect(eighteen.reduce((s, i) => s + i.quantity, 0)).toBe(18);
+    expect(eighteen.every((i) => /^\d+$/.test(i.price.adjustment.fixedPricePerUnit.amount))).toBe(true);
+    for (const [price, qs] of [[4800, [6]], [9800, [5, 4, 3]], [13400, [1, 17]], [100, [3]]] as [number, number[]][]) {
+      const items = allocate(price, qs.map((quantity) => ({ quantity })));
+      expect(items.reduce((s, i) => s + i.amount * i.quantity, 0)).toBe(price);
+      expect(items.reduce((s, i) => s + i.quantity, 0)).toBe(qs.reduce((a, b) => a + b, 0));
+    }
   });
 });
 
@@ -232,5 +257,13 @@ describe('ログイン（Customer Account API）', () => {
     expect(c.shopifyAccountUrl()).toBe('https://shopify.com/123/account');
     // リフレッシュトークンがなければ取り直せない（ログインし直し）
     expect(await c.refreshSession({ kind: 'shopify', accessToken: 'x' })).toBeNull();
+    // nonce：ログイン開始時の値と ID トークンの値が同じときだけ通す
+    const idt = (nonce: string) => `h.${Buffer.from(JSON.stringify({ nonce })).toString('base64url')}.s`;
+    expect(auth.searchParams.get('nonce')).toBeNull();
+    const withNonce = new URL(await c.authorizationUrl('https://shop.example/account/callback', challenge, state, 'n-1'));
+    expect(withNonce.searchParams.get('nonce')).toBe('n-1');
+    expect(c.nonceMatches(idt('n-1'), 'n-1')).toBe(true);
+    expect(c.nonceMatches(idt('other'), 'n-1')).toBe(false);
+    expect(c.nonceMatches(undefined, 'n-1')).toBe(false);
   });
 });

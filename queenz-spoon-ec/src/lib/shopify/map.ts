@@ -142,7 +142,8 @@ export function mapCart(c: SfCart, flavorTitles: Record<string, string> = {}): C
       kind: isSet ? 'set' : 'option',
       set,
       unitPrice: Number(n.cost.amountPerQuantity.amount),
-      totalPrice: Number(n.cost.totalAmount.amount),
+      // 行の金額は割引前（単価 × 数量）にそろえる。割引はカート全体の discount で持つ
+      totalPrice: Number(n.cost.amountPerQuantity.amount) * n.quantity,
       taxRate: isSet ? TAX_RATE_FOOD : TAX_RATE_STANDARD,
       attributes: n.attributes,
       flavors,

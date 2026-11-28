@@ -97,6 +97,15 @@ describe('注文作成時の処理', () => {
     expect(p.shipped).toEqual([{ line: '選べる6個セット', variantId: 'gid://shopify/ProductVariant/8101', quantity: 1, flavors: [{ handle: 'milk', title: 'クイーンズミルク', quantity: 4 }, { handle: 'pistachio', title: 'ピスタチオ', quantity: 2 }] }]);
   });
 
+  it('展開された注文でも、個数が合わない・フレーバー以外が入っているものには bundle-check を付ける', () => {
+    const group = { id: 'g1', title: '選べる6個セット', variantId: 'gid://shopify/ProductVariant/8101', quantity: 1 };
+    const tooMany = planOrderCreated(order(), catalog, [{ title: 'クイーンズミルク', quantity: 18, variantId: 'f', handle: 'milk', group }]);
+    expect(tooMany.tags).toEqual(['bundle-check']);
+    const other = planOrderCreated(order(), catalog, [{ title: '別の商品', quantity: 6, variantId: 'x', handle: 'gold-bar', group }]);
+    expect(other.tags).toEqual(['bundle-check']);
+    expect(other.notes[0]).toMatch(/フレーバー以外/);
+  });
+
   it('行の属性を書き換えた注文（個数が合わない・知らないフレーバー）には bundle-check を付ける', () => {
     const p = planOrderCreated(order({ line_items: [{ title: '選べる6個セット', quantity: 1, variant_id: 8101, properties: [{ name: '_bundle_flavors', value: '[{"handle":"milk","quantity":18}]' }] }] }), catalog);
     expect(p.tags).toEqual(['bundle-check']);
