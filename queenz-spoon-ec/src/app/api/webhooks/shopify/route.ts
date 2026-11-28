@@ -1,4 +1,6 @@
 // Shopify Webhook の受け口（カスタムアプリ）。
+// 処理は 200 を返す前に終える（先に返してあとで処理すると、失敗しても Shopify が再送してくれない）。
+// Shopify が待つのは5秒。読み込みは同時に行い、在庫の商品 ID は覚えておく。超えるようなら、キュー（Vercel Queues など）に積んで受け取りだけ返す形に変える。
 // 登録するトピック：orders/create、orders/cancelled、products/update、inventory_levels/update
 import { NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
@@ -32,7 +34,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, revalidated: CATALOG_TAG });
   }
 
+  if (topic?.startsWith('metaobjects/')) {
+    revalidateTag('content');
+    return NextResponse.json({ ok: true, revalidated: 'content' });
+  }
+
   const store = eventStore();
+  // 在庫を Webhook で減らすモードでは、重複判定を必ず共有の保存先（Supabase）で行う。
+  // メモリ上の記録は台ごとに別なので、同じ注文が別の台に届くと在庫を二重に減らしてしまう。設定がなければ処理しない
+  if (store === memory && inventoryMode() === 'webhook' && process.env.NODE_ENV === 'production' && (topic === 'orders/create' || topic === 'orders/cancelled')) {
+    console.error('INVENTORY_MODE=webhook には SUPABASE_URL と SUPABASE_SERVICE_ROLE_KEY が必要です（Webhook を処理していません）');
+    return NextResponse.json({ error: 'durable event store required' }, { status: 500 });
+  }
   if (!(await store.claim(eventId))) {
     // 重複して届いたイベントは、何もせず 200 を返す（Shopify の再送を止める）
     return NextResponse.json({ ok: true, duplicate: true });

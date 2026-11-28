@@ -14,6 +14,8 @@ export interface GiftSelection {
 }
 
 export function validateGift(sel: GiftSelection): string | null {
+  const optional = (v: unknown) => v === undefined || typeof v === 'string';
+  if (!sel || typeof sel.isGift !== 'boolean' || ![sel.noshi, sel.noshiName, sel.wrapping, sel.message].every(optional)) return 'ギフトの指定が正しくありません';
   if (!sel.isGift) return null;
   if (sel.noshi && !gift.noshi.some((n) => n.id === sel.noshi)) return '熨斗の種類が正しくありません';
   if (sel.wrapping && !gift.wrapping.some((w) => w.id === sel.wrapping)) return '包装の指定が正しくありません';

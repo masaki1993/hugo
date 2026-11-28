@@ -5,7 +5,7 @@ import { Media } from '@/components/Media';
 import { HeroSlider, type Slide } from '@/components/HeroSlider';
 import { Newsletter } from '@/components/Newsletter';
 import { getCollection, inCollection, sizeCollections } from '@/lib/collections';
-import news from '@content/news.json';
+import { getNews } from '@/lib/content';
 import { site } from '@/lib/site';
 
 const SLIDES: Slide[] = [
@@ -15,7 +15,7 @@ const SLIDES: Slide[] = [
 ];
 
 export default async function Home() {
-  const sets = await commerce().getSets();
+  const [sets, news] = await Promise.all([commerce().getSets(), getNews()]);
   return (
     <>
       <HeroSlider slides={SLIDES} />
@@ -62,7 +62,7 @@ export default async function Home() {
       <section className="wrap py-14" aria-labelledby="news-title">
         <h2 id="news-title" className="text-center font-[family-name:var(--font-latin)] text-3xl font-medium tracking-[0.14em]" lang="en">News</h2>
         <ul className="mx-auto mt-6 max-w-2xl divide-y divide-line border-y border-line" role="list">
-          {news.items.slice(0, 5).map((n) => (
+          {news.slice(0, 5).map((n) => (
             <li key={n.date + n.title}>
               <Link href={`/news#n-${n.date}`} className="grid gap-1 py-4 no-underline hover:text-rose sm:grid-cols-[7em_1fr]">
                 <time dateTime={n.date} className="note">{n.date.replace(/-/g, '.')}</time>

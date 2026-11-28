@@ -1,6 +1,9 @@
-// Shopify Storefront API（GraphQL）の呼び出し。公開トークンだけを使う（Admin API のトークンはここに置かない）。
+// Shopify Storefront API（GraphQL）の呼び出し。Admin API のトークンはここに置かない。
+// サーバーから呼ぶので、Headless チャネルの「プライベートアクセストークン」があればそれを使い、買い物客の IP を添える
+// （添えないと、全員が同じ接続元に見えて、Shopify のボット対策で 430 を返されることがある）。なければ公開トークンで動く。
 
 import { apiVersion } from './version';
+import { clientIp } from '../request';
 
 export class ShopifyError extends Error {
   constructor(message: string, public details?: unknown) {
@@ -18,11 +21,15 @@ export function storefrontConfig() {
 export async function storefront<T>(query: string, variables: Record<string, unknown> = {}, opts: { revalidate?: number; tags?: string[] } = {}): Promise<T> {
   const cfg = storefrontConfig();
   if (!cfg) throw new ShopifyError('Shopify の接続設定がありません（SHOPIFY_STORE_DOMAIN / SHOPIFY_STOREFRONT_TOKEN）');
+  const privateToken = process.env.SHOPIFY_STOREFRONT_PRIVATE_TOKEN;
+  // キャッシュする読み込み（商品一覧）には IP を付けない（付けると人ごとに別のキャッシュになり、ページも静的にできない）
+  const buyerIp = privateToken && !opts.revalidate ? await clientIp() : null;
   const res = await fetch(`https://${cfg.domain}/api/${cfg.version}/graphql.json`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-Shopify-Storefront-Access-Token': cfg.token,
+      ...(privateToken ? { 'Shopify-Storefront-Private-Token': privateToken } : { 'X-Shopify-Storefront-Access-Token': cfg.token }),
+      ...(buyerIp ? { 'Shopify-Storefront-Buyer-IP': buyerIp } : {}),
     },
     body: JSON.stringify({ query, variables }),
     // revalidate を指定したものだけキャッシュする（商品一覧は60秒。Webhook で revalidateTag すると即時更新）。それ以外は毎回取りにいく

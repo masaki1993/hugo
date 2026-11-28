@@ -46,6 +46,8 @@ export default async function Policy({ params }: { params: Promise<{ handle: str
       const d = await storefront<{ shop: Record<string, { body: string } | null> }>(`query { shop { ${p.field} { body } } }`, {}, { revalidate: 3600, tags: ['policies'] });
       body = d.shop[p.field]?.body ?? null;
     }
+    // Shopify につないでいるのに本文が取れないのは設定もれ（特定商取引法の表記は Admin API のトークンが要る）。下書きのまま公開しないよう、必ずログに残す
+    if (storefrontConfig() && !body) console.error(`ポリシー「${p.title}」の本文がありません。Shopify の設定 → ポリシーと、SHOPIFY_ADMIN_TOKEN（read_legal_policies）を確認してください`);
   } catch (e) {
     // 法定表記が出ないのは重大なので、必ずログに残す
     console.error(`ポリシー「${p.title}」を取得できませんでした`, e);

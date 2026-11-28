@@ -111,7 +111,9 @@ create function increment_shipment(d date, n int default 1) returns void languag
 納品書テンプレートで、ギフトのときに金額を出さない例（Liquid）：
 
 ```liquid
-{% assign hide_prices = order.metafields.custom.hide_prices %}
+{% comment %} 注文属性 gift（カートで付けた値）で判定する。メタフィールド custom.hide_prices が使えるテンプレートなら、そちらの .value でもよい {% endcomment %}
+{% assign hide_prices = false %}
+{% if order.attributes.gift == 'true' or order.metafields.custom.hide_prices.value == true %}{% assign hide_prices = true %}{% endif %}
 {% for line_item in line_items %}
   {{ line_item.title }} × {{ line_item.quantity }}
   {% unless hide_prices %}{{ line_item.final_line_price | money }}{% endunless %}
@@ -119,6 +121,8 @@ create function increment_shipment(d date, n int default 1) returns void languag
 {% unless hide_prices %}合計 {{ order.total_price | money }}{% endunless %}
 {% if order.attributes.gift_message != blank %}メッセージ：{{ order.attributes.gift_message }}{% endif %}
 ```
+
+［要検証］明細表（packing slip）のテンプレートでは、注文のメタフィールドが使えないことがある。そのときは上のとおり注文属性 `gift` だけで判定する（Order Printer では両方使える）。
 
 ### 開発ストアでの E2E（テスト決済）
 1. 開発ストアを作り、決済を「テストモード（Bogus Gateway または Shopify Payments のテストモード）」にする
@@ -130,11 +134,11 @@ create function increment_shipment(d date, n int default 1) returns void languag
 ## 8. コンテンツの管理とアプリの選定（仕様 5・11章）
 
 ### 運営担当が管理画面から直す内容（メタオブジェクト）
-いまは `content/*.json` に置いている内容を、公開前にメタオブジェクトへ移す。定義は下のとおり。読み込みは `CommerceAdapter` と同じ形で `src/lib/content.ts`（未作成）にまとめ、商品と同じ `catalog` タグで再検証する。
+いまは `content/*.json` に置いている内容を、公開前にメタオブジェクトへ移す。定義は下のとおり。読み込みは `src/lib/content.ts` にまとめる（お知らせは実装済み。5分キャッシュ、Webhook `metaobjects/*` を登録すると即時更新）。残りは同じ形で足す。
 
 | 種類（type） | 項目 | いまの置き場所 |
 |---|---|---|
-| `news_article` | `title`（1行）、`published_at`（日付）、`category`（選択：お知らせ／新作／配送）、`body`（リッチテキスト）、`handle` | `content/news.json` |
+| `news_article` | `title`（1行）、`published_at`（日付）、`body`（複数行テキスト）。Storefront API からの読み取りを有効にする | **実装済み**（`src/lib/content.ts`）。登録が1件もなければ `content/news.json` を出す |
 | `faq_item` | `question`（1行）、`answer`（リッチテキスト）、`group`（選択：注文／配送／ギフト／商品）、`order`（整数） | `src/app/faq/page.tsx` の配列 |
 | `hero_slide` | `image`（ファイル）、`heading`、`sub`、`link`（URL）、`order`（整数） | `src/app/page.tsx` |
 | `delivery_calendar` | `closed_days`（日付の一覧）、`peak_caps`（JSON：日付 → 上限件数） | `content/delivery.json` |
@@ -176,3 +180,9 @@ create function increment_shipment(d date, n int default 1) returns void languag
 - [ ] `cartDeliveryAddressesReplace` で、チェックアウトの配送先に都道府県と郵便番号が先に入るか。チェックアウトで別の県に変えた注文に `delivery-check` が付くか
 - [ ] テスト注文のあと `node tools/verify-order.mjs '#1001'` を実行し、「要確認 0 件」になるか（注文属性・タグ・メタフィールド・明細を読むだけで、何も書き換えない）
 - [ ] Webhook の応答が5秒以内か（Vercel のログで確認。超えるなら、受け取りだけ先に返してキューで処理する）
+- [ ] Headless チャネルのプライベートアクセストークン（`SHOPIFY_STOREFRONT_PRIVATE_TOKEN`）を設定し、`Shopify-Storefront-Buyer-IP` を添えた呼び出しが通るか。続けて操作しても 430（ボット対策）が返らないか
+- [ ] `inventoryAdjustQuantities` の入力の形が、使う API の版と合っているか（冪等キーの指定が必要な版では、注文 ID とイベント ID から作って渡す）。`INVENTORY_MODE=webhook` のときだけ関係する
+- [ ] Cart Transform：全部のフレーバーが2個以上で価格が割り切れないとき、同じ商品が2行（端数の1個）になる。この形が受け付けられるか
+- [ ] 応答ヘッダー（CSP の `form-action`）で、チェックアウトとログインの画面へ移れるか。ブラウザのコンソールに CSP の違反が出ないか
+- [ ] Vercel の Firewall でレート制限を設定する（`/cart` への POST、`/api/webhooks/` 以外の POST 全般）。アプリ内の制限（`src/lib/request.ts`）は1台ごとの歯止め
+- [ ] `NEXT_PUBLIC_SITE_URL` を本番の URL にし、`/sitemap.xml` と `/robots.txt` を Search Console に登録する

@@ -21,7 +21,7 @@ for (const [name, path] of SCREENS) {
     await expect(page).toHaveScreenshot(`${name}.png`, {
       fullPage: true,
       mask: [page.getByTestId('earliest-bar')],
-      maxDiffPixelRatio: 0.02,
+      maxDiffPixelRatio: 0.005,
       animations: 'disabled',
     });
   });
@@ -35,5 +35,5 @@ test('見た目 cart（商品とギフト指定あり）', async ({ page }) => {
   await page.waitForLoadState('networkidle');
   await page.evaluate(() => document.fonts.ready);
   // 都道府県を選ぶ前の状態で比べる（選ぶと、日付の選択肢が日によって変わるため）
-  await expect(page).toHaveScreenshot('cart-filled.png', { fullPage: true, mask: [page.getByTestId('earliest-bar')], maxDiffPixelRatio: 0.02, animations: 'disabled' });
+  await expect(page).toHaveScreenshot('cart-filled.png', { fullPage: true, mask: [page.getByTestId('earliest-bar')], maxDiffPixelRatio: 0.005, animations: 'disabled' });
 });

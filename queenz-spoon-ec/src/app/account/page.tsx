@@ -13,7 +13,26 @@ function orderPath(id: string) {
 
 export default async function Account() {
   const session = openSession((await cookies()).get(SESSION_COOKIE)?.value);
-  const customer = await getCustomer(session).catch(() => null);
+  // 「ログインしていない」と「Shopify から読めなかった」を分ける（障害のときにログイン画面を出さない）
+  let customer: Awaited<ReturnType<typeof getCustomer>> = null;
+  let orders: Awaited<ReturnType<typeof getOrders>> = [];
+  let failed = false;
+  try {
+    customer = await getCustomer(session);
+    if (customer) orders = await getOrders(session);
+  } catch (e) {
+    console.error('account load failed', e);
+    failed = true;
+  }
+  if (failed) {
+    return (
+      <div className="wrap max-w-md py-12">
+        <h1 className="text-3xl">マイページ</h1>
+        <p role="alert" className="mt-6 rounded-md bg-rose-soft p-4 text-sm text-rose-deep">ただいま会員情報を読み込めません。時間をおいて、もう一度お試しください。</p>
+        <p className="note mt-4">ログインしなくても、ご購入いただけます。</p>
+      </div>
+    );
+  }
   if (!customer) {
     return (
       <div className="wrap max-w-md py-12">
@@ -28,7 +47,6 @@ export default async function Account() {
       </div>
     );
   }
-  const orders = await getOrders(session);
   return (
     <div className="wrap max-w-3xl py-12">
       <div className="flex flex-wrap items-end justify-between gap-4">

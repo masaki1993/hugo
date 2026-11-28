@@ -28,3 +28,14 @@ export function taxBreakdown(items: { amount: number; rate: number }[]): TaxBrea
     .sort((a, b) => a[0] - b[0])
     .map(([rate, base]) => ({ rate, base, tax: includedTax(base, rate) }));
 }
+
+/** total を weights の比で整数に分ける。端数は最後の（重みのある）要素に寄せるので、合計は必ず total になる */
+export function splitProportional(total: number, weights: number[]): number[] {
+  const sum = weights.reduce((s, x) => s + x, 0);
+  if (!sum || !total) return weights.map(() => 0);
+  const parts = weights.map((x) => Math.floor((total * x) / sum));
+  let last = -1;
+  weights.forEach((x, i) => { if (x > 0) last = i; });
+  parts[last] += total - parts.reduce((s, x) => s + x, 0);
+  return parts;
+}

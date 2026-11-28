@@ -36,6 +36,8 @@ export function accountMode(): 'demo' | 'shopify' | 'unavailable' {
 // ---- セッション Cookie（HMAC で改ざんを防ぐ）----
 function secret() {
   const s = process.env.SESSION_SECRET;
+  // 短い値は総当たりに弱い。32文字以上（openssl rand -base64 32）を求める
+  if (s && s.length < 32 && accountMode() === 'shopify') throw new Error('SESSION_SECRET は32文字以上にしてください');
   if (s) return s;
   // Shopify につないでいるのに秘密の値がないのは設定ミス。固定値で動かさない
   if (accountMode() === 'shopify') throw new Error('SESSION_SECRET を設定してください（ログイン Cookie の署名に使います）');

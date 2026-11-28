@@ -1,0 +1,128 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// Server Actions は外から直接呼べるので、型どおりでない引数・多すぎる操作を受け付けないことを確かめる。
+const jar = new Map<string, string>();
+let ip = '203.0.113.1';
+vi.mock('next/headers', () => ({
+  cookies: async () => ({ get: (k: string) => (jar.has(k) ? { value: jar.get(k) } : undefined), set: (k: string, v: string) => void jar.set(k, v) }),
+  headers: async () => new Headers({ 'x-real-ip': ip }),
+}));
+vi.mock('server-only', () => ({}));
+vi.mock('next/cache', () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock('next/navigation', () => ({ redirect: (url: string) => { throw new Error(`REDIRECT ${url}`); } }));
+
+import { addSetToCart, applyCoupon, saveDelivery, saveGift, updateLineQuantity } from '@/app/actions';
+import { subscribe } from '@/app/newsletter';
+import { rateLimited } from '@/lib/request';
+import { splitProportional } from '@/lib/money';
+import { mapNews } from '@/lib/content';
+
+let n = 0;
+beforeEach(() => {
+  jar.clear();
+  ip = `203.0.113.${++n}`; // テストごとに別の接続元（回数制限を持ち越さない）
+});
+
+describe('Server Actions の入力チェック', () => {
+  it('型どおりでない引数は、例外にせず「入力をご確認ください」で返す', async () => {
+    const bad = { ok: false, error: '入力をご確認ください' };
+    expect(await addSetToCart(null as never)).toEqual(bad);
+    expect(await addSetToCart({ handle: 'omakase-6', quantity: 1, purpose: 'admin' as never })).toEqual(bad);
+    expect(await addSetToCart({ handle: 'choose-6', quantity: 1, purpose: 'home', picks: [{ handle: 'milk', quantity: 1.5 }] })).toEqual(bad);
+    expect(await addSetToCart({ handle: 'x'.repeat(101), quantity: 1, purpose: 'home' })).toEqual(bad);
+    expect(await updateLineQuantity({} as never, 1)).toEqual(bad);
+    expect(await updateLineQuantity('line', Number.NaN)).toEqual(bad);
+  });
+
+  it('都道府県は一覧にあるものだけ、郵便番号は7桁の数字だけ（日付を選ぶ前でも）', async () => {
+    expect((await addSetToCart({ handle: 'omakase-6', quantity: 1, purpose: 'home' })).ok).toBe(true);
+    expect(await saveDelivery({ prefecture: '<script>', date: '', timeSlot: '' })).toMatchObject({ ok: false, error: expect.stringContaining('都道府県') });
+    expect(await saveDelivery({ prefecture: '東京都', date: '', timeSlot: '', postalCode: 'abc' })).toMatchObject({ ok: false, error: expect.stringContaining('郵便番号') });
+    expect(await saveDelivery({ prefecture: '東京都', date: 'tomorrow', timeSlot: '' })).toMatchObject({ ok: false });
+    expect(await saveDelivery({ prefecture: 1 as never, date: '', timeSlot: '' })).toMatchObject({ ok: false });
+    expect(await saveDelivery({ prefecture: '東京都', date: '', timeSlot: '', postalCode: '150-0001' })).toEqual({ ok: true });
+  });
+
+  it('ギフト：文字列でない値・長すぎるクーポンを受け付けない', async () => {
+    expect((await addSetToCart({ handle: 'omakase-6', quantity: 1, purpose: 'home' })).ok).toBe(true);
+    expect(await saveGift({ isGift: true, message: { length: 1 } as never })).toMatchObject({ ok: false });
+    expect(await saveGift(null as never)).toMatchObject({ ok: false });
+    expect(await applyCoupon('x'.repeat(65))).toMatchObject({ ok: false });
+    expect(await applyCoupon('a b;c')).toMatchObject({ ok: false });
+  });
+
+  it('ギフト包装を付けたあとにセットを足すと、包装の数もセットの数に合う', async () => {
+    await addSetToCart({ handle: 'gift-6', quantity: 1, purpose: 'gift' });
+    expect(await saveGift({ isGift: true, noshi: 'none', wrapping: 'standard' })).toEqual({ ok: true });
+    await addSetToCart({ handle: 'omakase-6', quantity: 2, purpose: 'home' });
+    const { getCart } = await import('@/app/actions');
+    const cart = (await getCart())!;
+    expect(cart.lines.find((l) => l.kind === 'option')?.quantity).toBe(3);
+  });
+
+  it('回数制限：同じ接続元からのクーポンの試行は10分に10回まで。メール登録は1時間に5回まで', async () => {
+    await addSetToCart({ handle: 'omakase-6', quantity: 1, purpose: 'home' });
+    for (let i = 0; i < 10; i++) expect(await applyCoupon(`TRY${i}`)).toMatchObject({ error: 'このクーポンは使えません' });
+    expect(await applyCoupon('TRY10')).toMatchObject({ error: expect.stringContaining('時間をおいて') });
+    for (let i = 0; i < 5; i++) expect(await subscribe(`a${i}@example.com`)).toEqual({ ok: true });
+    expect(await subscribe('a5@example.com')).toMatchObject({ ok: false });
+    expect(await subscribe({} as never)).toMatchObject({ ok: false });
+  });
+
+  it('rateLimited：時間の枠を過ぎると、また受け付ける', () => {
+    expect(rateLimited('k', 2, 1000, 0)).toBe(false);
+    expect(rateLimited('k', 2, 1000, 1)).toBe(false);
+    expect(rateLimited('k', 2, 1000, 2)).toBe(true);
+    expect(rateLimited('k', 2, 1000, 2000)).toBe(false);
+  });
+});
+
+describe('金額の割り当て', () => {
+  it('割引を行に分けても、合計は必ず割引額と同じ', () => {
+    expect(splitProportional(1000, [3300, 3300, 3300])).toEqual([333, 333, 334]);
+    expect(splitProportional(500, [3300, 0])).toEqual([500, 0]);
+    expect(splitProportional(0, [3300])).toEqual([0]);
+    for (const [t, w] of [[777, [3300, 6200, 9100]], [1, [1, 1, 1]]] as [number, number[]][]) expect(splitProportional(t, w).reduce((s, x) => s + x, 0)).toBe(t);
+  });
+
+  it('Cart Transform：端数は1個だけのフレーバーに寄せる（同じ商品を2行にしない）', async () => {
+    const path = '../../extensions/cart-transform/src/run.js';
+    const { allocate } = (await import(path)) as { allocate: (total: number, picks: { handle: string; quantity: number }[]) => unknown };
+    const items = allocate(3500, [{ handle: 'milk', quantity: 1 }, { handle: 'matcha', quantity: 5 }]) as { handle: string; quantity: number; amount: number }[];
+    expect(items).toHaveLength(2);
+    expect(items.reduce((s, it) => s + it.amount * it.quantity, 0)).toBe(3500);
+  });
+});
+
+describe('お知らせ（メタオブジェクト）', () => {
+  it('日付の新しい順に並べ、日付や題のないものは出さない', () => {
+    const node = (handle: string, f: Record<string, string>) => ({ handle, fields: Object.entries(f).map(([key, value]) => ({ key, value })) });
+    expect(mapNews([node('a', { title: '古い', published_at: '2026-11-01', body: 'x' }), node('b', { title: '新しい', published_at: '2026-11-20T00:00:00Z', body: 'y' }), node('c', { title: '', published_at: '2026-11-21' }), node('d', { title: '日付なし' })])).toEqual([
+      { date: '2026-11-20', title: '新しい', body: 'y' },
+      { date: '2026-11-01', title: '古い', body: 'x' },
+    ]);
+  });
+});
+
+describe('Storefront API の呼び出し元', () => {
+  it('プライベートトークンがあれば、それと買い物客の IP を添える。キャッシュする読み込みには IP を付けない', async () => {
+    const { storefront } = await import('@/lib/shopify/storefront');
+    const seen: Record<string, string>[] = [];
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async (_url: unknown, init: RequestInit) => {
+      seen.push(init.headers as Record<string, string>);
+      return new Response(JSON.stringify({ data: {} }));
+    }) as typeof fetch;
+    Object.assign(process.env, { SHOPIFY_STORE_DOMAIN: 'x.myshopify.com', SHOPIFY_STOREFRONT_TOKEN: 'public', SHOPIFY_STOREFRONT_PRIVATE_TOKEN: 'private' });
+    try {
+      await storefront('query { shop { name } }');
+      await storefront('query { shop { name } }', {}, { revalidate: 60 });
+      expect(seen[0]).toMatchObject({ 'Shopify-Storefront-Private-Token': 'private', 'Shopify-Storefront-Buyer-IP': ip });
+      expect(seen[0]['X-Shopify-Storefront-Access-Token']).toBeUndefined();
+      expect(seen[1]['Shopify-Storefront-Buyer-IP']).toBeUndefined();
+    } finally {
+      globalThis.fetch = realFetch;
+      for (const k of ['SHOPIFY_STORE_DOMAIN', 'SHOPIFY_STOREFRONT_TOKEN', 'SHOPIFY_STOREFRONT_PRIVATE_TOKEN']) delete process.env[k];
+    }
+  });
+});

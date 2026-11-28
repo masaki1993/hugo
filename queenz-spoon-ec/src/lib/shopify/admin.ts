@@ -48,6 +48,8 @@ function assertOk(errors: { message: string }[]) {
   if (errors.length) throw new Error(errors.map((e) => e.message).join(' / '));
 }
 
+const itemId: Record<string, string> = {};
+
 export const adminActions: AdminActions = {
   async getOrderRecord(orderGid) {
     const d = await admin<{ order: { shipped: { value: string } | null; shipDate: { value: string } | null } | null }>(
@@ -90,14 +92,18 @@ export const adminActions: AdminActions = {
   async adjustInventory(changes, reason) {
     const locationId = process.env.SHOPIFY_LOCATION_ID;
     if (!locationId) throw new Error('SHOPIFY_LOCATION_ID がありません（在庫を減らすロケーション）');
-    const q = changes.map((c) => `handle:${c.handle}`).join(' OR ');
-    const d = await admin<{ products: { nodes: { handle: string; variants: { nodes: { inventoryItem: { id: string } }[] } }[] } }>(
-      `query($q: String!) { products(first: 100, query: $q) { nodes { handle variants(first: 1) { nodes { inventoryItem { id } } } } } }`,
-      { q },
-    );
-    const itemId = Object.fromEntries(d.products.nodes.map((p) => [p.handle, p.variants.nodes[0]?.inventoryItem.id]));
+    // フレーバーの在庫 ID は変わらないので覚えておく（注文のたびに商品を引き直さない）
+    const unknown = changes.filter((c) => !itemId[c.handle]);
+    if (unknown.length) {
+      const d = await admin<{ products: { nodes: { handle: string; variants: { nodes: { inventoryItem: { id: string } }[] } }[] } }>(
+        `query($q: String!) { products(first: 100, query: $q) { nodes { handle variants(first: 1) { nodes { inventoryItem { id } } } } } }`,
+        { q: unknown.map((c) => `handle:${c.handle}`).join(' OR ') },
+      );
+      for (const p of d.products.nodes) if (p.variants.nodes[0]) itemId[p.handle] = p.variants.nodes[0].inventoryItem.id;
+    }
     const missing = changes.filter((c) => !itemId[c.handle]).map((c) => c.handle);
     if (missing.length) throw new Error(`在庫を減らす商品が見つかりません: ${missing.join(', ')}`);
+    // ［要検証］inventoryAdjustQuantities の入力の形は版で変わることがある（冪等キーの指定など）。Phase 0 で、使う版のドキュメントと照らす
     const r = await admin<{ inventoryAdjustQuantities: { userErrors: { message: string }[] } }>(
       `mutation($input: InventoryAdjustQuantitiesInput!) { inventoryAdjustQuantities(input: $input) { userErrors { message } } }`,
       { input: { name: 'available', reason: 'correction', referenceDocumentUri: `gid://queenz-spoon-ec/Webhook/${encodeURIComponent(reason)}`, changes: changes.map((c) => ({ inventoryItemId: itemId[c.handle], locationId, delta: c.delta })) } },

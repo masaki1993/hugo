@@ -40,8 +40,8 @@ export const PRODUCT_FRAGMENT = `
 
 export const PRODUCTS_BY_TAG = `
   ${PRODUCT_FRAGMENT}
-  query ProductsByTag($query: String!) {
-    products(first: 100, query: $query, sortKey: TITLE) { nodes { ...ProductFields } }
+  query ProductsByTag($query: String!, $after: String) {
+    products(first: 100, after: $after, query: $query, sortKey: TITLE) { nodes { ...ProductFields } pageInfo { hasNextPage endCursor } }
   }
 `;
 

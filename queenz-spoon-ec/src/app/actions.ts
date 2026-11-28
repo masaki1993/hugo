@@ -8,7 +8,8 @@ import { revalidatePath } from 'next/cache';
 import { commerce } from '@/lib/commerce';
 import { CART_ATTR, LINE_ATTR } from '@/lib/attributes';
 import { normalizePicks, omakaseAvailable, validatePicks, type Pick } from '@/lib/bundle';
-import { validateDeliverySelection } from '@/lib/delivery';
+import { regionOf, validateDeliverySelection } from '@/lib/delivery';
+import { tooMany } from '@/lib/request';
 import { bookedShipments } from '@/lib/booked';
 import shippingConfig from '@content/shipping.json';
 import { codeFromPrefecture } from '@/lib/jp-prefectures';
@@ -19,6 +20,14 @@ import type { Cart } from '@/lib/types';
 const CART_COOKIE = 'qs_cart';
 
 export type ActionResult = { ok: true } | { ok: false, error: string };
+
+// Server Actions は外から直接呼べる。引数の型は信用せず、ここで形を確かめる
+const BUSY: ActionResult = { ok: false, error: '操作が続いています。少し時間をおいてお試しください' };
+const BAD: ActionResult = { ok: false, error: '入力をご確認ください' };
+const str = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
+const optStr = (v: unknown, max: number): v is string | undefined => v === undefined || str(v, max);
+/** カートを変える操作は、同じ接続元から1分に60回まで */
+const busy = () => tooMany('cart', 60, 60_000);
 
 async function token() {
   return (await cookies()).get(CART_COOKIE)?.value;
@@ -51,6 +60,9 @@ async function stockError(cart: Cart | null, extra: { handle: string; quantity: 
 }
 
 export async function addSetToCart(input: { handle: string; quantity: number; purpose: 'home' | 'gift'; picks?: Pick[] }): Promise<ActionResult> {
+  if (!input || !str(input.handle, 100) || typeof input.quantity !== 'number' || (input.purpose !== 'home' && input.purpose !== 'gift')) return BAD;
+  if (input.picks !== undefined && (!Array.isArray(input.picks) || input.picks.length > 50 || input.picks.some((p) => !p || !str(p.handle, 100) || !Number.isInteger(p.quantity) || p.quantity < 0 || p.quantity > 48))) return BAD;
+  if (await busy()) return BUSY;
   const c = commerce();
   const set = await c.getSet(input.handle);
   if (!set) return { ok: false, error: '商品が見つかりません' };
@@ -79,11 +91,15 @@ export async function addSetToCart(input: { handle: string; quantity: number; pu
   if (input.purpose === 'gift' && res.cart.attributes[CART_ATTR.gift] !== 'true') {
     t = (await c.setAttributes(t, giftAttributes({ isGift: true, noshi: 'none', wrapping: 'none' }))).token;
   }
-  await save(t);
+  // ギフト包装の数を、セットの数に合わせ直す
+  const after = t === res.token ? res.cart : await c.getCart(t);
+  await save(after ? await syncWrapping(t, after) : t);
   return { ok: true };
 }
 
 export async function updateLineQuantity(lineId: string, quantity: number): Promise<ActionResult> {
+  if (!str(lineId, 300) || typeof quantity !== 'number' || !Number.isFinite(quantity)) return BAD;
+  if (await busy()) return BUSY;
   const t = await token();
   if (!t) return { ok: false, error: 'カートが見つかりません' };
   const cart = await getCart();
@@ -102,6 +118,8 @@ export async function updateLineQuantity(lineId: string, quantity: number): Prom
 }
 
 export async function removeLine(lineId: string): Promise<ActionResult> {
+  if (!str(lineId, 300)) return BAD;
+  if (await busy()) return BUSY;
   const t = await token();
   if (!t) return { ok: false, error: 'カートが見つかりません' };
   const res = await commerce().removeLines(t, [lineId]);
@@ -117,7 +135,13 @@ export interface DeliveryInput {
 }
 
 async function deliveryError(input: DeliveryInput): Promise<string | null> {
+  if (!input || !str(input.prefecture, 10) || !str(input.date, 10) || !str(input.timeSlot, 20) || !optStr(input.postalCode, 10)) return '入力をご確認ください';
   if (!input.prefecture) return 'お届け先の都道府県を選んでください';
+  // 日付を選ぶ前でも、都道府県は一覧にあるものだけ受け付ける（注文属性に自由な文字を書かせない）
+  if (!regionOf(input.prefecture)) return 'お届け先の都道府県が正しくありません';
+  if (input.date && !/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return 'お届け希望日が正しくありません';
+  const postal = (input.postalCode ?? '').trim();
+  if (postal && !/^\d{3}-?\d{4}$/.test(postal)) return '郵便番号は7桁の数字で入力してください';
   return validateDeliverySelection(
     { prefecture: input.prefecture, date: input.date || undefined, timeSlot: input.timeSlot || undefined, postalCode: input.postalCode || undefined },
     new Date(),
@@ -136,6 +160,7 @@ function deliveryAttributes(input: DeliveryInput): Record<string, string> {
 }
 
 export async function saveDelivery(input: DeliveryInput): Promise<ActionResult> {
+  if (await busy()) return BUSY;
   const t = await token();
   if (!t) return { ok: false, error: 'カートが見つかりません' };
   const err = await deliveryError(input);
@@ -159,6 +184,7 @@ async function syncWrapping(t: string, cart: Cart): Promise<string> {
 }
 
 export async function saveGift(sel: GiftSelection): Promise<ActionResult> {
+  if (await busy()) return BUSY;
   const t = await token();
   if (!t) return { ok: false, error: 'カートが見つかりません' };
   const err = validateGift(sel);
@@ -169,6 +195,9 @@ export async function saveGift(sel: GiftSelection): Promise<ActionResult> {
 }
 
 export async function applyCoupon(code: string): Promise<ActionResult> {
+  if (!str(code, 64) || !/^[\w\-]*$/u.test(code)) return { ok: false, error: 'このクーポンは使えません' };
+  // クーポンの総当たりを止める（同じ接続元から10分に10回まで）
+  if (await tooMany('coupon', 10, 600_000)) return BUSY;
   const t = await token();
   if (!t) return { ok: false, error: 'カートが見つかりません' };
   const res = await commerce().setDiscountCodes(t, code ? [code] : []);
@@ -182,6 +211,8 @@ export async function applyCoupon(code: string): Promise<ActionResult> {
  * 在庫と配送指定をもう一度確かめてから、Shopify のチェックアウト画面へ移る
  */
 export async function checkout(input: { delivery: DeliveryInput; gift: GiftSelection }): Promise<ActionResult> {
+  if (!input || !input.delivery || !input.gift) return BAD;
+  if (await busy()) return BUSY;
   const t = await token();
   const cart = await getCart();
   if (!t || !cart || cart.totalQuantity === 0) return { ok: false, error: 'カートが空です' };
@@ -217,6 +248,7 @@ export async function checkout(input: { delivery: DeliveryInput; gift: GiftSelec
 
 /** 過去の注文からもう一度買う（本人の注文だけ） */
 export async function reorder(orderId: string): Promise<ActionResult> {
+  if (!str(orderId, 300)) return BAD;
   const session = openSession((await cookies()).get(SESSION_COOKIE)?.value);
   const order = await getOrder(session, orderId);
   if (!order) return { ok: false, error: '注文が見つかりません' };

@@ -230,3 +230,18 @@ test('1回の注文は48個まで：超える分はカートに入らない', as
   // 48個：100サイズ × 2
   await expect(page.getByTestId('shipping')).toHaveText('¥4,600');
 });
+
+test('応答ヘッダー：CSP・HSTS・フレーム禁止などが付く。サイトマップと robots がある', async ({ request }) => {
+  const res = await request.get('/');
+  const h = res.headers();
+  expect(h['content-security-policy']).toContain("frame-ancestors 'none'");
+  expect(h['content-security-policy']).toContain("object-src 'none'");
+  expect(h['strict-transport-security']).toContain('max-age=');
+  expect(h['x-content-type-options']).toBe('nosniff');
+  expect(h['x-frame-options']).toBe('DENY');
+  expect(h['referrer-policy']).toBe('strict-origin-when-cross-origin');
+  expect(h['x-powered-by']).toBeUndefined();
+  expect(await (await request.get('/sitemap.xml')).text()).toContain('/products/omakase-6');
+  // デモモードは検索に載せない
+  expect(await (await request.get('/robots.txt')).text()).toContain('Disallow: /');
+});

@@ -116,7 +116,9 @@ describe('ログインのセッション', () => {
     try {
       // 秘密の値がないまま Shopify モードで動かそうとしたら止める（固定値で署名しない）
       expect(() => sealSession({ kind: 'shopify', accessToken: 't' })).toThrow(/SESSION_SECRET/);
-      process.env.SESSION_SECRET = 'demo-session-secret';
+      process.env.SESSION_SECRET = 'short';
+      expect(() => sealSession({ kind: 'shopify', accessToken: 't' })).toThrow(/32文字以上/);
+      process.env.SESSION_SECRET = 'demo-session-secret-0123456789abcdef';
       expect(openSession(demo)).toBeNull();
       const expired = sealSession({ kind: 'shopify', accessToken: 't', refreshToken: 'r', expiresAt: Date.now() - 1 });
       expect(openSession(expired)).toBeNull();

@@ -51,7 +51,10 @@ npm run typecheck
 | 8 フレーバー単位の在庫引当 | ✅ ストア側で最新の在庫を確認。Shopify 側は Cart Transform（下書き）か、Webhook での在庫調整（`INVENTORY_MODE`） | `src/app/actions.ts`, `extensions/`, `src/lib/webhook.ts` |
 | 4 繁忙期の1日あたりの出荷上限 | ✅ Supabase に出荷日ごとの件数を持つ（任意。なければ上限なし） | `src/lib/booked.ts` |
 | 8 属性キーの固定 | ✅ | `src/lib/attributes.ts`, [docs/attribute-keys.md](docs/attribute-keys.md) |
-| 9 自動テスト | ✅ ユニット73件・E2E 61件（定期便を除く）＋開発ストア用の2件（ふだんはスキップ） | `tests/` |
+| 5 コンテンツ管理（お知らせをメタオブジェクトで） | ✅ お知らせは実装済み（登録がなければリポジトリの内容）。よくある質問・スライド・休業日は定義と移行の順番を文書化 | `src/lib/content.ts`, docs/shopify-setup.md 8章 |
+| 7 セキュリティ：応答ヘッダー（CSP・HSTS・フレーム禁止など）、Server Actions の引数の検査、操作の回数制限、プライベートトークン＋買い物客の IP | ✅ | `next.config.ts`, `src/app/actions.ts`, `src/lib/request.ts`, `src/lib/shopify/storefront.ts` |
+| 7 表示速度・SEO：トップ・商品・案内ページは作り置きして配信（商品は60秒／Webhook で更新）、画像は CDN で幅ごとに縮小、サイトマップ・robots・商品の構造化データ、エラー画面 | ✅ | `src/components/HeaderLive.tsx`, `src/components/Media.tsx`, `src/app/sitemap.ts`, `src/app/error.tsx` |
+| 9 自動テスト | ✅ ユニット83件・E2E 68件（定期便を除く）＋開発ストア用の2件（ふだんはスキップ） | `tests/` |
 
 ## 自動テスト（仕様 9章）
 
@@ -64,9 +67,10 @@ npm run typecheck
 | 決済失敗：注文が作られない | Shopify Checkout が担当（自作部分なし） |
 | Webhook 重複受信・署名不正の拒否 | ユニット `webhook.test.ts`・`webhook-route.test.ts`（受け口を Shopify を差し替えて通す：注文作成・失敗時の再処理・キャンセル）・E2E「Webhook」 |
 | Shopify との通信（実ストアなしで、要求と応答の扱いを確認） | ユニット `shopify-adapter.test.ts`（fetch を差し替え：キャッシュの使い分け、カートの各操作と属性の合わせ込み、会員との結び付け、エラーの扱い、Admin API の在庫・メール登録・明細の読み直し、ログインのトークン交換と更新、Cart Transform の展開） |
+| 外から直接呼ばれる Server Actions：型どおりでない引数・一覧にない都道府県・多すぎる操作を受け付けない | ユニット `hardening.test.ts`（入力の検査、回数制限、包装の数の合わせ直し、割引の割り当て、プライベートトークンと IP） |
 | アクセス制御：他の顧客の注文・住所を見られない | E2E「アクセス制御」「改ざんしたセッション」 |
 | 在庫切れのフレーバーを買えない | E2E「選べるセット」・ユニット |
-| スマホで表示が崩れない | E2E `layout.spec.ts`（16画面＋商品の入ったカート・チェックアウトへの引き渡し・マイページ・注文の詳細 × スマホ・PC：横はみ出し・axe・JS エラー。`SHOTS_DIR` を指定するとスクリーンショットを保存）と `visual.spec.ts`（トップ・商品・選べるセット・コレクション・ご利用ガイド・商品の入ったカートのスクリーンショットを基準の画像と比較） |
+| スマホで表示が崩れない | E2E `layout.spec.ts`（16画面＋商品の入ったカート・チェックアウトへの引き渡し・マイページ・注文の詳細 × スマホ・PC：横はみ出し・axe・JS エラー。`SHOTS_DIR` を指定するとスクリーンショットを保存）と `visual.spec.ts`（トップ・商品・選べるセット・コレクション・ご利用ガイド・商品の入ったカートのスクリーンショットを、スマホと PC で基準の画像と比較。許す差は 0.5%） |
 | 開発ストア＋テスト決済での確認 | `tests/e2e/store.spec.ts`（`E2E_STORE=1` のときだけ実行。手順は docs/shopify-setup.md 7章。注文の中身は `tools/verify-order.mjs` で確認） |
 | 定期便・月別構成 | 対象外 |
 

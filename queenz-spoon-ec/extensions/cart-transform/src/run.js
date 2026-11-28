@@ -21,9 +21,12 @@ export function allocate(total, picks) {
   const rest = total - per * cups;
   const items = picks.map((p) => ({ ...p, amount: per }));
   if (rest > 0) {
-    const last = items[items.length - 1];
-    if (last.quantity === 1) last.amount = per + rest;
+    // 端数は、1個だけのフレーバーがあればそこに寄せる（同じ商品が2行に分かれないように）
+    const single = items.find((it) => it.quantity === 1);
+    if (single) single.amount = per + rest;
     else {
+      // 全部が2個以上のときだけ、最後のフレーバーから1個を分けて寄せる（同じ商品が2行になる。Phase 0 で受け付けられるか確認）
+      const last = items[items.length - 1];
       last.quantity -= 1;
       items.push({ ...last, quantity: 1, amount: per + rest });
     }

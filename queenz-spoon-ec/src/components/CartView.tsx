@@ -8,7 +8,8 @@ import { CART_ATTR } from '@/lib/attributes';
 import { PREFECTURES, deliveryDateOptions, deliveryRules, isExcludedPostalCode } from '@/lib/delivery';
 import { estimateShipping } from '@/lib/shipping';
 import { giftOptions, readGift } from '@/lib/gift';
-import { taxBreakdown, yen } from '@/lib/money';
+import { splitProportional, taxBreakdown, yen } from '@/lib/money';
+import { notifyCartChanged } from './HeaderLive';
 
 function useAction() {
   const [pending, start] = useTransition();
@@ -19,6 +20,7 @@ function useAction() {
     setDone(null);
     start(async () => {
       const r = await fn();
+      notifyCartChanged();
       if (r && !r.ok) setError(r.error);
       else if (okMessage) setDone(okMessage);
     });
@@ -45,8 +47,11 @@ export function CartView({ cart, booked }: { cart: Cart; booked: Record<string, 
 
   const shippingFee = prefecture ? estimateShipping(prefecture, cart.totalCups, cart.subtotal) : null;
   const total = cart.subtotal - cart.discount + (shippingFee ?? 0);
+  // 割引はセットの行に金額の比で割り当てる（端数は最後の行に寄せ、合計が割引額と必ず同じになるようにする）
+  const setLines = cart.lines.filter((l) => l.kind === 'set');
+  const shares = splitProportional(cart.discount, setLines.map((l) => l.totalPrice));
   const taxes = taxBreakdown([
-    ...cart.lines.map((l) => ({ amount: l.totalPrice - (l.kind === 'set' && cart.subtotal ? Math.round((cart.discount * l.totalPrice) / Math.max(1, cart.lines.filter((x) => x.kind === 'set').reduce((s, x) => s + x.totalPrice, 0))) : 0), rate: l.taxRate })),
+    ...cart.lines.map((l) => ({ amount: l.totalPrice - (l.kind === 'set' ? shares[setLines.indexOf(l)] : 0), rate: l.taxRate })),
     ...(shippingFee ? [{ amount: shippingFee, rate: 0.1 }] : []),
   ]);
   const savedDelivery = a[CART_ATTR.deliveryPrefecture] === prefecture && (a[CART_ATTR.deliveryDate] ?? '') === date && (a[CART_ATTR.deliveryTime] ?? '') === slot && !!prefecture;
@@ -78,7 +83,7 @@ export function CartView({ cart, booked }: { cart: Cart; booked: Record<string, 
                 {l.kind === 'set' && (
                   <div className="mt-3 flex items-center gap-3">
                     <label className="note" htmlFor={`q-${l.id}`}>数量</label>
-                    <select id={`q-${l.id}`} className="input !min-h-10 !w-20 !py-1" defaultValue={l.quantity} disabled={lines.pending} onChange={(e) => lines.run(() => updateLineQuantity(l.id, Number(e.target.value)))}>
+                    <select id={`q-${l.id}`} key={`${l.quantity}-${lines.error ?? ''}`} className="input !min-h-10 !w-20 !py-1" defaultValue={l.quantity} disabled={lines.pending} onChange={(e) => lines.run(() => updateLineQuantity(l.id, Number(e.target.value)))}>
                       {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <option key={n}>{n}</option>)}
                     </select>
                     <button type="button" className="text-sm text-rose underline" disabled={lines.pending} onClick={() => lines.run(() => removeLine(l.id))}>削除</button>

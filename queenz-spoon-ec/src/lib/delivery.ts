@@ -132,3 +132,16 @@ export function validateDeliverySelection(
 }
 
 export const deliveryRules: DeliveryConfig = deliveryConfig as DeliveryConfig;
+
+/** きょう注文した場合の、いちばん早いお届け日（配達日数がいちばん短い地域） */
+export function earliestDeliveryLabel(now: Date): string | null {
+  let best: DeliveryDateOption | null = null;
+  const seen = new Set<string>();
+  for (const p of PREFECTURES) {
+    if (seen.has(p.region)) continue;
+    seen.add(p.region);
+    const o = deliveryDateOptions(now, p.name)[0];
+    if (o && (!best || o.date < best.date)) best = o;
+  }
+  return best?.label ?? null;
+}

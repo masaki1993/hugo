@@ -11,17 +11,22 @@ const CATALOG = { revalidate: 60, tags: [CATALOG_TAG] };
 
 /** fresh=true は在庫確認用（キャッシュを使わない） */
 async function productsByTag(tag: string, fresh = false): Promise<SfProduct[]> {
-  const data = await storefront<{ products: { nodes: SfProduct[] } }>(Q.PRODUCTS_BY_TAG, { query: `tag:${tag}` }, fresh ? {} : CATALOG);
-  return data.products.nodes;
+  const all: SfProduct[] = [];
+  let after: string | null = null;
+  // 100件を超えても取りこぼさない（上限10ページ）
+  for (let page = 0; page < 10; page++) {
+    const data: { products: { nodes: SfProduct[]; pageInfo?: { hasNextPage: boolean; endCursor: string | null } } } = await storefront(Q.PRODUCTS_BY_TAG, { query: `tag:${tag}`, after }, fresh ? {} : CATALOG);
+    all.push(...data.products.nodes);
+    if (!data.products.pageInfo?.hasNextPage) break;
+    after = data.products.pageInfo.endCursor;
+  }
+  return all;
 }
 
-let flavorTitleCache: { at: number; titles: Record<string, string> } | null = null;
+/** フレーバーの名前。商品一覧と同じキャッシュ（60秒・Webhook で即時更新）を使う */
 async function flavorTitles(): Promise<Record<string, string>> {
-  if (flavorTitleCache && Date.now() - flavorTitleCache.at < 60_000) return flavorTitleCache.titles;
   const flavors = (await productsByTag('flavor')).map(mapFlavor);
-  const titles = Object.fromEntries(flavors.map((f: Flavor) => [f.handle, f.title]));
-  flavorTitleCache = { at: Date.now(), titles };
-  return titles;
+  return Object.fromEntries(flavors.map((f: Flavor) => [f.handle, f.title]));
 }
 
 type Payload = { cart: SfCart | null; userErrors: { message: string }[] };

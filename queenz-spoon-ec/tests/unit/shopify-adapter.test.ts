@@ -43,7 +43,7 @@ describe('Shopify アダプター', () => {
     expect(fresh[0].quantityAvailable).toBe(3);
     expect(calls[0].url).toBe('https://test.myshopify.com/api/2026-10/graphql.json');
     expect((calls[0].init.headers as Record<string, string>)['X-Shopify-Storefront-Access-Token']).toBe('public-token');
-    expect(calls[0].body.variables).toEqual({ query: 'tag:flavor' });
+    expect(calls[0].body.variables).toEqual({ query: 'tag:flavor', after: null });
     expect(calls[0].init.next).toEqual({ revalidate: 60, tags: ['catalog'] });
     expect(calls[1].init.cache).toBe('no-store');
     expect(calls[1].init.next).toBeUndefined();
