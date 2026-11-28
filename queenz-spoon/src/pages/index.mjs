@@ -17,7 +17,7 @@ export default {
   <div class="hero__body">
     <p class="hero__en" lang="en">${esc(site.taglineEn)}</p>
     <h1 id="hero-title" class="hero__title">${esc(site.tagline).replace(/、/, '、<br>')}</h1>
-    <p class="hero__lead">産地から届く素材を、手間ひまかけて。<br>素材は濃く、口当たりはふわりと。</p>
+    <p class="hero__lead">生産者さんから届く素材を、手間ひまかけて。<br>素材は濃く、口当たりはふわりと。</p>
   </div>
   <a class="hero__scroll" href="#concept"><span>Scroll</span></a>
 </section>

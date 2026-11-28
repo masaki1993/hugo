@@ -64,8 +64,9 @@ export default {
     <ul class="price-points" role="list">
       <li><span class="price-points__num" lang="en">01</span><strong>産地から届く素材</strong><span>和栗やあまおうなど、産地から直接。</span></li>
       <li><span class="price-points__num" lang="en">02</span><strong>手でかける時間</strong><span>追熟させ、蒸して、ひとつずつ手でくり抜く。</span></li>
-      <li><span class="price-points__num" lang="en">03</span><strong>お店でつくるピューレ</strong><span>香りが逃げないうちに、その場で。<a href="#compare-title">仕込み方のちがい</a></span></li>
+      <li><span class="price-points__num" lang="en">03</span><strong>甘さは控えめ、味は濃く</strong><span>甘いものが苦手な人にも食べやすい、満足感のある一杯に。</span></li>
     </ul>
+    <p class="price-more"><a class="link-arrow" href="#compare-title">仕込み方のちがいを見る</a></p>
     ${site.craftFacts.length ? `<dl class="spec-list craft-facts">${site.craftFacts.map((f) => `<div><dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd></div>`).join('')}</dl>` : ''}
     <div class="prose">
       <p>手間ひまと、一級品の素材。そのぶん、お値段はチェーン店のアイスクリームと同じにはできません。一杯の価格には、産地から届く素材と、仕込みにかける時間が入っています。ひと口食べて、その理由を感じていただけたらうれしいです。</p>
@@ -78,7 +79,7 @@ ${latest ? `<section class="split section section--paper" aria-labelledby="seaso
     <div class="split__media reveal">${latest.shot ? m(latest.shot, { hideLabel: true, alt: latest.title }) : `<div class="media tone-${esc(latest.tone || 'milk')}" style="--ratio:3/2" aria-hidden="true"><div class="ph"></div></div>`}</div>
     <div class="split__body reveal">
       <p class="eyebrow" lang="en">Seasonal</p>
-      <h2 id="season-title" class="display">季節の素材も、<br>産地から。</h2>
+      <h2 id="season-title" class="display">季節の素材は、<br>いちばんおいしいときに。</h2>
       <div class="prose">
         <p>季節のフレーバーは1〜2週間ごとに入れ替わります。いまの季節の素材と、その産地のお話はニュースで。</p>
         <p class="season-latest"><span class="season-latest__label">最新の季節のお知らせ</span><a href="${root}news/${latest.slug}.html">${esc(latest.title)}</a></p>

@@ -24,14 +24,6 @@ export default {
   </div>
 </div>
 
-<section class="texture texture--flavors" aria-labelledby="fl-texture">
-  ${m('T01', { fill: true, cls: 'texture__media', hideLabel: true })}
-  <div class="texture__body wrap reveal">
-    <p class="eyebrow eyebrow--light" lang="en">Texture</p>
-    <h2 id="fl-texture" class="display">どの味も、<br>口当たりはふわり。</h2>
-    <p>素材は濃く、冷たすぎず、甘すぎず。<br>スプーンがすっと入る、やわらかさです。</p>
-  </div>
-</section>
 
 ${flavors.items.map((f, i) => `
 <section class="flavor${i % 2 ? ' flavor--reverse' : ''}" id="${f.id}" style="--flavor:${f.color}" aria-labelledby="${f.id}-name">
@@ -50,6 +42,15 @@ ${flavors.items.map((f, i) => `
     </div>
   </div>
 </section>`).join('')}
+
+<section class="texture texture--flavors" aria-labelledby="fl-texture">
+  ${m('T01', { fill: true, cls: 'texture__media', hideLabel: true })}
+  <div class="texture__body wrap reveal">
+    <p class="eyebrow eyebrow--light" lang="en">Texture</p>
+    <h2 id="fl-texture" class="display">どの味も、<br>口当たりはふわり。</h2>
+    <p>素材は濃く、冷たすぎず、甘すぎず。<br>スプーンがすっと入る、やわらかさです。</p>
+  </div>
+</section>
 
 <section class="section section--paper center" aria-labelledby="fl-next">
   <div class="wrap wrap--narrow reveal">

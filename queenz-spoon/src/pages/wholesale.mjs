@@ -7,7 +7,7 @@ export default {
 <header class="page-hero page-hero--media">
   ${m('B01', { fill: true, cls: 'page-hero__media', hideLabel: true })}
   <div class="page-hero__body wrap">
-    <p class="eyebrow eyebrow--light" lang="en">For Hotels, Restaurants &amp; Cafés</p>
+    <p class="eyebrow eyebrow--light" lang="en">For Hotels &amp; Restaurants</p>
     <h1 class="page-title">コースの最後の、<br>ひと皿に。</h1>
     <p class="page-hero__lead page-hero__lead--light">ホテル・レストラン・カフェの皆さまへ。<br>Queen'z Spoon のジェラートを、お店のデザートに取り入れてみませんか。</p>
     <a class="btn btn--light" href="#inquiry">相談する</a>
