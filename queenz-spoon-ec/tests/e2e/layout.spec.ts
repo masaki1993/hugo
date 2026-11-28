@@ -14,7 +14,8 @@ for (const path of PAGES) {
     const res = await page.goto(path);
     expect(res?.status()).toBeLessThan(400);
     await page.waitForLoadState('networkidle');
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    // スマホの模擬では、はみ出すと innerWidth も一緒に広がるので、設定した画面幅と比べる
+    const overflow = (await page.evaluate(() => document.documentElement.scrollWidth)) - page.viewportSize()!.width;
     expect(overflow, '横にはみ出していない').toBeLessThanOrEqual(1);
     await expect(page.locator('h1')).toHaveCount(1);
     // @axe-core/playwright の型は playwright-core の版に依存するため、ここだけ型を合わせる
@@ -31,7 +32,7 @@ for (const path of PAGES) {
 // 中身のある画面（商品の入ったカート、チェックアウトへの引き渡し、注文の詳細）
 async function check(page: import('@playwright/test').Page, name: string, project: string) {
   await page.waitForLoadState('networkidle');
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const overflow = (await page.evaluate(() => document.documentElement.scrollWidth)) - page.viewportSize()!.width;
   expect(overflow, `${name}：横にはみ出していない`).toBeLessThanOrEqual(1);
   const axe = await new AxeBuilder({ page } as unknown as ConstructorParameters<typeof AxeBuilder>[0]).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`)).toEqual([]);

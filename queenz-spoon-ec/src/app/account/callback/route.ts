@@ -7,7 +7,7 @@ export async function GET(req: NextRequest) {
   const origin = process.env.NEXT_PUBLIC_SITE_URL || req.nextUrl.origin;
   const fail = () => {
     const r = NextResponse.redirect(new URL('/account?error=login', origin));
-    r.cookies.delete(PKCE_COOKIE);
+    r.cookies.set(PKCE_COOKIE, '', { path: '/account', maxAge: 0 });
     return r;
   };
   const code = req.nextUrl.searchParams.get('code');
@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
     // Cookie は30日。アクセストークン（約1時間）は middleware がリフレッシュトークンで取り直す
     res.cookies.set(SESSION_COOKIE, sealSession(session), { ...cookie, maxAge: 60 * 60 * 24 * 30 });
     if (idToken) res.cookies.set(ID_TOKEN_COOKIE, idToken, { ...cookie, maxAge: 60 * 60 * 24 * 30 });
-    res.cookies.delete(PKCE_COOKIE);
+    res.cookies.set(PKCE_COOKIE, '', { path: '/account', maxAge: 0 });
     return res;
   } catch (e) {
     console.error('login callback failed', e);

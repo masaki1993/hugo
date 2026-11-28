@@ -13,6 +13,8 @@ type = "function"
   input_query = "src/run.graphql"
   export = "run"
 
+  # JavaScript の関数は Shopify CLI（Javy）が wasm にビルドする。CLI の雛形と同じ設定
   [extensions.build]
   command = ""
   path = "dist/function.wasm"
+  watch = ["src/**/*.js", "src/**/*.graphql"]

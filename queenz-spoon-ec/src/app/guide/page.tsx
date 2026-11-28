@@ -29,7 +29,7 @@ export default function Guide() {
             {SECTIONS.map(([id, label]) => <li key={id}><a href={`#${id}`} className="block py-3 no-underline hover:text-rose">{label}</a></li>)}
           </ul>
         </nav>
-        <div className="prose-qs space-y-12 text-sm">
+        <div className="prose-qs min-w-0 space-y-12 text-sm">
           <section id="payment" className="scroll-mt-44">
             <h2 className="!mt-0">お支払い方法</h2>
             <p>クレジットカード（Visa / Mastercard / JCB / American Express）、Apple Pay、Google Pay、Shop Pay がご利用いただけます。お支払いは、Shopify の安全なチェックアウト画面で行います。カード情報を当店が保持することはありません。</p>
@@ -38,7 +38,7 @@ export default function Guide() {
           <section id="shipping" className="scroll-mt-44">
             <h2>送料</h2>
             <p>冷凍便（クール料金込み・税込）の送料です。カートで都道府県を選ぶと、目安が表示されます。</p>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="送料の表（横にスクロールできます）">
               <table className="w-full min-w-[420px] border-collapse text-left">
                 <caption className="sr-only">地域と個数ごとの送料</caption>
                 <thead><tr className="border-b border-ink"><th scope="col" className="py-2 pr-3">地域</th>{shipping.boxes.map((b) => <th key={b.id} scope="col" className="py-2 pr-3">{b.maxItems}個まで</th>)}</tr></thead>

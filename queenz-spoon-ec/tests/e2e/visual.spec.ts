@@ -1,0 +1,26 @@
+// スクリーンショットの比較（仕様 9章「主要画面のスクリーンショット比較」）。
+// 基準の画像は tests/e2e/visual.spec.ts-snapshots/ にある。見た目を意図して変えたときは
+//   npx playwright test visual.spec.ts --update-snapshots
+// で作り直す。日付で変わる部分（最短お届け日の帯）は隠して比べる。
+import { expect, test } from '@playwright/test';
+
+const SCREENS: [string, string][] = [
+  ['product', '/products/omakase-6'],
+  ['collection', '/collections/6cups'],
+  ['guide', '/guide'],
+];
+
+for (const [name, path] of SCREENS) {
+  test(`見た目 ${name}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page).toHaveScreenshot(`${name}.png`, {
+      fullPage: true,
+      mask: [page.getByTestId('earliest-bar')],
+      maxDiffPixelRatio: 0.02,
+      animations: 'disabled',
+    });
+  });
+}

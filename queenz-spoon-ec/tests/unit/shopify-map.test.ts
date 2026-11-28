@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { mapCart, mapFlavor, mapSet, type SfProduct } from '@/lib/shopify/map';
-import { mapCustomerOrder, needsRefresh, openSession, sealSession } from '@/lib/customer';
+import { accountMode, mapCustomerOrder, needsRefresh, openSession, sealSession } from '@/lib/customer';
 import { demoAdapter } from '@/lib/commerce/demo';
 
 vi.mock('server-only', () => ({}));
@@ -93,6 +93,19 @@ describe('ログインのセッション', () => {
     expect(openSession([iv, tag, flipped.toString('base64url')].join('.'))).toBeNull();
     expect(openSession(`${iv}.${tag}`)).toBeNull();
     expect(openSession('x.y.z')).toBeNull();
+  });
+  it('ストアにつないでいるのに会員の設定がまだなら「準備中」（実ストアでデモ会員のログインを出さない）', () => {
+    expect(accountMode()).toBe('demo');
+    process.env.SHOPIFY_STORE_DOMAIN = 's.myshopify.com';
+    process.env.SHOPIFY_STOREFRONT_TOKEN = 't';
+    try {
+      expect(accountMode()).toBe('unavailable');
+      // デモ用のセッションは通らない
+      expect(openSession('a.b.c')).toBeNull();
+    } finally {
+      delete process.env.SHOPIFY_STORE_DOMAIN;
+      delete process.env.SHOPIFY_STOREFRONT_TOKEN;
+    }
   });
   it('Shopify モードでは、デモ用のセッションを受け付けない。期限切れは更新処理のときだけ取り出せる', () => {
     const demo = sealSession({ kind: 'demo', customerId: 'gid://shopify/Customer/5001' });

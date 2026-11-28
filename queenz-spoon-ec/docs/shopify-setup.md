@@ -137,3 +137,7 @@ create function increment_shipment(d date, n int default 1) returns void languag
 - [ ] Cart Transform が使えるプランか（使えなければ `INVENTORY_MODE=webhook`）。展開後の合計がセットの価格と同じになるか、フレーバー単位で在庫が減るか
 - [ ] 個数の合わない `_bundle_flavors` を公開トークンから書いた場合に、展開されず `bundle-check` が付くか。チェックアウトで止める必要があれば検証用の Function を足す
 - [ ] Admin API のアプリの作り方（固定トークンか、クライアント資格情報か）
+- [ ] 決済が失敗したとき、注文が作られず `orders/create` の Webhook も届かないこと（テスト決済の「失敗するカード番号」で確認）
+- [ ] Shopify Bundles の固定バンドル（おまかせ）と、自作の Cart Transform（選べる）を同じストアで併用できるか。`fixedPricePerUnit` での価格の指定が使えるプランか（`extensions/README.md`）
+- [ ] キャンセルしたときに、在庫（`INVENTORY_MODE=webhook`）と出荷件数が戻ること。一部返金・注文の編集は Webhook では扱わないので、管理画面で在庫を直す運用にする
+- [ ] ログインの Cookie（暗号化したアクセストークン＋リフレッシュトークン）が 4KB を超えないこと。超える場合は、トークンをサーバー側（Supabase など）に置いて Cookie には ID だけを入れる

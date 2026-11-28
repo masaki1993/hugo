@@ -22,8 +22,15 @@ export interface Session {
   refreshToken?: string;
 }
 
-export function accountMode(): 'demo' | 'shopify' {
-  return storefrontConfig() && process.env.SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID && process.env.SHOPIFY_SHOP_ID ? 'shopify' : 'demo';
+/**
+ * 会員機能の状態
+ * - shopify：Customer Account API でログイン
+ * - demo：Shopify につないでいないとき。サンプルの会員でログイン
+ * - unavailable：ストアにはつないでいるが、Customer Account API の設定がまだ（実ストアでデモ会員を出さない）
+ */
+export function accountMode(): 'demo' | 'shopify' | 'unavailable' {
+  if (!storefrontConfig()) return 'demo';
+  return process.env.SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID && process.env.SHOPIFY_SHOP_ID ? 'shopify' : 'unavailable';
 }
 
 // ---- セッション Cookie（HMAC で改ざんを防ぐ）----
@@ -209,7 +216,7 @@ const ORDER_FIELDS = `
   shippingAddress { formatted }
   customAttributes { key value }
   metafield(namespace: "custom", key: "shipped_flavors") { value }
-  lineItems(first: 50) { nodes { title quantity variantId customAttributes { key value } group { id } } }
+  lineItems(first: 100) { nodes { title quantity variantId customAttributes { key value } group { id } } }
 `;
 
 interface SfOrder {
@@ -297,7 +304,7 @@ export async function getCustomer(session: Session | null): Promise<Customer | n
 export async function getOrders(session: Session | null): Promise<OrderSummary[]> {
   if (!session) return [];
   if (session.kind === 'demo') return (demoCustomer(session.customerId)?.orders ?? []) as OrderSummary[];
-  const d = await customerQuery<{ customer: { orders: { nodes: SfOrder[] } } }>(session, `query { customer { orders(first: 20, sortKey: PROCESSED_AT, reverse: true) { nodes { ${ORDER_FIELDS} } } } }`);
+  const d = await customerQuery<{ customer: { orders: { nodes: SfOrder[] } } }>(session, `query { customer { orders(first: 50, sortKey: PROCESSED_AT, reverse: true) { nodes { ${ORDER_FIELDS} } } } }`);
   return d.customer.orders.nodes.map(mapCustomerOrder);
 }
 

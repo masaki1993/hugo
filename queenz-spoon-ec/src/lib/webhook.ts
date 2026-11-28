@@ -105,6 +105,8 @@ export interface AdminActions {
   adjustInventory(changes: { handle: string; delta: number }[], reason: string): Promise<void>;
   /** バンドルを展開した注文の明細を、親のセットつきで読む（INVENTORY_MODE=bundle のとき） */
   getOrderLines(orderGid: string): Promise<OrderLine[]>;
+  /** 注文に保存した記録（発送フレーバーと出荷予定日）を読む。キャンセルのときに、注文時点の中身で戻すため */
+  getOrderRecord(orderGid: string): Promise<{ shipped: ShippedSet[]; shipDate: string } | null>;
 }
 
 export interface ShippedSet {
@@ -189,7 +191,7 @@ export function shippedSets(lines: OrderLine[], catalog: Catalog, notes: string[
  * 注文から、書き込む内容を決める（書き込み自体はしない。テストしやすいように分けている）。
  * lines を渡さなければ Webhook の明細から作る。
  */
-export function planOrderCreated(order: WebhookOrder, catalog: Catalog = { sets: {}, flavorTitles: {} }, lines: OrderLine[] = linesFromWebhook(order)): OrderPlan {
+export function planOrderCreated(order: WebhookOrder, catalog: Catalog = { sets: {}, flavorTitles: {} }, lines: OrderLine[] = linesFromWebhook(order), booked: Record<string, number> = {}): OrderPlan {
   const attrs = Object.fromEntries((order.note_attributes ?? []).map((a) => [a.name, a.value]));
   const plan: OrderPlan = { tags: [], metafields: [], notes: [], inventory: [], shipped: [], shipDate: '' };
   const check: string[] = [];
@@ -223,7 +225,8 @@ export function planOrderCreated(order: WebhookOrder, catalog: Catalog = { sets:
   plan.tags.push(...check);
 
   // 出荷予定日を注文に残す（出荷指示・伝票の連携に使う）
-  plan.shipDate = shipDateFor(attrs[CART_ATTR.deliveryDate] || undefined, actual || pref, orderedAt);
+  // 日付の指定がない注文は、繁忙期の出荷上限に達した日を避けて、いちばん早い出荷日にする
+  plan.shipDate = shipDateFor(attrs[CART_ATTR.deliveryDate] || undefined, actual || pref, orderedAt, undefined, booked);
   plan.metafields.push({ namespace: 'custom', key: 'ship_date', type: 'date', value: plan.shipDate });
 
   if (plan.notes.length) plan.metafields.push({ namespace: 'custom', key: 'staff_notes', type: 'multi_line_text_field', value: plan.notes.join('\n') });
@@ -245,7 +248,20 @@ export async function applyPlan(orderGid: string, plan: OrderPlan, admin: AdminA
   if (mode === 'webhook' && plan.inventory.length) await admin.adjustInventory(plan.inventory, `order ${orderGid}`);
 }
 
-/** キャンセル：webhook モードで減らした在庫を戻す */
-export async function applyCancel(orderGid: string, plan: OrderPlan, admin: AdminActions, mode: 'bundle' | 'webhook' = inventoryMode()) {
-  if (mode === 'webhook' && plan.inventory.length) await admin.adjustInventory(plan.inventory.map((c) => ({ handle: c.handle, delta: -c.delta })), `cancel ${orderGid}`);
+/** 発送フレーバーの記録から、戻す在庫（フレーバーごとの合計）を求める */
+export function restockFrom(shipped: ShippedSet[]): { handle: string; delta: number }[] {
+  const totals = new Map<string, number>();
+  for (const s of shipped) for (const f of s.flavors) totals.set(f.handle, (totals.get(f.handle) ?? 0) + f.quantity);
+  return [...totals.entries()].map(([handle, q]) => ({ handle, delta: q }));
+}
+
+/**
+ * キャンセル：webhook モードで減らした在庫を戻す。
+ * 戻す数は、いまの商品設定から計算し直さず、注文に保存した記録（注文時点の中身）から求める
+ * （注文のあとでおまかせの中身を入れ替えても、別の味の在庫を戻さない）。
+ * 全額キャンセルだけを扱う。一部返金・注文の編集は管理画面で在庫を直す（docs に記載）。
+ */
+export async function applyCancel(orderGid: string, shipped: ShippedSet[], admin: AdminActions, mode: 'bundle' | 'webhook' = inventoryMode()) {
+  const changes = restockFrom(shipped);
+  if (mode === 'webhook' && changes.length) await admin.adjustInventory(changes, `cancel ${orderGid}`);
 }

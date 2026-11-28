@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { MemoryEventStore, applyCancel, applyPlan, planOrderCreated, verifyShopifyHmac, type Catalog, type OrderLine, type OrderPlan, type WebhookOrder } from '@/lib/webhook';
+import { MemoryEventStore, applyCancel, applyPlan, planOrderCreated, restockFrom, verifyShopifyHmac, type Catalog, type OrderLine, type OrderPlan, type WebhookOrder } from '@/lib/webhook';
 import { codeFromPrefecture, prefectureFromCode } from '@/lib/jp-prefectures';
 
 const SECRET = 'test-secret';
@@ -140,18 +140,34 @@ describe('注文作成時の処理', () => {
     expect(p.tags).toEqual(['delivery-check']);
   });
 
-  it('決めた内容を Admin API に書き込む。在庫を減らすのは INVENTORY_MODE=webhook のときだけ。キャンセルで戻す', async () => {
-    const admin = { addTags: vi.fn(async () => {}), setMetafields: vi.fn(async () => {}), adjustInventory: vi.fn(async () => {}), getOrderLines: vi.fn(async () => []) };
+  it('決めた内容を Admin API に書き込む。在庫を減らすのは INVENTORY_MODE=webhook のときだけ', async () => {
+    const admin = { addTags: vi.fn(async () => {}), setMetafields: vi.fn(async () => {}), adjustInventory: vi.fn(async () => {}), getOrderLines: vi.fn(async () => []), getOrderRecord: vi.fn(async () => null) };
     const plan: OrderPlan = { tags: ['gift'], metafields: [{ namespace: 'custom', key: 'hide_prices', type: 'boolean', value: 'true' }], notes: [], inventory: [{ handle: 'milk', delta: -6 }], shipped: [], shipDate: '2027-02-03' };
     await applyPlan('gid://shopify/Order/1', plan, admin, 'bundle');
     expect(admin.addTags).toHaveBeenCalledTimes(1);
     expect(admin.setMetafields).toHaveBeenCalledTimes(1);
     expect(admin.adjustInventory).not.toHaveBeenCalled();
-    await applyCancel('gid://shopify/Order/1', plan, admin, 'bundle');
-    expect(admin.adjustInventory).not.toHaveBeenCalled();
     await applyPlan('gid://shopify/Order/1', plan, admin, 'webhook');
     expect(admin.adjustInventory).toHaveBeenLastCalledWith([{ handle: 'milk', delta: -6 }], 'order gid://shopify/Order/1');
-    await applyCancel('gid://shopify/Order/1', plan, admin, 'webhook');
-    expect(admin.adjustInventory).toHaveBeenLastCalledWith([{ handle: 'milk', delta: 6 }], 'cancel gid://shopify/Order/1');
+  });
+
+  it('キャンセル：注文に保存した記録（注文時点の中身）の数だけ在庫を戻す。いまの商品設定からは計算し直さない', async () => {
+    const admin = { addTags: vi.fn(async () => {}), setMetafields: vi.fn(async () => {}), adjustInventory: vi.fn(async () => {}), getOrderLines: vi.fn(async () => []), getOrderRecord: vi.fn(async () => null) };
+    // 注文したときのおまかせは 和栗2＋ミルク4。そのあと商品設定が変わっていても、戻すのはこの数
+    const shipped = [
+      { line: 'おまかせ', variantId: 'v', quantity: 2, flavors: [{ handle: 'waguri', title: '和栗', quantity: 4 }, { handle: 'milk', title: 'クイーンズミルク', quantity: 8 }] },
+      { line: '選べる', variantId: 'w', quantity: 1, flavors: [{ handle: 'milk', title: 'クイーンズミルク', quantity: 6 }] },
+    ];
+    expect(restockFrom(shipped)).toEqual([{ handle: 'waguri', delta: 4 }, { handle: 'milk', delta: 14 }]);
+    await applyCancel('gid://shopify/Order/1', shipped, admin, 'bundle');
+    expect(admin.adjustInventory).not.toHaveBeenCalled();
+    await applyCancel('gid://shopify/Order/1', shipped, admin, 'webhook');
+    expect(admin.adjustInventory).toHaveBeenCalledWith([{ handle: 'waguri', delta: 4 }, { handle: 'milk', delta: 14 }], 'cancel gid://shopify/Order/1');
+  });
+
+  it('日付の指定がない注文の出荷予定日は、繁忙期の上限に達した日を避ける', () => {
+    const o = order({ created_at: '2026-12-07T10:00:00+09:00', note_attributes: [{ name: 'delivery_prefecture', value: '東京都' }] });
+    expect(planOrderCreated(o, catalog).shipDate).toBe('2026-12-09');
+    expect(planOrderCreated(o, catalog, undefined, { '2026-12-09': 40 }).shipDate).toBe('2026-12-10');
   });
 });

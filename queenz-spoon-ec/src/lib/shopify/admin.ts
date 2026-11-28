@@ -48,6 +48,20 @@ function assertOk(errors: { message: string }[]) {
 }
 
 export const adminActions: AdminActions = {
+  async getOrderRecord(orderGid) {
+    const d = await admin<{ order: { shipped: { value: string } | null; shipDate: { value: string } | null } | null }>(
+      `query($id: ID!) { order(id: $id) { shipped: metafield(namespace: "custom", key: "shipped_flavors") { value } shipDate: metafield(namespace: "custom", key: "ship_date") { value } } }`,
+      { id: orderGid },
+    );
+    if (!d.order) return null;
+    let shipped = [];
+    try {
+      shipped = d.order.shipped ? JSON.parse(d.order.shipped.value) : [];
+    } catch {
+      shipped = [];
+    }
+    return { shipped, shipDate: d.order.shipDate?.value ?? '' };
+  },
   /** バンドルを展開した注文では、明細がフレーバー（構成品）になる。親のセット（lineItemGroup）つきで読む */
   async getOrderLines(orderGid) {
     const d = await admin<{ order: { lineItems: { nodes: { title: string; quantity: number; variant: { id: string; product: { handle: string } } | null; customAttributes: { key: string; value: string }[]; lineItemGroup: { id: string; title: string; variantId: string | null; quantity: number } | null }[] } } | null }>(

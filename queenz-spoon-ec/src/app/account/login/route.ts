@@ -4,7 +4,9 @@ import { PKCE_COOKIE, accountMode, authorizationUrl, pkcePair } from '@/lib/cust
 /** ログイン：Shopify の新顧客アカウント（メール＋ワンタイムコード）へ。デモではサンプル会員の選択画面へ */
 export async function GET(req: Request) {
   const origin = process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin;
-  if (accountMode() === 'demo') return NextResponse.redirect(new URL('/account/demo-login', origin));
+  const mode = accountMode();
+  if (mode === 'demo') return NextResponse.redirect(new URL('/account/demo-login', origin));
+  if (mode === 'unavailable') return NextResponse.redirect(new URL('/account', origin));
   const { verifier, challenge, state, nonce } = pkcePair();
   const url = await authorizationUrl(`${origin}/account/callback`, challenge, state, nonce);
   const res = NextResponse.redirect(url);

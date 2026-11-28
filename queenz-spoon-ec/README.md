@@ -51,7 +51,7 @@ npm run typecheck
 | 8 フレーバー単位の在庫引当 | ✅ ストア側で最新の在庫を確認。Shopify 側は Cart Transform（下書き）か、Webhook での在庫調整（`INVENTORY_MODE`） | `src/app/actions.ts`, `extensions/`, `src/lib/webhook.ts` |
 | 4 繁忙期の1日あたりの出荷上限 | ✅ Supabase に出荷日ごとの件数を持つ（任意。なければ上限なし） | `src/lib/booked.ts` |
 | 8 属性キーの固定 | ✅ | `src/lib/attributes.ts`, [docs/attribute-keys.md](docs/attribute-keys.md) |
-| 9 自動テスト | ✅ ユニット65件・E2E 55件（定期便を除く）＋開発ストア用の2件（ふだんはスキップ） | `tests/` |
+| 9 自動テスト | ✅ ユニット72件・E2E 58件（定期便を除く）＋開発ストア用の2件（ふだんはスキップ） | `tests/` |
 
 ## 自動テスト（仕様 9章）
 
@@ -62,11 +62,11 @@ npm run typecheck
 | ギフト購入：熨斗・メッセージが注文属性に残る、金額非表示フラグ | E2E「ギフト購入」「ギフトをやめると」・Webhook「ギフト注文には…」 |
 | 配送日時：休業日・締め時刻後・配送不可地域の日時が選べない | ユニット `delivery.test.ts`（10件）・E2E「配送日時」 |
 | 決済失敗：注文が作られない | Shopify Checkout が担当（自作部分なし） |
-| Webhook 重複受信・署名不正の拒否 | ユニット `webhook.test.ts`・E2E「Webhook」 |
+| Webhook 重複受信・署名不正の拒否 | ユニット `webhook.test.ts`・`webhook-route.test.ts`（受け口を Shopify を差し替えて通す：注文作成・失敗時の再処理・キャンセル）・E2E「Webhook」 |
 | Shopify との通信（実ストアなしで、要求と応答の扱いを確認） | ユニット `shopify-adapter.test.ts`（fetch を差し替え：キャッシュの使い分け、カートの各操作と属性の合わせ込み、会員との結び付け、エラーの扱い、Admin API の在庫・メール登録・明細の読み直し、ログインのトークン交換と更新、Cart Transform の展開） |
 | アクセス制御：他の顧客の注文・住所を見られない | E2E「アクセス制御」「改ざんしたセッション」 |
 | 在庫切れのフレーバーを買えない | E2E「選べるセット」・ユニット |
-| スマホで表示が崩れない | E2E `layout.spec.ts`（16画面＋商品の入ったカート・チェックアウトへの引き渡し・マイページ・注文の詳細 × スマホ・PC：横はみ出し・axe・JS エラー。`SHOTS_DIR` を指定するとスクリーンショットを保存。画像の差分比較はしていない） |
+| スマホで表示が崩れない | E2E `layout.spec.ts`（16画面＋商品の入ったカート・チェックアウトへの引き渡し・マイページ・注文の詳細 × スマホ・PC：横はみ出し・axe・JS エラー。`SHOTS_DIR` を指定するとスクリーンショットを保存）と `visual.spec.ts`（商品・コレクション・ご利用ガイドのスクリーンショットを基準の画像と比較） |
 | 開発ストア＋テスト決済での確認 | `tests/e2e/store.spec.ts`（`E2E_STORE=1` のときだけ実行。手順は docs/shopify-setup.md 7章） |
 | 定期便・月別構成 | 対象外 |
 
