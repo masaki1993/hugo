@@ -30,6 +30,7 @@ export const PRODUCT_FRAGMENT = `
     tags
     availableForSale
     featuredImage { url altText width height }
+    images(first: 8) { nodes { url altText width height } }
     variants(first: 1) {
       nodes { id availableForSale quantityAvailable price { amount currencyCode } }
     }

@@ -52,6 +52,10 @@ export interface SetProduct {
   fixedFlavors?: FixedFlavor[];
   available: boolean;
   image?: Image | null;
+  /** ギャラリー用（Shopify の商品画像。なければ色の枠を4枚出す） */
+  images?: Image[];
+  /** 分類タグ（6cups / 12cups / 18cups / omakase / choose / classic / gift） */
+  tags: string[];
 }
 
 export interface OptionProduct {

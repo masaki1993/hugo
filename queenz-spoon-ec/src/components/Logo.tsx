@@ -9,10 +9,10 @@ export function LogoMark({ className = '' }: { className?: string }) {
   );
 }
 
-export function Wordmark() {
+export function Wordmark({ light = false }: { light?: boolean }) {
   return (
     <span className="whitespace-nowrap font-[family-name:var(--font-latin)] text-2xl font-semibold leading-none tracking-wide">
-      Queen<span className="italic text-rose">’z</span> Spoon
+      Queen<span className={`italic ${light ? 'text-rose-soft' : 'text-rose'}`}>’z</span> Spoon
     </span>
   );
 }

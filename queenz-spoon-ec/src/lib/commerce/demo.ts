@@ -44,6 +44,8 @@ export function demoSets(): SetProduct[] {
       fixedFlavors: (s as { fixedFlavors?: { handle: string; quantity: number }[] }).fixedFlavors,
       available: true,
       image: null,
+      images: [],
+      tags: (s as { tags?: string[] }).tags ?? [],
     };
     if (set.type === 'omakase') {
       set.available = (set.fixedFlavors ?? []).every((ff) => (flavors.find((f) => f.handle === ff.handle)?.quantityAvailable ?? 0) >= ff.quantity);

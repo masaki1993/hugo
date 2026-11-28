@@ -2,105 +2,68 @@ import Link from 'next/link';
 import { commerce } from '@/lib/commerce';
 import { SetCard } from '@/components/SetCard';
 import { Media } from '@/components/Media';
+import { HeroSlider, type Slide } from '@/components/HeroSlider';
+import { inCollection, sizeCollections } from '@/lib/collections';
+import news from '@content/news.json';
 import { site } from '@/lib/site';
 
+const SLIDES: Slide[] = [
+  { tone: 'milk', eyebrow: 'Online Shop', title: 'おうちにも、\nひとさじの元気を。', text: 'お店で仕込んだジェラートを、冷凍便でお届けします。', href: '/collections/all', cta: '商品を見る', alt: 'ジェラートとお店の箱' },
+  { tone: 'chestnut', eyebrow: 'Seasonal', title: '季節の味を、\nおまかせで。', text: 'その時期いちばんおいしいフレーバーを中心に、お店が詰め合わせます。', href: '/collections/omakase', cta: 'おまかせセット', alt: '季節のおまかせセット' },
+  { tone: 'berry', eyebrow: 'Gift', title: '内祝いや、\nお返しに。', text: '熨斗と名入れ、メッセージに対応。金額のわかる明細は同梱しません。', href: '/collections/gift', cta: '内祝ギフト', alt: '内祝ギフトセット' },
+];
+
 export default async function Home() {
-  const c = commerce();
-  const [sets, flavors] = await Promise.all([c.getSets(), c.getFlavors()]);
+  const sets = await commerce().getSets();
   return (
     <>
-      <section className="relative overflow-hidden" aria-labelledby="hero-title">
-        <Media tone="milk" alt="キービジュアル：ジェラートとお店の箱" ratio="auto" className="absolute inset-0 h-full" />
-        <div className="absolute inset-0 bg-gradient-to-r from-ink/55 via-ink/20 to-transparent" aria-hidden="true" />
-        <div className="wrap relative flex min-h-[72svh] flex-col justify-end py-16 text-white md:min-h-[78vh]">
-          <p className="eyebrow !text-white">Online Shop</p>
-          <h1 id="hero-title" className="mt-2 text-3xl leading-snug drop-shadow md:text-5xl">おうちにも、<br />ひとさじの元気を。</h1>
-          <p className="mt-4 max-w-md drop-shadow">お店で仕込んだジェラートを、冷凍便でお届けします。素材は濃く、口当たりはふわりと。</p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/products?purpose=home" className="btn">自宅用に選ぶ</Link>
-            <Link href="/products?purpose=gift" className="btn btn-ghost !border-white !text-white hover:!bg-white hover:!text-rose-deep">ギフトで贈る</Link>
-          </div>
-        </div>
-      </section>
+      <HeroSlider slides={SLIDES} />
 
-      <section className="wrap py-16" aria-labelledby="purpose-title">
-        <h2 id="purpose-title" className="text-2xl">どちらで選びますか？</h2>
-        <div className="mt-6 grid gap-4 md:grid-cols-2">
-          <Link href="/products?purpose=home" className="card block p-6 no-underline hover:border-rose">
-            <p className="eyebrow">For Home</p>
-            <h3 className="text-xl">自宅用</h3>
-            <p className="mt-2 text-sm text-ink-soft">好きな味を選んで、ご自宅に。届いたらすぐ冷凍庫へ。</p>
-          </Link>
-          <Link href="/products?purpose=gift" className="card block p-6 no-underline hover:border-rose">
-            <p className="eyebrow">For Gift</p>
-            <h3 className="text-xl">ギフト</h3>
-            <p className="mt-2 text-sm text-ink-soft">熨斗・ギフト包装・メッセージカードに対応。金額のわかる明細は入れません。</p>
-          </Link>
-        </div>
-      </section>
+      {sizeCollections.map((c, n) => {
+        const items = sets.filter((s) => inCollection(s, c)).slice(0, 5);
+        if (!items.length) return null;
+        return (
+          <section key={c.handle} className={`py-14 ${n % 2 ? 'bg-paper' : ''}`} aria-labelledby={`sec-${c.handle}`}>
+            <div className="wrap">
+              <h2 id={`sec-${c.handle}`} className="text-center">
+                <span className="block font-[family-name:var(--font-latin)] text-3xl font-medium tracking-[0.14em]" lang="en">{c.en}</span>
+                <span className="note mt-1 block font-[family-name:var(--font-sans)] font-normal">{c.title}</span>
+              </h2>
+              <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-5" role="list">
+                {items.map((s) => <li key={s.id}><SetCard set={s} /></li>)}
+              </ul>
+              <p className="mt-8 text-center"><Link href={`/collections/${c.handle}`} className="btn btn-ghost btn-sm">商品をもっとみる</Link></p>
+            </div>
+          </section>
+        );
+      })}
 
-      <section className="bg-paper py-16" aria-labelledby="sets-title">
-        <div className="wrap">
-          <p className="eyebrow">Sets</p>
-          <h2 id="sets-title" className="text-2xl">セットを選ぶ</h2>
-          <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-4" role="list">
-            {sets.map((s) => <li key={s.id}><SetCard set={s} /></li>)}
-          </ul>
-        </div>
-      </section>
-
-      <section className="wrap py-16" aria-labelledby="arrive-title">
-        <p className="eyebrow">Delivery</p>
-        <h2 id="arrive-title" className="text-2xl">冷凍便で、お届けします</h2>
-        <ol className="mt-8 grid gap-6 md:grid-cols-3" role="list">
-          {[
-            ['01', '日時を選べる', 'カートで都道府県を選ぶと、お届けできる日と時間帯、送料の目安がわかります。'],
-            ['02', '冷凍便で届く', 'ジェラートは温度の変化に弱いので、すべて冷凍便（−18℃以下）でお送りします。'],
-            ['03', '届いたらすぐ冷凍庫へ', '少し置いてやわらかくなったら食べごろ。お店と同じ、ふわりとした口当たりに。'],
-          ].map(([n, t, d]) => (
-            <li key={n} className="border-t border-ink pt-4">
-              <span className="font-[family-name:var(--font-latin)] text-3xl italic text-rose">{n}</span>
-              <h3 className="mt-2 text-lg">{t}</h3>
-              <p className="mt-1 text-sm text-ink-soft">{d}</p>
+      <section className="wrap py-14" aria-labelledby="news-title">
+        <h2 id="news-title" className="text-center font-[family-name:var(--font-latin)] text-3xl font-medium tracking-[0.14em]" lang="en">News</h2>
+        <ul className="mx-auto mt-6 max-w-2xl divide-y divide-line border-y border-line" role="list">
+          {news.items.slice(0, 5).map((n) => (
+            <li key={n.date + n.title}>
+              <Link href={`/news#n-${n.date}`} className="grid gap-1 py-4 no-underline hover:text-rose sm:grid-cols-[7em_1fr]">
+                <time dateTime={n.date} className="note">{n.date.replace(/-/g, '.')}</time>
+                <span>{n.title}</span>
+              </Link>
             </li>
           ))}
-        </ol>
+        </ul>
+        <p className="mt-6 text-center"><Link href="/news" className="text-sm">もっと見る</Link></p>
       </section>
 
-      <section className="bg-paper py-16" aria-labelledby="flavors-title">
-        <div className="wrap">
-          <div className="flex items-end justify-between gap-4">
-            <div>
-              <p className="eyebrow">Flavors</p>
-              <h2 id="flavors-title" className="text-2xl">いま選べるフレーバー</h2>
-            </div>
-            <Link href="/flavors" className="text-sm">すべて見る</Link>
-          </div>
-          <ul className="mt-8 grid grid-cols-3 gap-4 md:grid-cols-6" role="list">
-            {flavors.map((f) => (
-              <li key={f.id}>
-                <Link href={`/flavors#${f.handle}`} className="block no-underline">
-                  <Media image={f.image} tone={f.tone} alt={f.title} ratio="1/1" className="rounded-full" />
-                  <p className="mt-2 text-center text-sm">{f.title}</p>
-                  {!f.available && <p className="note text-center">在庫切れ</p>}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section className="wrap py-16" aria-labelledby="brand-title">
-        <div className="grid items-center gap-8 md:grid-cols-2">
-          <Media tone="chestnut" alt="和栗をひとつずつ手でくり抜く様子" ratio="4/3" className="rounded-lg" />
+      <section className="bg-paper py-14" aria-labelledby="about-title">
+        <div className="wrap grid items-center gap-8 md:grid-cols-2">
+          <Media tone="chestnut" alt="和栗をひとつずつ手でくり抜く様子" ratio="4/3" />
           <div>
-            <p className="eyebrow">Our Story</p>
-            <h2 id="brand-title" className="text-2xl">素材は産地から。<br />あとは、手間を惜しまない。</h2>
+            <p className="eyebrow" lang="en">About</p>
+            <h2 id="about-title" className="text-2xl">素材は産地から。<br />あとは、手間を惜しまない。</h2>
             <p className="mt-4 text-sm leading-loose">たとえば和栗は、追熟させ、蒸して、ひとつずつ手でくり抜き、香りを閉じ込めたピューレにしてから仕込みます。頑張るすべての女性に、食べて元気になれる一杯を。</p>
-            <div className="mt-6 flex flex-wrap gap-4 text-sm">
-              <Link href="/about">ブランドについて</Link>
-              {site.homepageUrl && <a href={site.homepageUrl}>ホームページを見る</a>}
-            </div>
+            <p className="mt-6 flex flex-wrap gap-4 text-sm">
+              <Link href="/about" className="btn btn-ghost btn-sm">くわしくはこちら</Link>
+              {site.homepageUrl && <a href={site.homepageUrl} className="self-center">ホームページを見る</a>}
+            </p>
           </div>
         </div>
       </section>

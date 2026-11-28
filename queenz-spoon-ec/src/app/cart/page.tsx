@@ -14,7 +14,7 @@ export default async function CartPage() {
       {!cart || cart.totalQuantity === 0 ? (
         <div className="mt-10 space-y-4">
           <p>カートは空です。</p>
-          <Link href="/products" className="btn">セットを選ぶ</Link>
+          <Link href="/collections/all" className="btn">商品を見る</Link>
         </div>
       ) : (
         <div className="mt-8">

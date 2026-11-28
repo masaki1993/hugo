@@ -37,7 +37,7 @@ describe('Storefront API の応答の変換', () => {
   });
   it('セット：種類・個数・固定の中身を読む', () => {
     const s = mapSet(product({ tags: ['set'], handle: 'omakase-6', variants: { nodes: [{ id: 'v', availableForSale: true, quantityAvailable: null, price: { amount: '4800.0' } }] }, metafields: [{ key: 'set_type', value: 'omakase' }, { key: 'set_size', value: '6' }, { key: 'fixed_flavors', value: '[{"handle":"milk","quantity":6}]' }] }));
-    expect(s).toMatchObject({ type: 'omakase', size: 6, price: 4800, fixedFlavors: [{ handle: 'milk', quantity: 6 }] });
+    expect(s).toMatchObject({ type: 'omakase', size: 6, price: 4800, fixedFlavors: [{ handle: 'milk', quantity: 6 }], tags: ['set'] });
   });
   it('カート：選べるセットの行属性からフレーバーを復元する', () => {
     const set = product({ tags: ['set'], title: '選べる6個セット', metafields: [{ key: 'set_type', value: 'choose' }, { key: 'set_size', value: '6' }] });
@@ -91,12 +91,12 @@ describe('デモのカート', () => {
     r = await demoAdapter.addLines(r.token, [{ merchandiseId: 'gid://shopify/ProductVariant/8101', quantity: 1, attributes: [a] }]);
     r = await demoAdapter.addLines(r.token, [{ merchandiseId: 'gid://shopify/ProductVariant/8101', quantity: 1, attributes: [b] }]);
     expect(r.cart.lines.map((l) => l.quantity)).toEqual([2, 1]);
-    expect(r.cart.subtotal).toBe(4800 * 3);
+    expect(r.cart.subtotal).toBe(5200 * 3);
   });
   it('クーポン WELCOME10 で商品代が10%引きになる。知らないコードは使えない', async () => {
     let r = await demoAdapter.addLines(undefined, [{ merchandiseId: 'gid://shopify/ProductVariant/8101', quantity: 1, attributes: [] }]);
     r = await demoAdapter.setDiscountCodes(r.token, ['welcome10']);
-    expect(r.cart.discount).toBe(480);
+    expect(r.cart.discount).toBe(520);
     r = await demoAdapter.setDiscountCodes(r.token, ['NOPE']);
     expect(r.cart.discount).toBe(0);
     expect(r.cart.discountCodes[0].applicable).toBe(false);

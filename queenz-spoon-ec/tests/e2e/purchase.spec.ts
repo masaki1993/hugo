@@ -1,14 +1,13 @@
 // 購入の流れ（デモモード）。仕様 9章の自動テスト対象のうち、定期便を除くもの。
 import { expect, test, type Page } from '@playwright/test';
 
-async function chooseSix(page: Page, purpose: '自宅用' | 'ギフト', picks: Record<string, number>, sets = 1) {
+async function addChooseSix(page: Page, picks: Record<string, number>, sets = 1) {
   await page.goto('/products/choose-6');
-  await page.getByText(purpose, { exact: true }).click();
   for (const [title, n] of Object.entries(picks)) {
     for (let i = 0; i < n; i++) await page.getByRole('button', { name: `${title}を1つ増やす` }).click();
   }
-  if (sets > 1) await page.getByLabel('3. セットの数').selectOption(String(sets));
-  await page.getByRole('button', { name: 'カートに入れる' }).click();
+  for (let i = 1; i < sets; i++) await page.getByRole('button', { name: '数量を1つ増やす' }).click();
+  await page.getByRole('button', { name: 'カートに追加する' }).click();
   await expect(page).toHaveURL(/\/cart$/);
 }
 
@@ -23,14 +22,15 @@ async function saveTokyo(page: Page, opts: { date?: 'first'; slot?: string } = {
   await expect(page.getByRole('status').filter({ hasText: 'お届け日時を保存しました' })).toBeVisible();
 }
 
-test('通常購入：トップから選べるセットを選んで、チェックアウトまで進める', async ({ page }) => {
+test('通常購入：トップ → 6 CUPS → 選べるセット → チェックアウトまで進める', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('link', { name: '自宅用に選ぶ' }).click();
+  await expect(page.getByTestId('earliest-bar')).toContainText('最短お届け日');
+  await page.getByRole('navigation', { name: 'セットの大きさ' }).getByRole('link', { name: /6 CUPS/ }).click();
+  await expect(page).toHaveURL(/\/collections\/6cups/);
+  await expect(page.getByTestId('count')).toHaveText('5個の商品');
   await page.getByTestId('set-choose-6').click();
   await expect(page.getByRole('heading', { level: 1, name: '選べる6個セット' })).toBeVisible();
-  // 用途は自宅用が選ばれた状態で開く
-  await expect(page.getByRole('radio', { name: /自宅用/ })).toBeChecked();
-  const add = page.getByRole('button', { name: 'カートに入れる' });
+  const add = page.getByRole('button', { name: 'カートに追加する' });
   await expect(add).toBeDisabled();
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'クイーンズミルクを1つ増やす' }).click();
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'ピスタチオを1つ増やす' }).click();
@@ -47,7 +47,7 @@ test('通常購入：トップから選べるセットを選んで、チェッ�
   await expect(page.getByRole('button', { name: 'ご購入手続きへ' })).toBeDisabled();
   await saveTokyo(page, { date: 'first', slot: '18〜20時' });
   await expect(page.getByTestId('shipping')).toHaveText('¥1,600');
-  await expect(page.getByTestId('total')).toHaveText('¥6,400');
+  await expect(page.getByTestId('total')).toHaveText('¥6,800');
   await page.getByRole('button', { name: 'ご購入手続きへ' }).click();
   await expect(page).toHaveURL(/\/demo-checkout/);
   const attrs = page.getByTestId('checkout-attributes');
@@ -56,8 +56,31 @@ test('通常購入：トップから選べるセットを選んで、チェッ�
   await expect(attrs.locator('[data-key="delivery_date"]')).toHaveText(/^\d{4}-\d{2}-\d{2}$/);
 });
 
+test('コレクション：並び替えと在庫の絞り込み', async ({ page }) => {
+  await page.goto('/collections/all');
+  await expect(page.getByTestId('count')).toHaveText('11個の商品');
+  await page.getByLabel('並び替え').selectOption('price-desc');
+  await page.getByRole('button', { name: '適用' }).click();
+  await expect(page).toHaveURL(/sort=price-desc/);
+  await expect(page.locator('[data-testid^="set-"]').first()).toContainText('選べる18個セット');
+  await page.goto('/collections/gift');
+  await expect(page.getByTestId('count')).toHaveText('2個の商品');
+});
+
+test('商品ページ：写真の切り替え、含まれているフレーバー、パンくず', async ({ page }) => {
+  await page.goto('/products/omakase-6');
+  await expect(page.getByRole('navigation', { name: 'パンくず' })).toContainText('HOME ／ 6個セット ／ おまかせセット ／ 季節のおまかせ6個セット');
+  await expect(page.getByTestId('flavor-line')).toContainText('「和栗」');
+  await page.getByRole('button', { name: '次の写真' }).click();
+  await expect(page.getByRole('button', { name: /^写真 2/ })).toHaveAttribute('aria-current', 'true');
+  await page.getByRole('link', { name: '含まれているフレーバーはこちら' }).click();
+  await expect(page.getByRole('heading', { name: '含まれているフレーバー' })).toBeInViewport();
+  await expect(page.locator('#include-flavor')).toContainText('【特定原材料】乳');
+  await expect(page.locator('#include-flavor')).toContainText('季節限定');
+});
+
 test('選べるセット：在庫のない味は選べず、在庫を超える数はカートに入らない', async ({ page }) => {
-  await page.goto('/products/choose-6?purpose=home');
+  await page.goto('/products/choose-6');
   await expect(page.getByRole('button', { name: '抹茶を1つ増やす' })).toBeDisabled();
   await expect(page.getByTestId('pick-matcha')).toContainText('在庫切れ');
   // 和栗は在庫4：4つまでしか増やせない
@@ -65,16 +88,18 @@ test('選べるセット：在庫のない味は選べず、在庫を超える�
   await expect(page.getByRole('button', { name: '和栗を1つ増やす' })).toBeDisabled();
   for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'クイーンズミルクを1つ増やす' }).click();
   // 2セットにすると和栗が8個必要になり、在庫を超える
-  await page.getByLabel('3. セットの数').selectOption('2');
-  await page.getByRole('button', { name: 'カートに入れる' }).click();
+  await page.getByRole('button', { name: '数量を1つ増やす' }).click();
+  await expect(page.getByTestId('qty')).toHaveText('2');
+  await page.getByRole('button', { name: 'カートに追加する' }).click();
   await expect(page.getByRole('alert').filter({ hasText: '和栗' })).toContainText('在庫が足りません');
   await expect(page).toHaveURL(/choose-6/);
 });
 
-test('ギフト購入：熨斗・包装・メッセージが注文属性に残り、金額非表示のフラグが立つ', async ({ page }) => {
-  await chooseSix(page, 'ギフト', { 'クイーンズミルク': 6 }, 2);
+test('ギフト購入：内祝ギフトセットは最初からギフト扱い。熨斗・包装・メッセージが注文属性に残り、金額非表示のフラグが立つ', async ({ page }) => {
+  await page.goto('/products/gift-6');
+  await page.getByRole('button', { name: '数量を1つ増やす' }).click();
+  await page.getByRole('button', { name: 'カートに追加する' }).click();
   await expect(page).toHaveURL(/\/cart$/);
-  // ギフトで選んだので、ギフトの指定が最初から有効
   await expect(page.getByRole('checkbox', { name: /ギフトとして贈る/ })).toBeChecked();
   await page.getByLabel('熨斗').selectOption({ label: '御祝' });
   await page.getByLabel(/名入れ/).fill('山田');
@@ -95,18 +120,21 @@ test('ギフト購入：熨斗・包装・メッセージが注文属性に残�
   await expect(attrs.locator('[data-key="gift_message"]')).toContainText('いつもありがとう');
 });
 
-test('ギフトをやめると、包装とギフトの指定が外れる', async ({ page }) => {
-  await chooseSix(page, 'ギフト', { 'ピスタチオ': 6 });
+test('ふつうのセットも、カートでギフトにできる。やめると包装とギフトの指定が外れる', async ({ page }) => {
+  await addChooseSix(page, { 'ピスタチオ': 6 });
+  const gift = page.getByRole('checkbox', { name: /ギフトとして贈る/ });
+  await expect(gift).not.toBeChecked();
+  await gift.check();
   await page.getByLabel('包装').selectOption('standard');
   await page.getByRole('button', { name: 'ギフトの指定を保存' }).click();
   await expect(page.getByTestId('cart-line').filter({ hasText: 'ギフト包装' })).toBeVisible();
-  await page.getByRole('checkbox', { name: /ギフトとして贈る/ }).uncheck();
+  await gift.uncheck();
   await page.getByRole('button', { name: 'ギフトの指定を保存' }).click();
   await expect(page.getByTestId('cart-line').filter({ hasText: 'ギフト包装' })).toHaveCount(0);
 });
 
 test('配送日時：選べるのはルールに合う日だけ。お届けできない郵便番号は先に進めない', async ({ page }) => {
-  await chooseSix(page, '自宅用', { 'ショコラ': 6 });
+  await addChooseSix(page, { 'ショコラ': 6 });
   await page.getByLabel('お届け先の都道府県').selectOption('北海道');
   const dates = await page.locator('#date option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value).filter(Boolean));
   expect(dates.length).toBeGreaterThan(10);
@@ -124,28 +152,37 @@ test('配送日時：選べるのはルールに合う日だけ。お届けで�
 
 test('おまかせセット：中身が決まっていて、そのままカートに入る', async ({ page }) => {
   await page.goto('/products/omakase-6');
-  await expect(page.getByRole('heading', { name: '2. 今回のセットの中身' })).toBeVisible();
-  await page.getByText('自宅用', { exact: true }).click();
-  await page.getByRole('button', { name: 'カートに入れる' }).click();
+  await page.getByRole('button', { name: 'カートに追加する' }).click();
   await expect(page).toHaveURL(/\/cart$/);
   await expect(page.getByTestId('cart-line').first()).toContainText('和栗 × 2');
 });
 
 test('クーポン：使えるコードは割引され、使えないコードは知らせる', async ({ page }) => {
-  await chooseSix(page, '自宅用', { '塩キャラメル': 6 });
+  await addChooseSix(page, { '塩キャラメル': 6 });
   await page.getByLabel('クーポンコード').fill('NOPE');
   await page.getByRole('button', { name: '適用' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'クーポン' })).toHaveText('このクーポンは使えません');
   await page.getByLabel('クーポンコード').fill('WELCOME10');
   await page.getByRole('button', { name: '適用' }).click();
   await expect(page.getByText('クーポン割引')).toBeVisible();
-  await expect(page.getByText('−¥480')).toBeVisible();
+  await expect(page.getByText('−¥520')).toBeVisible();
 });
 
 test('カートの数量変更と削除', async ({ page }) => {
-  await chooseSix(page, '自宅用', { 'クイーンズミルク': 6 });
+  await addChooseSix(page, { 'クイーンズミルク': 6 });
   await page.getByLabel('数量').selectOption('2');
-  await expect(page.getByTestId('subtotal')).toHaveText('¥9,600');
+  await expect(page.getByTestId('subtotal')).toHaveText('¥10,400');
   await page.getByRole('button', { name: '削除' }).click();
   await expect(page.getByText('カートは空です。')).toBeVisible();
+});
+
+test('メニュー：左のメニューから商品カテゴリーとご利用ガイドに行ける', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'メニューを開く' }).click();
+  const menu = page.getByRole('dialog', { name: 'メニュー' });
+  await expect(menu.getByRole('link', { name: '内祝ギフト' })).toBeVisible();
+  await menu.getByRole('link', { name: 'ご利用ガイド' }).click();
+  await expect(page).toHaveURL(/\/guide$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'ご利用ガイド' })).toBeVisible();
+  await expect(page.getByRole('table')).toContainText('北海道');
 });

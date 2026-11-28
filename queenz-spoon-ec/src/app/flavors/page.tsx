@@ -25,7 +25,7 @@ export default async function Flavors() {
       <p className="mt-3 max-w-2xl text-sm leading-loose">選べるセットに入れられる味の一覧です。季節のフレーバーは入れ替わりが早いため、なくなり次第終了します。アレルギーが心配な方は、ご購入前にお問い合わせください。</p>
       <ul className="mt-10 space-y-6" role="list">
         {flavors.map((f) => (
-          <li key={f.id} id={f.handle} className="card grid scroll-mt-24 gap-6 p-5 md:grid-cols-[200px_1fr]">
+          <li key={f.id} id={f.handle} className="card grid scroll-mt-44 gap-6 p-5 md:grid-cols-[200px_1fr]">
             <Media image={f.image} tone={f.tone} alt={f.title} ratio="1/1" className="rounded-lg" />
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -48,7 +48,7 @@ export default async function Flavors() {
           </li>
         ))}
       </ul>
-      <p className="mt-10"><Link href="/products" className="btn">セットを選ぶ</Link></p>
+      <p className="mt-10"><Link href="/collections/all" className="btn">商品を見る</Link></p>
     </div>
   );
 }

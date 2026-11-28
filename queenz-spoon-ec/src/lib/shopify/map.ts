@@ -12,6 +12,7 @@ export interface SfProduct {
   tags: string[];
   availableForSale: boolean;
   featuredImage: { url: string; altText: string | null; width?: number; height?: number } | null;
+  images?: { nodes: { url: string; altText: string | null; width?: number; height?: number }[] };
   variants: { nodes: { id: string; availableForSale: boolean; quantityAvailable: number | null; price: { amount: string } }[] };
   metafields: ({ key: string; value: string } | null)[];
 }
@@ -106,6 +107,8 @@ export function mapSet(p: SfProduct): SetProduct {
     fixedFlavors: fixed,
     available: !!v?.availableForSale,
     image: p.featuredImage,
+    images: p.images?.nodes ?? [],
+    tags: p.tags,
   };
 }
 

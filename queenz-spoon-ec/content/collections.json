@@ -1,0 +1,47 @@
+{
+  "_note": "コレクション（商品の分類）。tag は Shopify の商品タグ。",
+  "collections": [
+    {
+      "handle": "all",
+      "title": "すべての商品",
+      "en": "All Items",
+      "tag": ""
+    },
+    {
+      "handle": "6cups",
+      "title": "6個セット",
+      "en": "6 CUPS",
+      "tag": "6cups"
+    },
+    {
+      "handle": "12cups",
+      "title": "12個セット",
+      "en": "12 CUPS",
+      "tag": "12cups"
+    },
+    {
+      "handle": "18cups",
+      "title": "18個セット",
+      "en": "18 CUPS",
+      "tag": "18cups"
+    },
+    {
+      "handle": "omakase",
+      "title": "おまかせセット",
+      "en": "Omakase",
+      "tag": "omakase"
+    },
+    {
+      "handle": "choose",
+      "title": "選べるセット",
+      "en": "Your Choice",
+      "tag": "choose"
+    },
+    {
+      "handle": "gift",
+      "title": "内祝ギフト",
+      "en": "Gift",
+      "tag": "gift"
+    }
+  ]
+}

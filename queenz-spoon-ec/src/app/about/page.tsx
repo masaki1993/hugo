@@ -25,7 +25,7 @@ export default function About() {
         </ul>
       </div>
       <div className="mt-8 flex flex-wrap gap-4">
-        <Link href="/products" className="btn">セットを選ぶ</Link>
+        <Link href="/collections/all" className="btn">商品を見る</Link>
         {site.homepageUrl && <a href={site.homepageUrl} className="btn btn-ghost">ホームページを見る</a>}
       </div>
     </div>

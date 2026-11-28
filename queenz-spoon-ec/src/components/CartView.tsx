@@ -88,7 +88,7 @@ export function CartView({ cart }: { cart: Cart }) {
             ))}
           </ul>
           {lines.error && <p role="alert" className="mt-2 text-sm font-bold text-error">{lines.error}</p>}
-          <p className="mt-3 text-sm"><Link href="/products">買い物を続ける</Link></p>
+          <p className="mt-3 text-sm"><Link href="/collections/all">買い物を続ける</Link></p>
         </section>
 
         <section aria-labelledby="delivery-title" className="space-y-4">
