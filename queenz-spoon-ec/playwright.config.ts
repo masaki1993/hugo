@@ -11,7 +11,7 @@ export default defineConfig({
   use: { baseURL: `http://127.0.0.1:${PORT}`, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', trace: 'off' },
   projects: [
     { name: 'mobile', use: { ...devices['Pixel 7'] } },
-    { name: 'desktop', use: { viewport: { width: 1366, height: 900 } }, testMatch: /(layout|visual)\.spec\.ts/ },
+    { name: 'desktop', use: { viewport: { width: 1366, height: 900 } }, testMatch: /(layout|visual|purchase)\.spec\.ts/ },
   ],
   webServer: {
     command: `npx next start -p ${PORT}`,

@@ -17,8 +17,9 @@ export function ReorderButton({ orderId }: { orderId: string }) {
         onClick={() =>
           start(async () => {
             setError(null);
-            const r = await reorder(orderId);
-            if (r.ok) router.push('/cart');
+            const r = await reorder(orderId).catch(() => null);
+            if (!r) setError('ただいま操作できません。時間をおいて、もう一度お試しください');
+            else if (r.ok) router.push('/cart');
             else setError(r.error);
           })
         }

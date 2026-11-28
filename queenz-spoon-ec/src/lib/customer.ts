@@ -3,6 +3,7 @@
 // - デモモード：サンプルの会員2人から選んでログインする
 // 注文は「ログインしている本人のトークン」でしか取得しないので、他の人の注文や住所は見られない。
 
+import { apiVersion } from './shopify/version';
 import crypto from 'node:crypto';
 import demo from '@content/demo-customers.json';
 import type { Customer, OrderSummary } from './types';
@@ -94,7 +95,7 @@ async function discovery() {
   const urls = [`https://${process.env.SHOPIFY_STORE_DOMAIN}/.well-known/openid-configuration`, `https://shopify.com/authentication/${process.env.SHOPIFY_SHOP_ID}/.well-known/openid-configuration`];
   for (const url of urls) {
     try {
-      const res = await fetch(url, { cache: 'force-cache' });
+      const res = await fetch(url, { next: { revalidate: 3600 }, signal: AbortSignal.timeout(5000) });
       if (!res.ok) continue;
       const j = (await res.json()) as Config;
       if (j.authorization_endpoint && j.token_endpoint) return j;
@@ -107,9 +108,12 @@ async function discovery() {
 
 async function customerApiUrl() {
   const domain = process.env.SHOPIFY_STORE_DOMAIN;
-  const res = await fetch(`https://${domain}/.well-known/customer-account-api`, { cache: 'force-cache' });
-  const j = (await res.json()) as { graphql_api: string };
-  return j.graphql_api;
+  const res = await fetch(`https://${domain}/.well-known/customer-account-api`, { next: { revalidate: 3600 }, signal: AbortSignal.timeout(5000) });
+  if (!res.ok) throw new Error(`Customer Account API の場所を取得できません（${res.status}）`);
+  const j = (await res.json()) as { graphql_api?: string };
+  if (!j.graphql_api) throw new Error('Customer Account API の場所がありません');
+  // 案内される URL の版は Shopify 側で上がっていく。ほかの API と同じ版に固定する（知らないうちに項目が変わらないように）
+  return j.graphql_api.replace(/\/api\/\d{4}-\d{2}\//, `/api/${apiVersion()}/`);
 }
 
 export function pkcePair() {
@@ -205,9 +209,11 @@ async function customerQuery<T>(session: Session, query: string, variables: Reco
     headers: { 'Content-Type': 'application/json', Authorization: session.accessToken! },
     body: JSON.stringify({ query, variables }),
     cache: 'no-store',
+    signal: AbortSignal.timeout(8000),
   });
+  if (!res.ok) throw new Error(`Customer Account API: ${res.status}`);
   const j = (await res.json()) as { data?: T; errors?: unknown };
-  if (!res.ok || j.errors) throw new Error(`Customer Account API: ${JSON.stringify(j.errors ?? res.status)}`);
+  if (j.errors) throw new Error(`Customer Account API: ${JSON.stringify(j.errors)}`);
   return j.data as T;
 }
 
@@ -303,11 +309,23 @@ export async function getCustomer(session: Session | null): Promise<Customer | n
   };
 }
 
+export const ORDERS_PER_PAGE = 20;
+
+/** 注文履歴を1ページぶん。next があれば、続きがある（?after= に渡す） */
+export async function getOrdersPage(session: Session | null, after?: string): Promise<{ orders: OrderSummary[]; next: string | null }> {
+  if (!session) return { orders: [], next: null };
+  if (session.kind === 'demo') return { orders: (demoCustomer(session.customerId)?.orders ?? []) as OrderSummary[], next: null };
+  const d = await customerQuery<{ customer: { orders: { nodes: SfOrder[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } } }>(
+    session,
+    `query($first: Int!, $after: String) { customer { orders(first: $first, after: $after, sortKey: PROCESSED_AT, reverse: true) { nodes { ${ORDER_FIELDS} } pageInfo { hasNextPage endCursor } } } }`,
+    { first: ORDERS_PER_PAGE, after: after || null },
+  );
+  const o = d.customer.orders;
+  return { orders: o.nodes.map(mapCustomerOrder), next: o.pageInfo?.hasNextPage ? o.pageInfo.endCursor : null };
+}
+
 export async function getOrders(session: Session | null): Promise<OrderSummary[]> {
-  if (!session) return [];
-  if (session.kind === 'demo') return (demoCustomer(session.customerId)?.orders ?? []) as OrderSummary[];
-  const d = await customerQuery<{ customer: { orders: { nodes: SfOrder[] } } }>(session, `query { customer { orders(first: 50, sortKey: PROCESSED_AT, reverse: true) { nodes { ${ORDER_FIELDS} } } } }`);
-  return d.customer.orders.nodes.map(mapCustomerOrder);
+  return (await getOrdersPage(session)).orders;
 }
 
 /** 本人の注文の中から探す（他の人の注文 ID を指定しても見つからない） */

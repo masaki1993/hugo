@@ -38,12 +38,12 @@ async function save(t: string) {
   revalidatePath('/', 'layout');
 }
 
+/**
+ * カートを読む。カートがない（まだ作っていない・期限切れ）ときだけ null。
+ * Shopify につながらないときは例外にする（「空のカート」として扱うと、個数の上限や在庫の確認をすり抜けてしまう）
+ */
 export async function getCart(): Promise<Cart | null> {
-  try {
-    return await commerce().getCart(await token());
-  } catch {
-    return null;
-  }
+  return commerce().getCart(await token());
 }
 
 /** 在庫：カート全体で、フレーバーごとに必要な数が在庫を超えていないか */
@@ -195,14 +195,19 @@ export async function saveGift(sel: GiftSelection): Promise<ActionResult> {
 }
 
 export async function applyCoupon(code: string): Promise<ActionResult> {
-  if (!str(code, 64) || !/^[\w\-]*$/u.test(code)) return { ok: false, error: 'このクーポンは使えません' };
+  if (!str(code, 64) || !/^[\p{L}\p{N}_\-]*$/u.test(code)) return { ok: false, error: 'このクーポンは使えません' };
   // クーポンの総当たりを止める（同じ接続元から10分に10回まで）
   if (await tooMany('coupon', 10, 600_000)) return BUSY;
   const t = await token();
   if (!t) return { ok: false, error: 'カートが見つかりません' };
+  const before = (await getCart())?.discountCodes.filter((d) => d.applicable).map((d) => d.code) ?? [];
   const res = await commerce().setDiscountCodes(t, code ? [code] : []);
+  if (code && !res.cart.discountCodes.some((d) => d.applicable && d.code.toLowerCase() === code.toLowerCase())) {
+    // 使えないコードをカートに残さない（あとで条件を満たして、気づかないうちに適用されるのを防ぐ）。前に効いていたコードに戻す
+    await save((await commerce().setDiscountCodes(res.token, before)).token);
+    return { ok: false, error: 'このクーポンは使えません' };
+  }
   await save(res.token);
-  if (code && !res.cart.discountCodes.some((d) => d.applicable)) return { ok: false, error: 'このクーポンは使えません' };
   return { ok: true };
 }
 

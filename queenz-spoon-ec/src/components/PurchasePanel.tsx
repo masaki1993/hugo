@@ -35,8 +35,9 @@ export function PurchasePanel({ set, flavors }: { set: SetProduct; flavors: Flav
         quantity,
         purpose: isGift ? 'gift' : 'home',
         picks: set.type === 'choose' ? Object.entries(picks).map(([handle, q]) => ({ handle, quantity: q })) : undefined,
-      });
-      if (!res.ok) setError(res.error);
+      }).catch(() => null);
+      if (!res) setError('ただいまカートに入れられません。時間をおいて、もう一度お試しください');
+      else if (!res.ok) setError(res.error);
       else router.push('/cart');
     });
   };

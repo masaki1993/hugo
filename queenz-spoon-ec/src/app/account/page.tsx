@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
-import { SESSION_COOKIE, accountMode, getCustomer, getOrders, openSession, shopifyAccountUrl } from '@/lib/customer';
+import { SESSION_COOKIE, accountMode, getCustomer, getOrdersPage, openSession, shopifyAccountUrl } from '@/lib/customer';
 import { yen } from '@/lib/money';
 
 export const metadata: Metadata = { title: 'マイページ', robots: { index: false } };
@@ -11,15 +11,17 @@ function orderPath(id: string) {
   return `/account/orders/${id.split('/').pop()}`;
 }
 
-export default async function Account() {
+export default async function Account({ searchParams }: { searchParams: Promise<{ after?: string }> }) {
+  const after = (await searchParams).after;
   const session = openSession((await cookies()).get(SESSION_COOKIE)?.value);
   // 「ログインしていない」と「Shopify から読めなかった」を分ける（障害のときにログイン画面を出さない）
   let customer: Awaited<ReturnType<typeof getCustomer>> = null;
-  let orders: Awaited<ReturnType<typeof getOrders>> = [];
+  let orders: Awaited<ReturnType<typeof getOrdersPage>>['orders'] = [];
+  let next: string | null = null;
   let failed = false;
   try {
     customer = await getCustomer(session);
-    if (customer) orders = await getOrders(session);
+    if (customer) ({ orders, next } = await getOrdersPage(session, typeof after === 'string' && after.length < 500 ? after : undefined));
   } catch (e) {
     console.error('account load failed', e);
     failed = true;
@@ -79,6 +81,8 @@ export default async function Account() {
             ))}
           </ul>
         )}
+        {next && <p className="mt-4 text-center"><Link href={`/account?after=${encodeURIComponent(next)}`} className="btn btn-ghost btn-sm">前の注文を見る</Link></p>}
+        {after && <p className="mt-2 text-center text-sm"><Link href="/account">最新の注文に戻る</Link></p>}
       </section>
 
       <section className="mt-10" aria-labelledby="profile-title">

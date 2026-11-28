@@ -7,7 +7,7 @@
 //     $$ insert into shipments_by_day (ship_date, count) values (d, greatest(n, 0))
 //        on conflict (ship_date) do update set count = greatest(shipments_by_day.count + n, 0) $$;
 
-import { deliveryRules } from './delivery';
+import { deliveryRules, tokyoNow } from './delivery';
 
 function cfg() {
   const url = process.env.SUPABASE_URL;
@@ -20,7 +20,7 @@ export async function bookedShipments(): Promise<Record<string, number>> {
   const c = cfg();
   if (!c || !deliveryRules.peakPeriods.length) return {};
   try {
-    const res = await fetch(`${c.url}/rest/v1/shipments_by_day?select=ship_date,count`, { headers: { apikey: c.key, Authorization: `Bearer ${c.key}` }, cache: 'no-store' });
+    const res = await fetch(`${c.url}/rest/v1/shipments_by_day?select=ship_date,count&ship_date=gte.${tokyoNow(new Date()).date}`, { headers: { apikey: c.key, Authorization: `Bearer ${c.key}` }, cache: 'no-store', signal: AbortSignal.timeout(3000) });
     if (!res.ok) {
       console.error(`出荷件数を読めませんでした（${res.status}）。上限なしとして続けます`);
       return {};
@@ -36,7 +36,7 @@ export async function bookedShipments(): Promise<Record<string, number>> {
 export async function countShipment(shipDate: string, delta: 1 | -1 = 1): Promise<void> {
   const c = cfg();
   if (!c) return;
-  const res = await fetch(`${c.url}/rest/v1/rpc/increment_shipment`, { method: 'POST', headers: { apikey: c.key, Authorization: `Bearer ${c.key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ d: shipDate, n: delta }) });
+  const res = await fetch(`${c.url}/rest/v1/rpc/increment_shipment`, { method: 'POST', headers: { apikey: c.key, Authorization: `Bearer ${c.key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ d: shipDate, n: delta }), signal: AbortSignal.timeout(3000) });
   // 記録に失敗したら知らせる（気づかないまま繁忙期の上限がずれないように）
   if (!res.ok) throw new Error(`出荷件数を記録できませんでした（${res.status}）`);
 }

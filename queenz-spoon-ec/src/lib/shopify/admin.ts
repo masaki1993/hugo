@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 // Admin API（サーバー側だけ。トークンはブラウザに出さない）
 // トークンの取り方は2通り：
 //  1) SHOPIFY_ADMIN_TOKEN … 管理画面で作ったカスタムアプリの固定トークン（shpat_…）
@@ -22,6 +23,7 @@ async function adminToken(): Promise<string> {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ grant_type: 'client_credentials', client_id: process.env.SHOPIFY_CLIENT_ID ?? '', client_secret: process.env.SHOPIFY_CLIENT_SECRET ?? '' }),
     cache: 'no-store',
+    signal: AbortSignal.timeout(4000),
   });
   if (!res.ok) throw new Error(`Admin API のトークンを取得できません（${res.status}）`);
   const j = (await res.json()) as { access_token: string; expires_in?: number };
@@ -29,7 +31,8 @@ async function adminToken(): Promise<string> {
   return cached.token;
 }
 
-export async function admin<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+/** revalidate を指定すると、その秒数だけ結果をキャッシュする（ポリシーなど、めったに変わらない読み込み用）。Webhook の中で使うので、待つのは4秒まで */
+export async function admin<T>(query: string, variables: Record<string, unknown> = {}, opts: { revalidate?: number; tags?: string[] } = {}): Promise<T> {
   const domain = process.env.SHOPIFY_STORE_DOMAIN;
   const version = apiVersion();
   if (!adminConfigured()) throw new Error('Admin API の設定がありません');
@@ -37,10 +40,13 @@ export async function admin<T>(query: string, variables: Record<string, unknown>
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Shopify-Access-Token': await adminToken() },
     body: JSON.stringify({ query, variables }),
-    cache: 'no-store',
+    ...(opts.revalidate ? { next: { revalidate: opts.revalidate, tags: opts.tags ?? [] } } : { cache: 'no-store' as RequestCache }),
+    signal: AbortSignal.timeout(4000),
   });
+  // 先に状態を見る（エラーのときは JSON でない本文が返ることがある）
+  if (!res.ok) throw new Error(`Admin API error: ${res.status}`);
   const json = (await res.json()) as { data?: T; errors?: unknown };
-  if (!res.ok || json.errors) throw new Error(`Admin API error: ${JSON.stringify(json.errors ?? res.status)}`);
+  if (json.errors) throw new Error(`Admin API error: ${JSON.stringify(json.errors)}`);
   return json.data as T;
 }
 
@@ -103,10 +109,15 @@ export const adminActions: AdminActions = {
     }
     const missing = changes.filter((c) => !itemId[c.handle]).map((c) => c.handle);
     if (missing.length) throw new Error(`在庫を減らす商品が見つかりません: ${missing.join(', ')}`);
-    // ［要検証］inventoryAdjustQuantities の入力の形は版で変わることがある（冪等キーの指定など）。Phase 0 で、使う版のドキュメントと照らす
+    // 2026-04 以降の版では、冪等キー（@idempotent）が必須。同じ注文・同じ向きの調整は同じキーになるので、Webhook が再送されても二重には減らない。
+    // changeFromQuantity は必ず渡す項目（null なら、いまの在庫数との照合をしない）
+    const idempotencyKey = crypto.createHash('sha256').update(`${reason}|${changes.map((c) => `${c.handle}:${c.delta}`).sort().join(',')}`).digest('hex');
     const r = await admin<{ inventoryAdjustQuantities: { userErrors: { message: string }[] } }>(
-      `mutation($input: InventoryAdjustQuantitiesInput!) { inventoryAdjustQuantities(input: $input) { userErrors { message } } }`,
-      { input: { name: 'available', reason: 'correction', referenceDocumentUri: `gid://queenz-spoon-ec/Webhook/${encodeURIComponent(reason)}`, changes: changes.map((c) => ({ inventoryItemId: itemId[c.handle], locationId, delta: c.delta })) } },
+      `mutation($input: InventoryAdjustQuantitiesInput!, $idempotencyKey: String!) { inventoryAdjustQuantities(input: $input) @idempotent(key: $idempotencyKey) { userErrors { message } } }`,
+      {
+        input: { name: 'available', reason: 'correction', referenceDocumentUri: `gid://queenz-spoon-ec/Webhook/${encodeURIComponent(reason)}`, changes: changes.map((c) => ({ inventoryItemId: itemId[c.handle], locationId, delta: c.delta, changeFromQuantity: null })) },
+        idempotencyKey,
+      },
     );
     assertOk(r.inventoryAdjustQuantities.userErrors);
   },
@@ -114,7 +125,7 @@ export const adminActions: AdminActions = {
 
 /** ポリシー（特定商取引法に基づく表記は Storefront API にないため、Admin API から読む） */
 export async function shopPolicy(type: 'LEGAL_NOTICE' | 'PRIVACY_POLICY' | 'TERMS_OF_SERVICE' | 'SHIPPING_POLICY' | 'REFUND_POLICY'): Promise<string | null> {
-  const d = await admin<{ shop: { shopPolicies: { type: string; body: string }[] } }>(`query { shop { shopPolicies { type body } } }`);
+  const d = await admin<{ shop: { shopPolicies: { type: string; body: string }[] } }>(`query { shop { shopPolicies { type body } } }`, {}, { revalidate: 3600, tags: ['policies'] });
   return d.shop.shopPolicies.find((p) => p.type === type)?.body || null;
 }
 
@@ -131,6 +142,7 @@ export async function subscribeNewsletter(email: string): Promise<void> {
   );
   if (c.customerCreate.customer) return;
   // 「すでに使われています」は成功として扱う（登録済みかどうかを外に漏らさない）。それ以外のエラーは知らせる
-  const taken = c.customerCreate.userErrors.some((e) => (e.field ?? []).includes('email'));
+  // customerCreate の userErrors にはコードがないので、メールの項目についた「使用済み」の文言で見分ける。形式の誤りなどは成功にしない
+  const taken = c.customerCreate.userErrors.length > 0 && c.customerCreate.userErrors.every((e) => (e.field ?? []).includes('email') && /taken|already|使用|使われ|登録済/i.test(e.message));
   if (!taken) assertOk(c.customerCreate.userErrors);
 }

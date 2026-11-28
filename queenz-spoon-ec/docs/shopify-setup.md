@@ -86,7 +86,8 @@
 ## 6. 任意：Supabase
 ```sql
 -- Webhook の重複判定（複数台で共有）
-create table webhook_events (event_id text primary key, received_at timestamptz default now());
+-- status: processing（処理中）→ done（完了）。処理中のまま2分を過ぎたものは、次の再送で引き取ってやり直す
+create table webhook_events (event_id text primary key, status text not null default 'processing', claimed_at timestamptz not null default now());
 
 -- 繁忙期の「1日あたりの出荷上限」のための、出荷日ごとの件数
 create table shipments_by_day (ship_date date primary key, count int not null default 0);
@@ -181,8 +182,11 @@ create function increment_shipment(d date, n int default 1) returns void languag
 - [ ] テスト注文のあと `node tools/verify-order.mjs '#1001'` を実行し、「要確認 0 件」になるか（注文属性・タグ・メタフィールド・明細を読むだけで、何も書き換えない）
 - [ ] Webhook の応答が5秒以内か（Vercel のログで確認。超えるなら、受け取りだけ先に返してキューで処理する）
 - [ ] Headless チャネルのプライベートアクセストークン（`SHOPIFY_STOREFRONT_PRIVATE_TOKEN`）を設定し、`Shopify-Storefront-Buyer-IP` を添えた呼び出しが通るか。続けて操作しても 430（ボット対策）が返らないか
-- [ ] `inventoryAdjustQuantities` の入力の形が、使う API の版と合っているか（冪等キーの指定が必要な版では、注文 ID とイベント ID から作って渡す）。`INVENTORY_MODE=webhook` のときだけ関係する
+- [ ] `inventoryAdjustQuantities`（`INVENTORY_MODE=webhook` のときだけ）：2026-04 以降の版で必須の冪等キー（`@idempotent`）と `changeFromQuantity` を渡している（公式ドキュメント 2026-10 版で確認済み）。同じ注文の Webhook を2回送って、在庫が1回だけ減ることを確かめる
 - [ ] Cart Transform：全部のフレーバーが2個以上で価格が割り切れないとき、同じ商品が2行（端数の1個）になる。この形が受け付けられるか
 - [ ] 応答ヘッダー（CSP の `form-action`）で、チェックアウトとログインの画面へ移れるか。ブラウザのコンソールに CSP の違反が出ないか
 - [ ] Vercel の Firewall でレート制限を設定する（`/cart` への POST、`/api/webhooks/` 以外の POST 全般）。アプリ内の制限（`src/lib/request.ts`）は1台ごとの歯止め
 - [ ] `NEXT_PUBLIC_SITE_URL` を本番の URL にし、`/sitemap.xml` と `/robots.txt` を Search Console に登録する
+- [ ] Webhook を処理の途中で止めた場合（関数の時間切れを想定）に、2分後の再送で処理し直されるか（`webhook_events.status` が `processing` → `done`）
+- [ ] Customer Account API の URL の版を `SHOPIFY_API_VERSION` に固定している（`src/lib/customer.ts` の `customerApiUrl`）。その版で注文の項目（`ORDER_FIELDS`）が通るか
+- [ ] 注文履歴が21件以上ある会員で、「前の注文を見る」で続きが出るか

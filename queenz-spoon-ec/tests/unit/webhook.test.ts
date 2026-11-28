@@ -37,6 +37,19 @@ describe('Webhook の重複受信', () => {
     await s.release('evt-2');
     expect(await s.claim('evt-2')).toBe(true);
   });
+
+  it('処理中のまま止まったイベント（途中で落ちた）は、2分を過ぎたら引き取ってやり直せる。完了したものは引き取らない', async () => {
+    let now = 1_000_000;
+    const s = new MemoryEventStore(undefined, () => now);
+    expect(await s.claim('evt-crash')).toBe(true);
+    now += 30_000;
+    expect(await s.claim('evt-crash')).toBe(false); // まだ処理中かもしれない
+    now += 2 * 60_000;
+    expect(await s.claim('evt-crash')).toBe(true); // 止まっていたので引き取る
+    await s.done('evt-crash');
+    now += 10 * 60_000;
+    expect(await s.claim('evt-crash')).toBe(false); // 完了済み
+  });
 });
 
 describe('都道府県コード', () => {

@@ -19,7 +19,7 @@ export default async function CartPage() {
         </div>
       ) : (
         <div className="mt-8">
-          <CartView cart={cart} booked={booked} />
+          <CartView cart={cart} booked={booked} now={Date.now()} />
         </div>
       )}
     </div>

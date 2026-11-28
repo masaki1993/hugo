@@ -5,6 +5,9 @@
 import { apiVersion } from './version';
 import { clientIp } from '../request';
 
+/** Shopify の応答を待つ上限。これを超えたら失敗にする（ページや Webhook が止まったままにならないように） */
+const TIMEOUT_MS = 8000;
+
 export class ShopifyError extends Error {
   constructor(message: string, public details?: unknown) {
     super(message);
@@ -24,7 +27,9 @@ export async function storefront<T>(query: string, variables: Record<string, unk
   const privateToken = process.env.SHOPIFY_STOREFRONT_PRIVATE_TOKEN;
   // キャッシュする読み込み（商品一覧）には IP を付けない（付けると人ごとに別のキャッシュになり、ページも静的にできない）
   const buyerIp = privateToken && !opts.revalidate ? await clientIp() : null;
-  const res = await fetch(`https://${cfg.domain}/api/${cfg.version}/graphql.json`, {
+  // 読み込み（query）は、混雑（430）やサーバー側の一時的な失敗（5xx）・時間切れのときに1回だけやり直す。書き込み（mutation）は二重に実行しないよう、やり直さない
+  const retryable = !/^\s*(\$\{|fragment[\s\S]*?)?\s*mutation\b/.test(query) && !/\bmutation\s+\w*\s*\(/.test(query);
+  const call = () => fetch(`https://${cfg.domain}/api/${cfg.version}/graphql.json`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -34,7 +39,19 @@ export async function storefront<T>(query: string, variables: Record<string, unk
     body: JSON.stringify({ query, variables }),
     // revalidate を指定したものだけキャッシュする（商品一覧は60秒。Webhook で revalidateTag すると即時更新）。それ以外は毎回取りにいく
     ...(opts.revalidate ? { next: { revalidate: opts.revalidate, tags: opts.tags ?? [] } } : { cache: 'no-store' as RequestCache }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
+  let res: Response;
+  try {
+    res = await call();
+    if (retryable && (res.status === 430 || res.status >= 500)) {
+      await new Promise((r) => setTimeout(r, 300));
+      res = await call();
+    }
+  } catch (e) {
+    if (!retryable) throw new ShopifyError('Storefront API に接続できません', e);
+    res = await call().catch((e2) => { throw new ShopifyError('Storefront API に接続できません', e2); });
+  }
   if (!res.ok) throw new ShopifyError(`Storefront API ${res.status}`);
   const json = (await res.json()) as { data?: T; errors?: unknown };
   if (json.errors) throw new ShopifyError('Storefront API error', json.errors);

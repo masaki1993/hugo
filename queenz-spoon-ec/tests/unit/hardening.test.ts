@@ -126,3 +126,30 @@ describe('Storefront API の呼び出し元', () => {
     }
   });
 });
+
+describe('ログインの戻り先（/account/callback）', () => {
+  it('state が合わない・控えがない・コードがないときは、トークンの交換をせずにログイン失敗で戻す', async () => {
+    const { NextRequest } = await import('next/server');
+    const { GET } = await import('@/app/account/callback/route');
+    const { PKCE_COOKIE, SESSION_COOKIE } = await import('@/lib/customer');
+    const realFetch = globalThis.fetch;
+    let fetched = 0;
+    globalThis.fetch = (async () => { fetched++; return new Response('{}'); }) as typeof fetch;
+    try {
+      const pkce = encodeURIComponent(JSON.stringify({ verifier: 'v', state: 'expected', nonce: 'n' }));
+      const cases = [
+        new NextRequest('https://shop.example/account/callback?code=abc&state=attacker', { headers: { cookie: `${PKCE_COOKIE}=${pkce}` } }),
+        new NextRequest('https://shop.example/account/callback?code=abc&state=expected'),
+        new NextRequest('https://shop.example/account/callback?state=expected', { headers: { cookie: `${PKCE_COOKIE}=${pkce}` } }),
+      ];
+      for (const req of cases) {
+        const res = await GET(req);
+        expect(res.headers.get('location')).toContain('/account?error=login');
+        expect(res.cookies.get(SESSION_COOKIE)).toBeUndefined();
+      }
+      expect(fetched).toBe(0);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+});

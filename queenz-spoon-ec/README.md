@@ -54,7 +54,7 @@ npm run typecheck
 | 5 コンテンツ管理（お知らせをメタオブジェクトで） | ✅ お知らせは実装済み（登録がなければリポジトリの内容）。よくある質問・スライド・休業日は定義と移行の順番を文書化 | `src/lib/content.ts`, docs/shopify-setup.md 8章 |
 | 7 セキュリティ：応答ヘッダー（CSP・HSTS・フレーム禁止など）、Server Actions の引数の検査、操作の回数制限、プライベートトークン＋買い物客の IP | ✅ | `next.config.ts`, `src/app/actions.ts`, `src/lib/request.ts`, `src/lib/shopify/storefront.ts` |
 | 7 表示速度・SEO：トップ・商品・案内ページは作り置きして配信（商品は60秒／Webhook で更新）、画像は CDN で幅ごとに縮小、サイトマップ・robots・商品の構造化データ、エラー画面 | ✅ | `src/components/HeaderLive.tsx`, `src/components/Media.tsx`, `src/app/sitemap.ts`, `src/app/error.tsx` |
-| 9 自動テスト | ✅ ユニット83件・E2E 68件（定期便を除く）＋開発ストア用の2件（ふだんはスキップ） | `tests/` |
+| 9 自動テスト | ✅ ユニット88件・E2E 82件（定期便を除く）＋開発ストア用の2件（ふだんはスキップ） | `tests/` |
 
 ## 自動テスト（仕様 9章）
 
@@ -65,7 +65,7 @@ npm run typecheck
 | ギフト購入：熨斗・メッセージが注文属性に残る、金額非表示フラグ | E2E「ギフト購入」「ギフトをやめると」・Webhook「ギフト注文には…」 |
 | 配送日時：休業日・締め時刻後・配送不可地域の日時が選べない | ユニット `delivery.test.ts`（10件）・E2E「配送日時」 |
 | 決済失敗：注文が作られない | Shopify Checkout が担当（自作部分なし） |
-| Webhook 重複受信・署名不正の拒否 | ユニット `webhook.test.ts`・`webhook-route.test.ts`（受け口を Shopify を差し替えて通す：注文作成・失敗時の再処理・キャンセル）・E2E「Webhook」 |
+| Webhook 重複受信・署名不正の拒否 | ユニット `webhook.test.ts`・`webhook-route.test.ts`（受け口を Shopify を差し替えて通す：注文作成・失敗時の再処理・途中で止まったイベントの引き取り・トピック別の重複判定・キャンセル・在庫調整の冪等キー）・E2E「Webhook」 |
 | Shopify との通信（実ストアなしで、要求と応答の扱いを確認） | ユニット `shopify-adapter.test.ts`（fetch を差し替え：キャッシュの使い分け、カートの各操作と属性の合わせ込み、会員との結び付け、エラーの扱い、Admin API の在庫・メール登録・明細の読み直し、ログインのトークン交換と更新、Cart Transform の展開） |
 | 外から直接呼ばれる Server Actions：型どおりでない引数・一覧にない都道府県・多すぎる操作を受け付けない | ユニット `hardening.test.ts`（入力の検査、回数制限、包装の数の合わせ直し、割引の割り当て、プライベートトークンと IP） |
 | アクセス制御：他の顧客の注文・住所を見られない | E2E「アクセス制御」「改ざんしたセッション」 |

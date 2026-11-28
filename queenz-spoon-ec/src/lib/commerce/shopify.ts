@@ -4,7 +4,7 @@ import { assertNoUserErrors, storefront } from '../shopify/storefront';
 import * as Q from '../shopify/queries';
 import { mapCart, mapFlavor, mapOption, mapSet, type SfCart, type SfProduct } from '../shopify/map';
 import type { CartResult, CommerceAdapter, LineInput } from './types';
-import type { Flavor } from '../types';
+import type { Flavor, SetProduct } from '../types';
 
 export const CATALOG_TAG = 'catalog';
 const CATALOG = { revalidate: 60, tags: [CATALOG_TAG] };
@@ -29,6 +29,20 @@ async function flavorTitles(): Promise<Record<string, string>> {
   return Object.fromEntries(flavors.map((f: Flavor) => [f.handle, f.title]));
 }
 
+/**
+ * セットが買えるかを、フレーバーの在庫からも決める（Shopify 側でセットの在庫がフレーバーと連動しない設定でも、売り切れを表示できる）。
+ * おまかせ：入っているフレーバーが全部そろう。選べる：在庫の合計がセットの個数以上
+ */
+function withFlavorStock(set: SetProduct, flavors: Flavor[]): SetProduct {
+  if (!set.available) return set;
+  const stock = (handle: string) => {
+    const f = flavors.find((x) => x.handle === handle);
+    return f && f.available ? f.quantityAvailable : 0;
+  };
+  const available = set.type === 'omakase' ? (set.fixedFlavors ?? []).every((ff) => stock(ff.handle) >= ff.quantity) : flavors.reduce((s, f) => s + stock(f.handle), 0) >= set.size;
+  return { ...set, available };
+}
+
 type Payload = { cart: SfCart | null; userErrors: { message: string }[] };
 
 async function cartResult(payload: Payload): Promise<CartResult> {
@@ -43,11 +57,13 @@ export const shopifyAdapter: CommerceAdapter = {
     return (await productsByTag('flavor', opts?.fresh)).map(mapFlavor);
   },
   async getSets() {
-    return (await productsByTag('set')).map(mapSet);
+    const [sets, flavors] = await Promise.all([productsByTag('set'), productsByTag('flavor')]);
+    const fl = flavors.map(mapFlavor);
+    return sets.map((p) => withFlavorStock(mapSet(p), fl));
   },
   async getSet(handle) {
-    const data = await storefront<{ product: SfProduct | null }>(Q.PRODUCT_BY_HANDLE, { handle }, CATALOG);
-    return data.product && data.product.tags.includes('set') ? mapSet(data.product) : null;
+    const [data, flavors] = await Promise.all([storefront<{ product: SfProduct | null }>(Q.PRODUCT_BY_HANDLE, { handle }, CATALOG), productsByTag('flavor')]);
+    return data.product && data.product.tags.includes('set') ? withFlavorStock(mapSet(data.product), flavors.map(mapFlavor)) : null;
   },
   async getOptions() {
     return (await productsByTag('option')).map(mapOption);

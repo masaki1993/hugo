@@ -16,47 +16,76 @@ export function verifyShopifyHmac(rawBody: string, hmacHeader: string | null, se
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-/** 処理済みイベントの記録。本番は Supabase（任意）など永続ストアを使う */
+/**
+ * Webhook の重複判定。イベントごとに「処理中 → 完了」を記録する。
+ * - 完了したイベントがもう一度届いたら、何もしない
+ * - 処理中のまま止まったもの（サーバーが途中で落ちた・時間切れ）は、STALE_MS を過ぎたら次の再送で引き取ってやり直す
+ * 本番は Supabase など、複数台で共有できる保存先を使う
+ */
 export interface EventStore {
-  /** 初めてのイベントなら true を返して記録する。すでにあれば false */
+  /** このイベントを処理してよければ true（初めて、または処理中のまま止まっていた）。完了済み・ほかが処理中なら false */
   claim(eventId: string): Promise<boolean>;
+  /** 処理が終わった印を付ける（以後の再送は重複として扱う） */
+  done(eventId: string): Promise<void>;
   /** 処理に失敗したときに記録を消す（Shopify の再送で、もう一度処理できるように） */
   release(eventId: string): Promise<void>;
 }
 
+/** 処理中のまま、これより長く止まっていたら引き取る（Shopify が待つのは5秒、関数の上限よりも長く取る） */
+export const STALE_MS = 2 * 60_000;
+
 export class MemoryEventStore implements EventStore {
-  private seen = new Map<string, number>();
-  constructor(private ttlMs = 1000 * 60 * 60 * 48) {}
+  private seen = new Map<string, { at: number; done: boolean }>();
+  constructor(private ttlMs = 1000 * 60 * 60 * 48, private now: () => number = Date.now) {}
   async claim(eventId: string) {
-    const now = Date.now();
-    for (const [k, t] of this.seen) if (now - t > this.ttlMs) this.seen.delete(k);
-    if (this.seen.has(eventId)) return false;
-    this.seen.set(eventId, now);
+    const now = this.now();
+    for (const [k, v] of this.seen) if (now - v.at > this.ttlMs) this.seen.delete(k);
+    const cur = this.seen.get(eventId);
+    if (cur && (cur.done || now - cur.at < STALE_MS)) return false;
+    this.seen.set(eventId, { at: now, done: false });
     return true;
+  }
+  async done(eventId: string) {
+    this.seen.set(eventId, { at: this.now(), done: true });
   }
   async release(eventId: string) {
     this.seen.delete(eventId);
   }
 }
 
-/** Supabase の webhook_events テーブル（event_id に一意制約）に入れる。重複なら 409 */
+/** Supabase の webhook_events テーブル（event_id が主キー、status、claimed_at）。定義は docs/shopify-setup.md 6章 */
 export class SupabaseEventStore implements EventStore {
   constructor(private url: string, private key: string) {}
-  async claim(eventId: string) {
-    const res = await fetch(`${this.url}/rest/v1/webhook_events`, {
-      method: 'POST',
-      headers: { apikey: this.key, Authorization: `Bearer ${this.key}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-      body: JSON.stringify({ event_id: eventId }),
+  private req(path: string, init: RequestInit & { prefer?: string }) {
+    return fetch(`${this.url}/rest/v1/webhook_events${path}`, {
+      ...init,
+      headers: { apikey: this.key, Authorization: `Bearer ${this.key}`, 'Content-Type': 'application/json', Prefer: init.prefer ?? 'return=minimal' },
+      signal: AbortSignal.timeout(3000),
     });
-    if (res.status === 409) return false;
-    if (!res.ok) throw new Error(`event store ${res.status}`);
-    return true;
+  }
+  async claim(eventId: string) {
+    const res = await this.req('', { method: 'POST', body: JSON.stringify({ event_id: eventId, status: 'processing' }) });
+    if (res.ok) return true;
+    if (res.status !== 409) throw new Error(`event store ${res.status}`);
+    // すでに記録がある。処理中のまま止まっているものだけ引き取る（条件つきの更新なので、同時に届いても1つだけが通る）
+    const stale = new Date(Date.now() - STALE_MS).toISOString();
+    const take = await this.req(`?event_id=eq.${encodeURIComponent(eventId)}&status=eq.processing&claimed_at=lt.${encodeURIComponent(stale)}`, {
+      method: 'PATCH',
+      prefer: 'return=representation',
+      body: JSON.stringify({ claimed_at: new Date().toISOString() }),
+    });
+    if (!take.ok) throw new Error(`event store ${take.status}`);
+    return ((await take.json()) as unknown[]).length > 0;
+  }
+  async done(eventId: string) {
+    const res = await this.req(`?event_id=eq.${encodeURIComponent(eventId)}`, { method: 'PATCH', body: JSON.stringify({ status: 'done' }) });
+    // 印を付けられなくても処理は終わっている。次の再送でもう一度処理されるが、書き込みは同じ値の上書きなので害はない（在庫の調整だけは二重になりうるので知らせる）
+    if (!res.ok) console.error(`webhook event ${eventId} を完了にできませんでした（${res.status}）`);
   }
   async release(eventId: string) {
-    await fetch(`${this.url}/rest/v1/webhook_events?event_id=eq.${encodeURIComponent(eventId)}`, {
-      method: 'DELETE',
-      headers: { apikey: this.key, Authorization: `Bearer ${this.key}` },
-    });
+    const res = await this.req(`?event_id=eq.${encodeURIComponent(eventId)}`, { method: 'DELETE' });
+    // 消せなくても、処理中のまま STALE_MS を過ぎれば次の再送で引き取られる
+    if (!res.ok) console.error(`webhook event ${eventId} の記録を消せませんでした（${res.status}）`);
   }
 }
 

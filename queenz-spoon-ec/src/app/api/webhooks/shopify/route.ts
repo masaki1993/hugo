@@ -39,14 +39,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, revalidated: 'content' });
   }
 
+  // 扱うのは注文の作成とキャンセルだけ。ほかのトピックは記録せずに返す
+  if (topic !== 'orders/create' && topic !== 'orders/cancelled') return NextResponse.json({ ok: true, ignored: topic });
+  // 同じ出来事から複数のトピックが届くと、イベント ID が同じになる。トピックと組にして見分ける
+  const eventKey = `${topic}:${eventId}`;
   const store = eventStore();
   // 在庫を Webhook で減らすモードでは、重複判定を必ず共有の保存先（Supabase）で行う。
   // メモリ上の記録は台ごとに別なので、同じ注文が別の台に届くと在庫を二重に減らしてしまう。設定がなければ処理しない
-  if (store === memory && inventoryMode() === 'webhook' && process.env.NODE_ENV === 'production' && (topic === 'orders/create' || topic === 'orders/cancelled')) {
+  if (store === memory && inventoryMode() === 'webhook' && process.env.NODE_ENV === 'production') {
     console.error('INVENTORY_MODE=webhook には SUPABASE_URL と SUPABASE_SERVICE_ROLE_KEY が必要です（Webhook を処理していません）');
     return NextResponse.json({ error: 'durable event store required' }, { status: 500 });
   }
-  if (!(await store.claim(eventId))) {
+  if (!(await store.claim(eventKey))) {
     // 重複して届いたイベントは、何もせず 200 を返す（Shopify の再送を止める）
     return NextResponse.json({ ok: true, duplicate: true });
   }
@@ -59,9 +63,10 @@ export async function POST(req: Request) {
         await applyCancel(order.admin_graphql_api_id, record.shipped, adminActions);
         if (record.shipDate) await countShipment(record.shipDate, -1).catch((e) => console.error('countShipment failed', e));
       }
+      await store.done(eventKey);
       return NextResponse.json({ ok: true, cancelled: true, restocked: record ? record.shipped.length : 0 });
     } catch (e) {
-      await store.release(eventId);
+      await store.release(eventKey);
       console.error('webhook orders/cancelled failed', e);
       return NextResponse.json({ error: 'processing failed' }, { status: 500 });
     }
@@ -88,10 +93,11 @@ export async function POST(req: Request) {
       await applyPlan(order.admin_graphql_api_id, plan, adminActions);
       // 繁忙期の出荷上限のために、出荷日ごとの件数を数える（Supabase があるときだけ）
       await countShipment(plan.shipDate).catch((e) => console.error('countShipment failed', e));
+      await store.done(eventKey);
       return NextResponse.json({ ok: true, tags: plan.tags, shipDate: plan.shipDate });
     } catch (e) {
       // 失敗したら記録を消して 500 を返す（Shopify が再送したときに、もう一度処理できる）
-      await store.release(eventId);
+      await store.release(eventKey);
       console.error('webhook orders/create failed', e);
       return NextResponse.json({ error: 'processing failed' }, { status: 500 });
     }

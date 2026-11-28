@@ -19,16 +19,22 @@ function useAction() {
     setError(null);
     setDone(null);
     start(async () => {
-      const r = await fn();
-      notifyCartChanged();
-      if (r && !r.ok) setError(r.error);
-      else if (okMessage) setDone(okMessage);
+      try {
+        const r = await fn();
+        notifyCartChanged();
+        if (r && !r.ok) setError(r.error);
+        else if (okMessage) setDone(okMessage);
+      } catch (e) {
+        // チェックアウトへ移るとき（redirect）は Next.js が処理する。それ以外は、つながらなかったことを伝える
+        if (e && typeof e === 'object' && 'digest' in e && String((e as { digest: unknown }).digest).startsWith('NEXT_REDIRECT')) throw e;
+        setError('ただいま操作できません。時間をおいて、もう一度お試しください');
+      }
     });
   };
   return { pending, error, done, run };
 }
 
-export function CartView({ cart, booked }: { cart: Cart; booked: Record<string, number> }) {
+export function CartView({ cart, booked, now }: { cart: Cart; booked: Record<string, number>; /** サーバーの時刻（端末の時計がずれていても、選べる日がサーバーの判定と合うように） */ now: number }) {
   const a = cart.attributes;
   const lines = useAction();
   const delivery = useAction();
@@ -40,7 +46,7 @@ export function CartView({ cart, booked }: { cart: Cart; booked: Record<string, 
   const [date, setDate] = useState(a[CART_ATTR.deliveryDate] ?? '');
   const [slot, setSlot] = useState(a[CART_ATTR.deliveryTime] ?? '');
   const [postal, setPostal] = useState(a[CART_ATTR.deliveryPostalCode] ?? '');
-  const dateOptions = useMemo(() => (prefecture ? deliveryDateOptions(new Date(), prefecture, undefined, booked) : []), [prefecture, booked]);
+  const dateOptions = useMemo(() => (prefecture ? deliveryDateOptions(new Date(now), prefecture, undefined, booked) : []), [prefecture, booked, now]);
   const g0 = readGift(a);
   const [g, setG] = useState(g0);
   const [code, setCode] = useState(cart.discountCodes[0]?.code ?? '');

@@ -95,8 +95,26 @@ describe('Webhook の受け口（/api/webhooks/shopify）', () => {
     const { POST } = await import('@/app/api/webhooks/shopify/route');
     const res = await POST(request('orders/cancelled', order, 'evt-cancel-1'));
     expect(await res.json()).toEqual({ ok: true, cancelled: true, restocked: 1 });
-    const adj = adminBodies.find((b) => b.query.includes('inventoryAdjustQuantities'))!.variables.input as { changes: { delta: number }[] };
-    expect(adj.changes).toEqual([{ inventoryItemId: 'gid://shopify/InventoryItem/1', locationId: 'gid://shopify/Location/1', delta: 6 }]);
+    const call = adminBodies.find((b) => b.query.includes('inventoryAdjustQuantities'))!;
+    const adj = call.variables.input as { changes: { delta: number }[] };
+    expect(adj.changes).toEqual([{ inventoryItemId: 'gid://shopify/InventoryItem/1', locationId: 'gid://shopify/Location/1', delta: 6, changeFromQuantity: null }]);
+    // 2026-04 以降の版で必須の冪等キー。同じ注文のやり直しでは同じキーになる（Shopify 側で二重の調整を防ぐ）
+    expect(call.query).toContain('@idempotent(key: $idempotencyKey)');
+    const key1 = call.variables.idempotencyKey;
+    expect(key1).toMatch(/^[0-9a-f]{64}$/);
+    await POST(request('orders/cancelled', order, 'evt-cancel-2'));
+    const again = adminBodies.filter((b) => b.query.includes('inventoryAdjustQuantities'));
+    expect(again).toHaveLength(2);
+    expect(again[1].variables.idempotencyKey).toBe(key1);
+  });
+
+  it('同じイベント ID でも、トピックが違えば別のものとして処理する。扱わないトピックは記録しない', async () => {
+    const { POST } = await import('@/app/api/webhooks/shopify/route');
+    expect(await (await POST(request('orders/paid', order, 'evt-shared-1'))).json()).toEqual({ ok: true, ignored: 'orders/paid' });
+    const created = await (await POST(request('orders/create', order, 'evt-shared-1'))).json();
+    expect(created.duplicate).toBeUndefined();
+    expect(created.shipDate).toBeTruthy();
+    expect((await (await POST(request('orders/create', order, 'evt-shared-1'))).json()).duplicate).toBe(true);
   });
 
   it('署名が違えば 401、イベント ID がなければ 400。商品の更新ではキャッシュを捨てる', async () => {

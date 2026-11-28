@@ -106,7 +106,8 @@ export function mapSet(p: SfProduct): SetProduct {
     description: p.description,
     tone: (TONES.includes(m.tone as Tone) ? m.tone : 'caramel') as Tone,
     fixedFlavors: fixed,
-    available: !!v?.availableForSale,
+    // set_type の入れ忘れ・書き間違いは、選べるセットとして売らずに「在庫なし」にして気づけるようにする
+    available: !!v?.availableForSale && (m.set_type === 'omakase' || m.set_type === 'choose'),
     image: p.featuredImage,
     images: p.images?.nodes ?? [],
     tags: p.tags,

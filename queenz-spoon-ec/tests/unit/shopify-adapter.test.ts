@@ -112,6 +112,32 @@ describe('Shopify アダプター', () => {
     expect(v[1]).toEqual({ cartId: 'c', addresses: [{ selected: true, address: { deliveryAddress: { countryCode: 'JP', provinceCode: 'JP-01' } } }] });
   });
 
+  it('読み込みは、混雑（430）・一時的な失敗（5xx）のときに1回だけやり直す。書き込みはやり直さない', async () => {
+    const { storefront } = await import('@/lib/shopify/storefront');
+    const { CART_LINES_ADD } = await import('@/lib/shopify/queries');
+    let n = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => (++n === 1 ? new Response('busy', { status: 430 }) : new Response(JSON.stringify({ data: { ok: true } })))));
+    expect(await storefront('query { shop { name } }')).toEqual({ ok: true });
+    expect(n).toBe(2);
+    n = 0;
+    await expect(storefront(CART_LINES_ADD, {})).rejects.toThrow(/430/);
+    expect(n).toBe(1);
+  });
+
+  it('おまかせセットは、入っているフレーバーの在庫が足りなければ「在庫なし」。set_type の入れ忘れも売らない', async () => {
+    const { shopifyAdapter } = await import('@/lib/commerce/shopify');
+    const meta = (type: string | null, fixed: string) => [...(type ? [{ key: 'set_type', value: type }] : []), { key: 'set_size', value: '6' }, { key: 'fixed_flavors', value: fixed }];
+    respond = (b) => ({
+      products: {
+        nodes: String(b.variables.query) === 'tag:flavor'
+          ? [product('milk', ['flavor'], 10), product('waguri', ['flavor'], 1)]
+          : [product('ok-6', ['set'], null, meta('omakase', '[{"handle":"milk","quantity":6}]')), product('short-6', ['set'], null, meta('omakase', '[{"handle":"milk","quantity":4},{"handle":"waguri","quantity":2}]')), product('choose-6', ['set'], null, meta('choose', '[]')), product('typo-6', ['set'], null, meta(null, '[]'))],
+      },
+    });
+    const sets = await shopifyAdapter.getSets();
+    expect(Object.fromEntries(sets.map((x) => [x.handle, x.available]))).toEqual({ 'ok-6': true, 'short-6': false, 'choose-6': true, 'typo-6': false });
+  });
+
   it('Shopify が返した userErrors は例外にする（在庫切れなどを握りつぶさない）', async () => {
     const { shopifyAdapter } = await import('@/lib/commerce/shopify');
     respond = () => ({ cartLinesAdd: { cart: null, userErrors: [{ message: '在庫がありません' }] } });
