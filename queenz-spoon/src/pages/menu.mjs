@@ -15,7 +15,7 @@ export const UI = {
 export default {
   out: 'menu.html',
   title: 'メニュー / Menu',
-  description: "Queen'z Spoon の店内メニュー。日本語・English・中文・Español・Français で定番と季節のフレーバーをご覧いただけます。",
+  description: "Queen'z Spoon の店内メニュー。日本語・English・简体中文・繁體中文・한국어・Español・Français で定番と季節のフレーバーをご覧いただけます。",
   bodyClass: 'page-menu',
   bare: true,
   head: '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;600&display=swap">',

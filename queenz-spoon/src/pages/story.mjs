@@ -46,7 +46,7 @@ export default {
       <h2 id="promise-title" class="display">私たちが大切にしている、3つのこと。</h2>
     </div>
     <ol class="promise" role="list">
-      <li class="reveal"><span class="promise__num" lang="en">01</span><h3>素材は、産地から</h3><p>できるだけ産地から直接届けていただき、育て方まで調べてから使っています。</p></li>
+      <li class="reveal"><span class="promise__num" lang="en">01</span><h3>素材は、産地から</h3><p>できるだけ産地から直接届けていただき、無農薬かどうかなども調べながら選んでいます。</p></li>
       <li class="reveal"><span class="promise__num" lang="en">02</span><h3>手間は、惜しまない</h3><p>追熟させ、蒸して、手でくり抜く。できあいのものでは出せない香りのために。</p></li>
       <li class="reveal"><span class="promise__num" lang="en">03</span><h3>本物だけを見せる</h3><p>写真と動画は、すべて本物。AI で作った画像は使いません。</p></li>
     </ol>

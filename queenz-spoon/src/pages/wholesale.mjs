@@ -104,7 +104,7 @@ export function form(kind) {
   ${field('name', 'お名前', `<input type="text" ${attrs('name', 'required autocomplete="name"')}>`, { req: true })}
   ${field('email', 'メールアドレス', `<input type="email" ${attrs('email', 'required autocomplete="email" inputmode="email"')}>`, { req: true })}
   ${field('tel', '電話番号', `<input type="tel" ${attrs('tel', 'autocomplete="tel" inputmode="tel"')}>`)}
-  ${b2b ? field('area', 'お店の地域', `<input type="text" ${attrs('area', 'autocomplete="address-level1" placeholder="例：福岡市中央区"')}>`) : ''}
+  ${b2b ? field('area', 'お店の地域', `<input type="text" ${attrs('area', 'autocomplete="address-level1" placeholder="例：○○市○○区"')}>`) : ''}
   ${b2b ? field('volume', 'ご希望の量の目安', `<input type="text" ${attrs('volume', 'placeholder="例：週に1回、コース30名分ほど"')}>`) : ''}
   ${b2b ? `<div class="field field--check"><input type="checkbox" id="tasting" name="tasting" value="希望する"><label for="tasting">試食・サンプルを希望する</label></div>` : ''}
   ${b2b ? field('start', 'ご希望の開始時期', `<input type="text" ${attrs('start', 'placeholder="例：2月のコースから"')}>`) : ''}

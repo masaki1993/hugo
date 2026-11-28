@@ -335,7 +335,7 @@ html:not(.js) .draft-bar__close { display: none; }
 /* ---------- トップ：工程ストリップ ---------- */
 .craft-teaser { padding-block: clamp(80px, 12vw, 160px); background: var(--paper); }
 .craft-teaser__head { max-width: 1240px; display: grid; gap: 0 64px; margin-bottom: clamp(40px, 6vw, 72px); }
-@media (min-width: 900px) { .craft-teaser__head { grid-template-columns: 1fr 1fr; align-items: end; } .craft-teaser__head .eyebrow { grid-column: 1 / -1; } }
+.craft-teaser__lead { max-width: 40em; }
 .craft-teaser__lead { font-size: 1.0625rem; line-height: 2.1; }
 .process-strip {
   list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 26vw);
@@ -572,10 +572,11 @@ html:not(.draft-closed) .page-home .scrolly__toggle { bottom: 84px; }
 /* ---------- 店内メニュー（QR） ---------- */
 .page-menu .site-header { position: relative; }
 .menu-app__bar { position: sticky; top: 0; z-index: 40; background: rgba(250, 246, 240, 0.96); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
-.lang-switch { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0; }
+.lang-switch { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 10px 0; }
+@media (min-width: 640px) { .lang-switch { grid-template-columns: repeat(7, auto); justify-content: start; } }
 .lang-switch::-webkit-scrollbar { display: none; }
 .lang-switch::-webkit-scrollbar { display: none; }
-.lang-switch button { flex: 1 0 auto; white-space: nowrap; min-height: 44px; padding: 0 8px; font-size: 0.8125rem !important; border-radius: 999px; border: 1px solid var(--line); background: var(--white); cursor: pointer; font-size: 0.9rem; letter-spacing: 0.02em; }
+.lang-switch button { white-space: nowrap; min-width: 0; min-height: 44px; padding: 0 8px; font-size: 0.8125rem !important; border-radius: 999px; border: 1px solid var(--line); background: var(--white); cursor: pointer; font-size: 0.9rem; letter-spacing: 0.02em; }
 .lang-switch button[aria-pressed='true'] { background: var(--ink); color: var(--white); border-color: var(--ink); }
 .menu-app__body { padding-block: 20px 48px; }
 .menu-app__lead { color: var(--ink-soft); font-size: 0.95rem; }

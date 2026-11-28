@@ -50,7 +50,6 @@ ${open ? '' : `<div class="notice wrap wrap--narrow" role="status">
     <dl class="spec-list">
       <div><dt>お届け方法</dt><dd>冷凍便でお届けする予定です。</dd></div>
       <div><dt>同封物</dt><dd>フレーバーガイド（それぞれの味と、おいしく食べるためのひと手間をご紹介。いま製作中です）</dd></div>
-      <div><dt>食べごろ</dt><dd>おいしく食べるためのひと手間は、同封のフレーバーガイドでご案内します。</dd></div>
       <div><dt>価格・送料</dt><dd>オープン時にオンラインショップでご案内します。</dd></div>
     </dl>
     <p class="small">ホテル・レストランなど業務用のご注文は <a href="${root}wholesale.html">こちら</a> からご相談ください。</p>

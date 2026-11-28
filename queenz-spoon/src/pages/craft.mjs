@@ -28,7 +28,7 @@ export default {
     <p class="eyebrow" lang="en">Sourcing</p>
     <h2 id="source-title" class="display">ほとんどの素材を、<br>産地から直接。</h2>
     <div class="prose">
-      <p>Queen'z Spoon の素材は、そのほとんどを産地から直接届けていただいています。どこで、誰が、どんなふうに育てたのか。農薬を使っているかどうかまで調べてから、使う素材を決めています。</p>
+      <p>Queen'z Spoon の素材は、そのほとんどを産地から直接届けていただいています。どこで、誰が、どんなふうに育てたのか。無農薬かどうかなども調べながら、使う素材を選んでいます。</p>
       <p>素材がよければ、ジェラートはそれだけでおいしくなる。だから私たちの仕事は、まずいい素材に出会うことから始まります。</p>
     </div>
   </div>
@@ -50,9 +50,8 @@ export default {
       <caption class="sr-only">仕込み方のちがい</caption>
       <thead><tr><td></td><th scope="col">よくある方法</th><th scope="col">Queen'z Spoon</th></tr></thead>
       <tbody>
-        <tr><th scope="row">素材</th><td>市販の冷凍ピューレ</td><td>産地から届く素材</td></tr>
-        <tr><th scope="row">下ごしらえ</th><td>解凍してそのまま</td><td>追熟・蒸す・手でくり抜く</td></tr>
-        <tr><th scope="row">香り</th><td>時間とともに抜けやすい</td><td>ピューレにする瞬間に閉じ込める</td></tr>
+        <tr><th scope="row">素材</th><td>市販の冷凍ピューレを使う</td><td>産地から届く素材</td></tr>
+        <tr><th scope="row">下ごしらえ</th><td>解凍してそのままマシンへ</td><td>追熟・蒸す・手でくり抜く</td></tr>
       </tbody>
     </table>
     <div class="prose">
