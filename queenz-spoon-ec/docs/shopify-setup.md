@@ -12,13 +12,14 @@
 | Headless チャネルを追加し、Storefront API の公開トークンを発行 | 販売チャネル → Headless | `SHOPIFY_STORE_DOMAIN`, `SHOPIFY_STOREFRONT_TOKEN` |
 | 新顧客アカウントを有効化し、Customer Account API のクライアント（公開クライアント・PKCE）を作成。コールバック URL：`{サイトURL}/account/callback`、ログアウト後の URL：`{サイトURL}/account`、JavaScript オリジン：`{サイトURL}` | Headless チャネル → Customer Account API | `SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID`, `SHOPIFY_SHOP_ID`, `NEXT_PUBLIC_SITE_URL`, `SESSION_SECRET` |
 | Admin API を呼ぶアプリを用意（下の「Admin API のアプリ」） | 管理画面または Dev Dashboard | `SHOPIFY_ADMIN_TOKEN` または `SHOPIFY_CLIENT_ID`＋`SHOPIFY_CLIENT_SECRET` |
-| Webhook を `{サイトURL}/api/webhooks/shopify` に登録：`orders/create`、`products/update`、`inventory_levels/update` | アプリの設定（`shopify.app.toml` の `[webhooks]`、または Admin API の `webhookSubscriptionCreate`） | `SHOPIFY_WEBHOOK_SECRET` |
+| Webhook を `{サイトURL}/api/webhooks/shopify` に登録：`orders/create`、`orders/cancelled`、`products/update`、`inventory_levels/update` | アプリの設定（`shopify.app.toml` の `[webhooks]`、または Admin API の `webhookSubscriptionCreate`） | `SHOPIFY_WEBHOOK_SECRET` |
 
 ### Admin API のアプリ［要検証：Phase 0 で最新の公式ドキュメントを確認］
 - **管理画面で作るカスタムアプリ**（設定 → アプリと販売チャネル → アプリを開発）：固定のトークン（`shpat_…`）を `SHOPIFY_ADMIN_TOKEN` に入れる。新規作成ができないストアでは次の方法を使う
 - **Dev Dashboard のアプリ**：クライアント ID とシークレットを `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` に入れる。`src/lib/shopify/admin.ts` がクライアント資格情報でトークン（24時間有効）を取り、期限前に取り直す
 - スコープ：`read_orders`, `write_orders`, `read_products`, `read_legal_policies`（特商法の表記）, `write_customers`（メールマガジンの登録）。`INVENTORY_MODE=webhook` にするなら `write_inventory`, `read_locations` も
 - Admin API のトークンとシークレットはサーバー側（Vercel の環境変数）にだけ置き、`NEXT_PUBLIC_` を付けない
+- 注文の Webhook には顧客の住所などが入るため、Dev Dashboard のアプリでは「保護対象の顧客データ」へのアクセス申請が必要になる場合がある［要検証］。このアプリが使うのは `province_code`・`zip`・注文属性・明細だけ
 
 ### Webhook の署名
 - アプリが登録した Webhook は、**そのアプリのクライアントシークレット**で署名される（`X-Shopify-Hmac-Sha256`）。この値を `SHOPIFY_WEBHOOK_SECRET` に入れる
@@ -51,10 +52,12 @@
 - 分類用のタグ：`6cups` / `12cups` / `18cups` / `omakase` / `choose` / `classic` / `gift` / `limited`（`content/collections.json` と対応）
 - **選べるセット**：カートの行属性 `_bundle_flavors` を Cart Transform（`extensions/cart-transform/`・下書き）で構成品に展開し、フレーバー単位で在庫を引き当てる［要検証：プランと Functions の可否］
 - **おまかせセット**：固定バンドル（Shopify Bundles などで構成品を登録）。`fixed_flavors` は表示と発送フレーバーの記録に使う
-- Functions が使えない場合は `INVENTORY_MODE=webhook` にすると、注文作成の Webhook がフレーバーの在庫を減らす（`extensions/README.md`）
+- Cart Transform を有効にする手順：Shopify CLI でアプリにこの拡張を入れて `shopify app deploy` → ストアにインストール → Admin API で `cartTransformCreate(functionId: …)` を1回実行（1ストアに1つ）［要検証：target 名は API バージョンで変わるため、CLI の雛形（`shopify app generate extension`）と見比べる］
+- Functions が使えない場合は `INVENTORY_MODE=webhook` にすると、注文作成の Webhook がフレーバーの在庫を減らし、キャンセルで戻す（`extensions/README.md`）
+- 行の属性 `_bundle_flavors` は公開トークンから書けるため、個数がセットと合わない注文は Cart Transform が展開せず、Webhook が `bundle-check` のタグを付ける。チェックアウトで止めたい場合は、検証用の Function（Cart and Checkout Validation）を足す［要検証・Plus］
 
 ### 注文のメタフィールド
-- `custom.shipped_flavors`（JSON）、`custom.hide_prices`（真偽値）、`custom.staff_notes`（複数行テキスト）の定義を作る
+- `custom.shipped_flavors`（JSON）、`custom.hide_prices`（真偽値）、`custom.ship_date`（日付・出荷予定日）、`custom.staff_notes`（複数行テキスト）の定義を作る
 - `custom.shipped_flavors` は**「顧客アカウント API でのアクセス」を「読み取り」**にする（マイページの注文履歴に発送フレーバーを出すため）
 
 ### オプション
@@ -62,7 +65,10 @@
 
 ## 3. 税・配送
 - 商品（フレーバー・セット）は軽減税率8%、送料・ギフト包装は10%（税の上書き設定）。価格は税込で登録
-- 配送プロファイル：全商品を冷凍便。都道府県ゾーン × 個数（箱の大きさ）の料金表を `content/shipping.json` と同じ値に
+- 配送プロファイル：全商品を冷凍便。Shopify の送料の条件は「重量」か「注文金額」なので、**カップ1個の重量を決めて、重量帯で箱の大きさを表す**
+  - 例：フレーバー1個＝0.15kg とし、セット商品（バンドルの親）とギフト包装は 0kg にする（展開しない場合は、セットの重量を 0.15kg × 個数にする）
+  - 都道府県ごとのゾーンに、0〜0.9kg（6個まで）／0.9〜1.8kg（12個まで）／1.8〜3.6kg（24個まで）の料金を `content/shipping.json` と同じ値で登録する
+  - カートの送料の目安（`src/lib/shipping.ts`）は同じ表から計算している。確定額はチェックアウトで Shopify が出す
 - 配送日時アプリを使う場合は、休業日・締め時刻・最遠日を `content/delivery.json` と同じ値に。アプリがカート属性を読めない場合は、このストアの計算（`src/lib/delivery.ts`）と注文属性のキー名を物流側に合わせる［要検証］
 - 離島など：配送ゾーンから除外し、`content/delivery.json` の `excludedPostalPrefixes` にも登録
 
@@ -82,16 +88,18 @@ create table webhook_events (event_id text primary key, received_at timestamptz 
 
 -- 繁忙期の「1日あたりの出荷上限」のための、出荷日ごとの件数
 create table shipments_by_day (ship_date date primary key, count int not null default 0);
-create function increment_shipment(d date) returns void language sql as
-  $$ insert into shipments_by_day (ship_date, count) values (d, 1)
-     on conflict (ship_date) do update set count = shipments_by_day.count + 1 $$;
+create function increment_shipment(d date, n int default 1) returns void language sql as
+  $$ insert into shipments_by_day (ship_date, count) values (d, greatest(n, 0))
+     on conflict (ship_date) do update set count = greatest(shipments_by_day.count + n, 0) $$;
 ```
 `SUPABASE_URL` と `SUPABASE_SERVICE_ROLE_KEY` を入れると有効になります。入れない場合、重複判定はメモリ内、出荷上限は「上限なし」として動きます（配送日時アプリ側で上限を扱える場合は不要）。注文・顧客の正本は Supabase に持たせません。
 
 ## 7. Phase 0 で確かめること（このリポジトリの［要検証］）
 - [ ] Storefront API：商品・メタフィールド・在庫数が読める／カートの作成・属性・クーポンが通る（`src/lib/shopify/queries.ts`）
-- [ ] Customer Account API：ログイン・トークンの更新・ログアウト、注文と `custom.shipped_flavors` が読める（`src/lib/customer.ts`）
-- [ ] Webhook：`orders/create` の中身（`note_attributes`、`shipping_address.province_code`、明細の `properties`）が `tests/unit/webhook.test.ts` の形と合っている
+- [ ] Customer Account API：ログイン・トークンの更新・ログアウト、注文と `custom.shipped_flavors` が読める、明細の `group` の形（`src/lib/customer.ts`）
+- [ ] カートと会員の結び付け（`cartBuyerIdentityUpdate` に Customer Account API のトークンを渡す）で、チェックアウトがログイン済みになるか
+- [ ] 設定 → 顧客アカウント／通知で「メール登録の確認（ダブルオプトイン）」を有効にする（メールマガジンの登録は確認待ちで記録する）
+- [ ] Webhook：`orders/create` の中身（`note_attributes`、`shipping_address.province_code`、明細の `properties`）が `tests/unit/webhook.test.ts` の形と合っている。バンドルを展開した注文で、Admin API の `lineItemGroup` から親のセットが取れる
 - [ ] 配送日時アプリ・ギフトアプリが、カート属性（[attribute-keys.md](attribute-keys.md)）を読めるか
 - [ ] Cart Transform が使えるプランか（使えなければ `INVENTORY_MODE=webhook`）
 - [ ] Admin API のアプリの作り方（固定トークンか、クライアント資格情報か）

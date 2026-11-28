@@ -3,11 +3,11 @@
 // Supabase がなければ空（上限なしとして動く）。注文・顧客の正本は持たない。
 //
 //   create table shipments_by_day (ship_date date primary key, count int not null default 0);
-//   create function increment_shipment(d date) returns void language sql as
-//     $$ insert into shipments_by_day (ship_date, count) values (d, 1)
-//        on conflict (ship_date) do update set count = shipments_by_day.count + 1 $$;
+//   create function increment_shipment(d date, n int default 1) returns void language sql as
+//     $$ insert into shipments_by_day (ship_date, count) values (d, greatest(n, 0))
+//        on conflict (ship_date) do update set count = greatest(shipments_by_day.count + n, 0) $$;
 
-import { addDays, deliveryDateOptions, earliestShipDate, regionOf, deliveryRules } from './delivery';
+import { deliveryRules } from './delivery';
 
 function cfg() {
   const url = process.env.SUPABASE_URL;
@@ -29,11 +29,9 @@ export async function bookedShipments(): Promise<Record<string, number>> {
   }
 }
 
-/** 注文1件ぶん、出荷日の件数を1増やす */
-export async function countShipment(deliveryDate: string | undefined, prefecture: string | undefined, orderedAt: Date): Promise<void> {
+/** 出荷日の件数を増減する（注文で +1、キャンセルで −1） */
+export async function countShipment(shipDate: string, delta: 1 | -1 = 1): Promise<void> {
   const c = cfg();
   if (!c) return;
-  const region = prefecture ? regionOf(prefecture) : null;
-  const ship = deliveryDate && region ? addDays(deliveryDate, -deliveryRules.transitDaysByRegion[region]) : (prefecture && deliveryDateOptions(orderedAt, prefecture)[0]?.shipDate) || earliestShipDate(orderedAt);
-  await fetch(`${c.url}/rest/v1/rpc/increment_shipment`, { method: 'POST', headers: { apikey: c.key, Authorization: `Bearer ${c.key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ d: ship }) });
+  await fetch(`${c.url}/rest/v1/rpc/increment_shipment`, { method: 'POST', headers: { apikey: c.key, Authorization: `Bearer ${c.key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ d: shipDate, n: delta }) });
 }

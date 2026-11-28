@@ -69,9 +69,18 @@ export const shopifyAdapter: CommerceAdapter = {
     return cartResult(data.cartLinesRemove);
   },
   async setAttributes(token, attrs) {
-    const attributes = Object.entries(attrs).map(([key, value]) => ({ key, value }));
+    // cartAttributesUpdate は属性を丸ごと置き換えるので、いまの属性を読んでから合わせて送る
+    // （お届け日時を保存したらギフトの指定が消える、ということが起きないように）
+    const current = await storefront<{ cart: { attributes: { key: string; value: string }[] } | null }>(`query($id: ID!) { cart(id: $id) { attributes { key value } } }`, { id: token });
+    const merged = { ...Object.fromEntries((current.cart?.attributes ?? []).map((a) => [a.key, a.value])), ...attrs };
+    const attributes = Object.entries(merged).filter(([, value]) => value !== '').map(([key, value]) => ({ key, value }));
     const data = await storefront<{ cartAttributesUpdate: Payload }>(Q.CART_ATTRIBUTES_UPDATE, { cartId: token, attributes });
     return cartResult(data.cartAttributesUpdate);
+  },
+  async setBuyer(token, customerAccessToken) {
+    const buyerIdentity = { countryCode: 'JP', ...(customerAccessToken ? { customerAccessToken } : {}) };
+    const data = await storefront<{ cartBuyerIdentityUpdate: Payload }>(Q.CART_BUYER_IDENTITY_UPDATE, { cartId: token, buyerIdentity });
+    return cartResult(data.cartBuyerIdentityUpdate);
   },
   async setDiscountCodes(token, codes) {
     const data = await storefront<{ cartDiscountCodesUpdate: Payload }>(Q.CART_DISCOUNT_CODES_UPDATE, { cartId: token, discountCodes: codes });

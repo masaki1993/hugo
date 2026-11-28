@@ -49,7 +49,7 @@ describe('Shopify アダプター', () => {
     expect(calls[1].init.next).toBeUndefined();
   });
 
-  it('カートがなければ cartCreate、あれば cartLinesAdd。割引はカート分と行の分を足し、カップ数を数える', async () => {
+  it('カートがなければ cartCreate、あれば cartLinesAdd。割引は「割引前の合計 − Shopify の合計」、カップ数を数える', async () => {
     const { shopifyAdapter } = await import('@/lib/commerce/shopify');
     respond = (b) => {
       if (b.query.includes('cartCreate')) return { cartCreate: { cart: sfCart('gid://shopify/Cart/1'), userErrors: [] } };
@@ -69,21 +69,37 @@ describe('Shopify アダプター', () => {
     expect(add.init.cache).toBe('no-store');
   });
 
-  it('属性・クーポン・数量の更新は、それぞれの mutation に正しい変数で送る', async () => {
+  it('属性は、いまの属性と合わせて送る（お届け日時を保存してもギフトの指定が消えない）。空の値は消す', async () => {
     const { shopifyAdapter } = await import('@/lib/commerce/shopify');
     respond = (b) => {
-      for (const k of ['cartAttributesUpdate', 'cartDiscountCodesUpdate', 'cartLinesUpdate', 'cartLinesRemove']) if (b.query.includes(k)) return { [k]: { cart: sfCart('c'), userErrors: [] } };
+      if (b.query.includes('cartAttributesUpdate')) return { cartAttributesUpdate: { cart: sfCart('c'), userErrors: [] } };
+      if (b.query.includes('cart(id: $id) { attributes')) return { cart: { attributes: [{ key: 'gift', value: 'true' }, { key: 'gift_message', value: 'おめでとう' }, { key: 'hide_prices', value: 'true' }] } };
       return { products: { nodes: [] } };
     };
-    await shopifyAdapter.setAttributes('c', { delivery_date: '2027-02-04', gift: 'true' });
+    await shopifyAdapter.setAttributes('c', { delivery_date: '2027-02-04', gift_message: '' });
+    expect(calls.find((c) => c.body.query.includes('cartAttributesUpdate'))!.body.variables).toEqual({
+      cartId: 'c',
+      attributes: [{ key: 'gift', value: 'true' }, { key: 'hide_prices', value: 'true' }, { key: 'delivery_date', value: '2027-02-04' }],
+    });
+  });
+
+  it('クーポン・数量・削除・会員との結び付けは、それぞれの mutation に正しい変数で送る', async () => {
+    const { shopifyAdapter } = await import('@/lib/commerce/shopify');
+    respond = (b) => {
+      for (const k of ['cartDiscountCodesUpdate', 'cartLinesUpdate', 'cartLinesRemove', 'cartBuyerIdentityUpdate']) if (b.query.includes(k)) return { [k]: { cart: sfCart('c'), userErrors: [] } };
+      return { products: { nodes: [] } };
+    };
     await shopifyAdapter.setDiscountCodes('c', ['WELCOME10']);
     await shopifyAdapter.updateLine('c', 'l1', 2);
     await shopifyAdapter.removeLines('c', ['l1']);
-    const v = (k: string) => calls.find((c) => c.body.query.includes(k))!.body.variables;
-    expect(v('cartAttributesUpdate')).toEqual({ cartId: 'c', attributes: [{ key: 'delivery_date', value: '2027-02-04' }, { key: 'gift', value: 'true' }] });
+    await shopifyAdapter.setBuyer('c', 'customer-token');
+    await shopifyAdapter.setBuyer('c', null);
+    const v = (k: string, n = 0) => calls.filter((c) => c.body.query.includes(k))[n].body.variables;
     expect(v('cartDiscountCodesUpdate')).toEqual({ cartId: 'c', discountCodes: ['WELCOME10'] });
     expect(v('cartLinesUpdate')).toEqual({ cartId: 'c', lines: [{ id: 'l1', quantity: 2 }] });
     expect(v('cartLinesRemove')).toEqual({ cartId: 'c', lineIds: ['l1'] });
+    expect(v('cartBuyerIdentityUpdate')).toEqual({ cartId: 'c', buyerIdentity: { countryCode: 'JP', customerAccessToken: 'customer-token' } });
+    expect(v('cartBuyerIdentityUpdate', 1)).toEqual({ cartId: 'c', buyerIdentity: { countryCode: 'JP' } });
   });
 
   it('Shopify が返した userErrors は例外にする（在庫切れなどを握りつぶさない）', async () => {
@@ -101,20 +117,120 @@ describe('Shopify アダプター', () => {
 });
 
 describe('選べるセットの展開（Cart Transform の下書き）', () => {
-  it('属性のフレーバーを構成品に展開し、価格をカップ数で割り当てる。属性のない行・壊れた属性は触らない', async () => {
+  it('属性のフレーバーを構成品に展開する。個数がセットと合わない・属性が壊れている行は展開しない。価格は指定しない', async () => {
     const path = '../../extensions/cart-transform/src/run.js';
-    const { run } = (await import(/* @vite-ignore */ path)) as { run: (i: unknown) => { operations: { expand: { cartLineId: string; expandedCartItems: { merchandiseId: string; quantity: number; price: { adjustment: { fixedPricePerUnit: { amount: string } } } }[] } }[] } };
-    const line = (id: string, value: string | null) => ({ id, quantity: 1, bundleFlavors: value === null ? null : { value }, cost: { amountPerQuantity: { amount: '5200.0' } }, merchandise: { __typename: 'ProductVariant', id: 'v', title: { title: '選べる6個セット' } } });
+    const { run } = (await import(/* @vite-ignore */ path)) as { run: (i: unknown) => { operations: { expand: { cartLineId: string; title: string; expandedCartItems: { merchandiseId: string; quantity: number; price?: unknown }[] } }[] } };
+    const line = (id: string, value: string | null, size = '6') => ({ id, quantity: 1, bundleFlavors: value === null ? null : { value }, merchandise: { __typename: 'ProductVariant', id: 'v', product: { title: '選べる6個セット', setSize: { value: size } } } });
+    const ok = '[{"handle":"milk","variantId":"gid://shopify/ProductVariant/9101","quantity":4},{"handle":"pistachio","variantId":"gid://shopify/ProductVariant/9102","quantity":2}]';
     const out = run({ cart: { lines: [
-      line('a', '[{"handle":"milk","variantId":"gid://shopify/ProductVariant/9101","quantity":4},{"handle":"pistachio","variantId":"gid://shopify/ProductVariant/9102","quantity":2}]'),
+      line('a', ok),
       line('b', null),
       line('c', 'not json'),
-      line('d', '[{"handle":"milk","quantity":6}]'),
+      line('d', '[{"handle":"milk","quantity":6}]'), // variantId なし
+      line('e', '[{"handle":"milk","variantId":"gid://shopify/ProductVariant/9101","quantity":18}]'), // 6個セットに18個
+      line('f', '[{"handle":"milk","variantId":"gid://shopify/ProductVariant/9101","quantity":6.5}]'),
     ] } });
-    expect(out.operations).toHaveLength(1);
-    const items = out.operations[0].expand.expandedCartItems;
-    expect(out.operations[0].expand.cartLineId).toBe('a');
-    expect(items.map((i) => [i.merchandiseId, i.quantity])).toEqual([['gid://shopify/ProductVariant/9101', 4], ['gid://shopify/ProductVariant/9102', 2]]);
-    expect(items.reduce((s, i) => s + Number(i.price.adjustment.fixedPricePerUnit.amount) * i.quantity, 0)).toBeCloseTo(5200, 0);
+    expect(out.operations.map((o) => o.expand.cartLineId)).toEqual(['a']);
+    expect(out.operations[0].expand.title).toBe('選べる6個セット');
+    expect(out.operations[0].expand.expandedCartItems).toEqual([{ merchandiseId: 'gid://shopify/ProductVariant/9101', quantity: 4 }, { merchandiseId: 'gid://shopify/ProductVariant/9102', quantity: 2 }]);
+  });
+});
+
+describe('Admin API（サーバー側）', () => {
+  const adminCalls: { url: string; headers: Record<string, string>; body: string }[] = [];
+  let adminRespond: (url: string, body: string) => unknown;
+  beforeEach(() => {
+    adminCalls.length = 0;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+      adminCalls.push({ url, headers: init.headers as Record<string, string>, body: String(init.body) });
+      return new Response(JSON.stringify(adminRespond(url, String(init.body))), { status: 200 });
+    }));
+  });
+  afterEach(() => {
+    for (const k of ['SHOPIFY_ADMIN_TOKEN', 'SHOPIFY_CLIENT_ID', 'SHOPIFY_CLIENT_SECRET', 'SHOPIFY_LOCATION_ID']) delete process.env[k];
+  });
+
+  it('クライアント資格情報でトークンを取り、使い回す。在庫はフレーバーのハンドルから在庫アイテムを引いて増減する', async () => {
+    process.env.SHOPIFY_CLIENT_ID = 'cid';
+    process.env.SHOPIFY_CLIENT_SECRET = 'csecret';
+    process.env.SHOPIFY_LOCATION_ID = 'gid://shopify/Location/1';
+    const { adminActions } = await import('@/lib/shopify/admin');
+    adminRespond = (url, body) => {
+      if (url.endsWith('/admin/oauth/access_token')) return { access_token: 'tmp-token', expires_in: 86399 };
+      if (body.includes('inventoryAdjustQuantities')) return { data: { inventoryAdjustQuantities: { userErrors: [] } } };
+      return { data: { products: { nodes: [{ handle: 'milk', variants: { nodes: [{ inventoryItem: { id: 'gid://shopify/InventoryItem/11' } }] } }] } } };
+    };
+    await adminActions.adjustInventory([{ handle: 'milk', delta: -6 }], 'order 1');
+    await adminActions.adjustInventory([{ handle: 'milk', delta: 6 }], 'cancel 1');
+    expect(adminCalls.filter((c) => c.url.endsWith('/admin/oauth/access_token'))).toHaveLength(1);
+    expect(adminCalls[0].body).toContain('grant_type=client_credentials');
+    expect(adminCalls[1].headers['X-Shopify-Access-Token']).toBe('tmp-token');
+    const adj = JSON.parse(adminCalls.find((c) => c.body.includes('inventoryAdjustQuantities'))!.body).variables.input;
+    expect(adj).toMatchObject({ name: 'available', changes: [{ inventoryItemId: 'gid://shopify/InventoryItem/11', locationId: 'gid://shopify/Location/1', delta: -6 }] });
+    // 見つからない商品があれば、黙って進めずに止める
+    await expect(adminActions.adjustInventory([{ handle: 'unknown', delta: -1 }], 'x')).rejects.toThrow('unknown');
+  });
+
+  it('メールマガジン：新しいアドレスは確認待ちで登録。登録済みのアドレスは何も変えずに成功を返す', async () => {
+    process.env.SHOPIFY_ADMIN_TOKEN = 'shpat_x';
+    const { subscribeNewsletter } = await import('@/lib/shopify/admin');
+    adminRespond = () => ({ data: { customerCreate: { customer: { id: 'gid://shopify/Customer/1' }, userErrors: [] } } });
+    await subscribeNewsletter('a@example.com');
+    const input = JSON.parse(adminCalls[0].body).variables.input;
+    expect(input).toEqual({ email: 'a@example.com', emailMarketingConsent: { marketingState: 'PENDING', marketingOptInLevel: 'CONFIRMED_OPT_IN' } });
+    adminRespond = () => ({ data: { customerCreate: { customer: null, userErrors: [{ message: 'Email has already been taken', field: ['email'] }] } } });
+    await subscribeNewsletter('taken@example.com');
+    expect(adminCalls).toHaveLength(2); // 既存の顧客を書き換える要求は送らない
+    adminRespond = () => ({ data: { customerCreate: { customer: null, userErrors: [{ message: 'boom', field: null }] } } });
+    await expect(subscribeNewsletter('b@example.com')).rejects.toThrow('boom');
+  });
+
+  it('展開された注文の明細を、親のセットつきで読む', async () => {
+    process.env.SHOPIFY_ADMIN_TOKEN = 'shpat_x';
+    const { adminActions } = await import('@/lib/shopify/admin');
+    adminRespond = () => ({ data: { order: { lineItems: { nodes: [
+      { title: 'クイーンズミルク', quantity: 6, variant: { id: 'f1', product: { handle: 'milk' } }, customAttributes: [], lineItemGroup: { id: 'g1', title: '選べる6個セット', variantId: 's1', quantity: 1 } },
+      { title: 'ギフト包装', quantity: 1, variant: { id: 'w1', product: { handle: 'gift-wrapping' } }, customAttributes: [], lineItemGroup: null },
+    ] } } } });
+    expect(await adminActions.getOrderLines('gid://shopify/Order/1')).toEqual([
+      { title: 'クイーンズミルク', quantity: 6, variantId: 'f1', handle: 'milk', bundleFlavors: undefined, group: { id: 'g1', title: '選べる6個セット', variantId: 's1', quantity: 1 } },
+      { title: 'ギフト包装', quantity: 1, variantId: 'w1', handle: undefined, bundleFlavors: undefined, group: undefined },
+    ]);
+  });
+});
+
+describe('ログイン（Customer Account API）', () => {
+  afterEach(() => {
+    for (const k of ['SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID', 'SHOPIFY_SHOP_ID', 'SESSION_SECRET', 'NEXT_PUBLIC_SITE_URL']) delete process.env[k];
+  });
+  it('認可コードをトークンに換え、期限が近づいたらリフレッシュトークンで取り直す。ログアウト先も作る', async () => {
+    process.env.SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID = 'client-1';
+    process.env.SHOPIFY_SHOP_ID = '123';
+    process.env.SESSION_SECRET = 's'.repeat(32);
+    process.env.NEXT_PUBLIC_SITE_URL = 'https://shop.example';
+    const posts: { url: string; body: string; headers: Record<string, string> }[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes('.well-known/openid-configuration')) return new Response(JSON.stringify({ authorization_endpoint: 'https://shopify.com/authentication/123/oauth/authorize', token_endpoint: 'https://shopify.com/authentication/123/oauth/token', end_session_endpoint: 'https://shopify.com/authentication/123/logout' }));
+      posts.push({ url, body: String(init?.body), headers: init?.headers as Record<string, string> });
+      const refresh = String(init?.body).includes('grant_type=refresh_token');
+      return new Response(JSON.stringify({ access_token: refresh ? 'at-2' : 'at-1', expires_in: 3600, refresh_token: refresh ? 'rt-2' : 'rt-1', id_token: 'idt' }));
+    }));
+    const c = await import('@/lib/customer');
+    const { verifier, challenge, state } = c.pkcePair();
+    const auth = new URL(await c.authorizationUrl('https://shop.example/account/callback', challenge, state));
+    expect(auth.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(auth.searchParams.get('scope')).toContain('customer-account-api:full');
+    const { session, idToken } = await c.exchangeCode('code-1', verifier, 'https://shop.example/account/callback');
+    expect(session).toMatchObject({ kind: 'shopify', accessToken: 'at-1', refreshToken: 'rt-1' });
+    expect(posts[0].body).toContain('grant_type=authorization_code');
+    expect(posts[0].body).toContain(`code_verifier=${verifier}`);
+    expect(posts[0].headers.Origin).toBe('https://shop.example');
+    const fresh = await c.refreshSession(session);
+    expect(fresh).toMatchObject({ accessToken: 'at-2', refreshToken: 'rt-2' });
+    expect(posts[1].body).toContain('refresh_token=rt-1');
+    expect(await c.logoutUrl(idToken, 'https://shop.example/account')).toBe('https://shopify.com/authentication/123/logout?id_token_hint=idt&post_logout_redirect_uri=https%3A%2F%2Fshop.example%2Faccount');
+    expect(c.shopifyAccountUrl()).toBe('https://shopify.com/123/account');
+    // リフレッシュトークンがなければ取り直せない（ログインし直し）
+    expect(await c.refreshSession({ kind: 'shopify', accessToken: 'x' })).toBeNull();
   });
 });

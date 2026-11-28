@@ -53,36 +53,46 @@ describe('Storefront API の応答の変換', () => {
     expect(cart.attributes.gift).toBe('true');
     expect(cart.totalQuantity).toBe(1);
   });
-  it('会員の注文：発送フレーバーのメタフィールドと配送指定を読む', () => {
+  it('会員の注文：発送フレーバーの記録（注文時点の名前つき）をセットごとの明細にする。状態は日本語で出す', () => {
     const o = mapCustomerOrder({
       id: 'gid://shopify/Order/9', name: '#1009', processedAt: '2027-01-01T00:00:00Z', financialStatus: 'PAID', totalPrice: { amount: '6400.0' },
       fulfillments: { nodes: [{ status: 'SUCCESS', trackingInformation: [{ number: '123' }] }] }, shippingAddress: { formatted: ['東京都', '渋谷区'] },
       customAttributes: [{ key: 'gift', value: 'true' }, { key: 'delivery_date', value: '2027-01-05' }],
-      metafield: { value: '[{"line":"選べる6個セット","flavors":[{"handle":"milk","quantity":6}]}]' },
-      lineItems: { nodes: [{ title: '選べる6個セット', quantity: 1, variantId: 'v1', customAttributes: [] }] },
+      metafield: { value: '[{"line":"選べる6個セット","variantId":"v1","quantity":2,"flavors":[{"handle":"milk","title":"クイーンズミルク","quantity":12}]}]' },
+      // バンドルを展開した注文：Shopify の明細はフレーバー単位（group つき）と、包装
+      lineItems: { nodes: [{ title: 'クイーンズミルク', quantity: 12, variantId: 'f1', group: { id: 'g1' }, customAttributes: [] }, { title: 'ギフト包装', quantity: 2, variantId: 'w1', customAttributes: [] }] },
     });
     expect(o.isGift).toBe(true);
+    expect(o.financialStatus).toBe('支払い済み');
+    expect(o.fulfillmentStatus).toBe('発送済み');
     expect(o.trackingNumbers).toEqual(['123']);
-    expect(o.lines[0].flavors).toEqual([{ handle: 'milk', title: 'milk', quantity: 6 }]);
-    // バリアント ID つきの記録は、商品名が変わっていても ID で突き合わせる
-    const renamed = mapCustomerOrder({
-      id: 'gid://shopify/Order/10', name: '#1010', processedAt: '2027-01-01T00:00:00Z', financialStatus: 'PAID', totalPrice: { amount: '1.0' }, fulfillments: { nodes: [] }, shippingAddress: null, customAttributes: [],
-      metafield: { value: '[{"line":"古い名前","variantId":"v9","flavors":[{"handle":"waguri","quantity":2}]}]' },
-      lineItems: { nodes: [{ title: '新しい名前', quantity: 1, variantId: 'v9', customAttributes: [] }] },
-    });
-    expect(renamed.lines[0].flavors).toEqual([{ handle: 'waguri', title: 'waguri', quantity: 2 }]);
     expect(o.deliveryDate).toBe('2027-01-05');
+    expect(o.lines).toEqual([
+      { title: '選べる6個セット', quantity: 2, merchandiseId: 'v1', attributes: [], flavors: [{ handle: 'milk', title: 'クイーンズミルク', quantity: 12 }] },
+      { title: 'ギフト包装', quantity: 2, merchandiseId: 'w1', attributes: [], flavors: [] },
+    ]);
+  });
+  it('会員の注文：記録がまだない注文は、Shopify の明細をそのまま出す', () => {
+    const o = mapCustomerOrder({
+      id: 'gid://shopify/Order/10', name: '#1010', processedAt: '2027-01-01T00:00:00Z', financialStatus: 'PENDING', totalPrice: { amount: '1.0' }, fulfillments: { nodes: [] }, shippingAddress: null, customAttributes: [], metafield: null,
+      lineItems: { nodes: [{ title: '選べる6個セット', quantity: 1, variantId: 'v9', customAttributes: [] }] },
+    });
+    expect(o.lines).toEqual([{ title: '選べる6個セット', quantity: 1, merchandiseId: 'v9', attributes: [], flavors: [] }]);
+    expect(o.fulfillmentStatus).toBe('出荷準備中');
   });
 });
 
 describe('ログインのセッション', () => {
-  it('署名つきで保存し、書き換えられたら無効にする', () => {
+  it('暗号化して保存する（中身は読めない）。書き換えられたら無効にする', () => {
     const v = sealSession({ kind: 'demo', customerId: 'gid://shopify/Customer/5001' });
     expect(openSession(v)?.customerId).toBe('gid://shopify/Customer/5001');
-    const [body] = v.split('.');
-    const forged = Buffer.from(JSON.stringify({ kind: 'demo', customerId: 'gid://shopify/Customer/5002' })).toString('base64url');
-    expect(openSession(`${forged}.${v.split('.')[1]}`)).toBeNull();
-    expect(openSession(`${body}.xxx`)).toBeNull();
+    expect(Buffer.from(v.split('.')[2], 'base64url').toString()).not.toContain('5001');
+    const [iv, tag, body] = v.split('.');
+    const flipped = Buffer.from(body, 'base64url');
+    flipped[0] ^= 1;
+    expect(openSession([iv, tag, flipped.toString('base64url')].join('.'))).toBeNull();
+    expect(openSession(`${iv}.${tag}`)).toBeNull();
+    expect(openSession('x.y.z')).toBeNull();
   });
   it('Shopify モードでは、デモ用のセッションを受け付けない。期限切れは更新処理のときだけ取り出せる', () => {
     const demo = sealSession({ kind: 'demo', customerId: 'gid://shopify/Customer/5001' });

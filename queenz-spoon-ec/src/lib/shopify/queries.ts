@@ -101,3 +101,6 @@ export const CART_ATTRIBUTES_UPDATE = `${PRODUCT_FRAGMENT} ${CART_FRAGMENT}
 
 export const CART_DISCOUNT_CODES_UPDATE = `${PRODUCT_FRAGMENT} ${CART_FRAGMENT}
   mutation CartDiscountCodesUpdate($cartId: ID!, $discountCodes: [String!]) { cartDiscountCodesUpdate(cartId: $cartId, discountCodes: $discountCodes) { ${CART_PAYLOAD} } }`;
+
+export const CART_BUYER_IDENTITY_UPDATE = `${PRODUCT_FRAGMENT} ${CART_FRAGMENT}
+  mutation CartBuyerIdentityUpdate($cartId: ID!, $buyerIdentity: CartBuyerIdentityInput!) { cartBuyerIdentityUpdate(cartId: $cartId, buyerIdentity: $buyerIdentity) { ${CART_PAYLOAD} } }`;

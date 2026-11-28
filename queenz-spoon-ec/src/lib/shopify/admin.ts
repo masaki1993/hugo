@@ -4,7 +4,7 @@
 //  2) SHOPIFY_CLIENT_ID / SHOPIFY_CLIENT_SECRET … Dev Dashboard のアプリ。クライアント資格情報で24時間有効のトークンを取り直す
 
 import 'server-only';
-import type { AdminActions } from '../webhook';
+import type { AdminActions, OrderLine } from '../webhook';
 
 let cached: { token: string; expiresAt: number } | null = null;
 
@@ -48,6 +48,21 @@ function assertOk(errors: { message: string }[]) {
 }
 
 export const adminActions: AdminActions = {
+  /** バンドルを展開した注文では、明細がフレーバー（構成品）になる。親のセット（lineItemGroup）つきで読む */
+  async getOrderLines(orderGid) {
+    const d = await admin<{ order: { lineItems: { nodes: { title: string; quantity: number; variant: { id: string; product: { handle: string } } | null; customAttributes: { key: string; value: string }[]; lineItemGroup: { id: string; title: string; variantId: string | null; quantity: number } | null }[] } } | null }>(
+      `query($id: ID!) { order(id: $id) { lineItems(first: 100) { nodes { title quantity variant { id product { handle } } customAttributes { key value } lineItemGroup { id title variantId quantity } } } } }`,
+      { id: orderGid },
+    );
+    return (d.order?.lineItems.nodes ?? []).map((n): OrderLine => ({
+      title: n.title,
+      quantity: n.quantity,
+      variantId: n.variant?.id ?? '',
+      handle: n.lineItemGroup ? n.variant?.product.handle : undefined,
+      bundleFlavors: n.customAttributes.find((a) => a.key === '_bundle_flavors')?.value,
+      group: n.lineItemGroup ? { id: n.lineItemGroup.id, title: n.lineItemGroup.title, variantId: n.lineItemGroup.variantId ?? '', quantity: n.lineItemGroup.quantity } : undefined,
+    }));
+  },
   async addTags(orderGid, tags) {
     const d = await admin<{ tagsAdd: { userErrors: { message: string }[] } }>(`mutation($id: ID!, $tags: [String!]!) { tagsAdd(id: $id, tags: $tags) { userErrors { message } } }`, { id: orderGid, tags });
     assertOk(d.tagsAdd.userErrors);
@@ -82,21 +97,19 @@ export async function shopPolicy(type: 'LEGAL_NOTICE' | 'PRIVACY_POLICY' | 'TERM
   return d.shop.shopPolicies.find((p) => p.type === type)?.body || null;
 }
 
-/** メールマガジンの登録（顧客を作り、メール配信の同意を記録する。すでにいる場合は同意を更新） */
+/**
+ * メールマガジンの登録。
+ * - 新しいメールアドレスだけ顧客として作り、「確認待ち（PENDING・CONFIRMED_OPT_IN）」で記録する。
+ *   Shopify の「メール登録の確認（ダブルオプトイン）」を有効にしておくと、本人に確認メールが届き、承認して初めて配信対象になる
+ * - すでに顧客がいるメールアドレスは何も変えない（他人のメールアドレスで同意を書き換えられないように）
+ */
 export async function subscribeNewsletter(email: string): Promise<void> {
-  const consent = { marketingState: 'SUBSCRIBED', marketingOptInLevel: 'SINGLE_OPT_IN' };
   const c = await admin<{ customerCreate: { customer: { id: string } | null; userErrors: { message: string; field: string[] | null }[] } }>(
     `mutation($input: CustomerInput!) { customerCreate(input: $input) { customer { id } userErrors { message field } } }`,
-    { input: { email, emailMarketingConsent: consent } },
+    { input: { email, emailMarketingConsent: { marketingState: 'PENDING', marketingOptInLevel: 'CONFIRMED_OPT_IN' } } },
   );
   if (c.customerCreate.customer) return;
-  // すでに登録済みのメールアドレス：同意だけ更新する
-  const f = await admin<{ customers: { nodes: { id: string }[] } }>(`query($q: String!) { customers(first: 1, query: $q) { nodes { id } } }`, { q: `email:"${email.replace(/"/g, '')}"` });
-  const id = f.customers.nodes[0]?.id;
-  if (!id) assertOk(c.customerCreate.userErrors);
-  const u = await admin<{ customerEmailMarketingConsentUpdate: { userErrors: { message: string }[] } }>(
-    `mutation($input: CustomerEmailMarketingConsentUpdateInput!) { customerEmailMarketingConsentUpdate(input: $input) { userErrors { message } } }`,
-    { input: { customerId: id, emailMarketingConsent: consent } },
-  );
-  assertOk(u.customerEmailMarketingConsentUpdate.userErrors);
+  // 「すでに使われています」は成功として扱う（登録済みかどうかを外に漏らさない）。それ以外のエラーは知らせる
+  const taken = c.customerCreate.userErrors.some((e) => (e.field ?? []).includes('email'));
+  if (!taken) assertOk(c.customerCreate.userErrors);
 }

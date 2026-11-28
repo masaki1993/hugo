@@ -94,6 +94,13 @@ export function deliveryDateOptions(
   return out;
 }
 
+/** 出荷予定日：お届け希望日があれば「希望日 − 配達日数」、なければいちばん早い出荷日 */
+export function shipDateFor(deliveryDate: string | undefined, prefecture: string | undefined, orderedAt: Date, cfg: DeliveryConfig = deliveryRulesDefault()): string {
+  const region = prefecture ? regionOf(prefecture) : null;
+  if (deliveryDate && region) return addDays(deliveryDate, -cfg.transitDaysByRegion[region]);
+  return earliestShipDate(orderedAt, cfg);
+}
+
 /** 離島など、冷凍便でお届けできない郵便番号か */
 export function isExcludedPostalCode(postalCode: string, cfg: DeliveryConfig = deliveryRulesDefault()): boolean {
   const digits = postalCode.replace(/[^0-9]/g, '');

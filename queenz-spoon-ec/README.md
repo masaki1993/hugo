@@ -39,7 +39,7 @@ npm run typecheck
 | 2-1 通常購入（6個・12個、選べる／おまかせ、数量変更、カート保存、クーポン、ゲスト購入） | ✅ | `src/app/products`, `src/components/PurchasePanel.tsx`, `src/app/cart` |
 | 2-1 ギフト購入（別の配送先、熨斗・名入れ、包装、メッセージ、日時、金額なしの明細） | ✅ 別の配送先は Shopify チェックアウトで入力 | `src/components/CartView.tsx`, `src/lib/gift.ts` |
 | 2-1 おまかせ定期便 | ❌ 今回は対象外 | — |
-| 2-2 会員（新顧客アカウント・ワンタイムコード、住所帳、購入履歴＋発送フレーバー、再注文） | ✅ 住所帳・カードの変更・領収書は Shopify のアカウント画面へ | `src/lib/customer.ts`, `src/app/account` |
+| 2-2 会員（新顧客アカウント・ワンタイムコード、住所帳、購入履歴＋発送フレーバー、再注文） | ✅ 住所帳・カードの変更・領収書は Shopify のアカウント画面へリンク。ログイン中はカートと会員を結び付ける | `src/lib/customer.ts`, `src/app/account` |
 | 2-3 決済（カード・Apple Pay・Google Pay・Shop Pay） | ✅ Shopify Checkout | — |
 | 4 冷凍配送・配送日時のルール（準備日数・締め時刻・休業日・都道府県別の配達日数・最遠日・時間帯・繁忙期の上限・離島） | ✅ | `src/lib/delivery.ts`, `content/delivery.json` |
 | 4 送料（地域×箱の大きさ・クール料金込み）をカートで表示 | ✅ 目安。確定はチェックアウト | `src/lib/shipping.ts`, `content/shipping.json` |
@@ -51,7 +51,7 @@ npm run typecheck
 | 8 フレーバー単位の在庫引当 | ✅ ストア側で最新の在庫を確認。Shopify 側は Cart Transform（下書き）か、Webhook での在庫調整（`INVENTORY_MODE`） | `src/app/actions.ts`, `extensions/`, `src/lib/webhook.ts` |
 | 4 繁忙期の1日あたりの出荷上限 | ✅ Supabase に出荷日ごとの件数を持つ（任意。なければ上限なし） | `src/lib/booked.ts` |
 | 8 属性キーの固定 | ✅ | `src/lib/attributes.ts`, [docs/attribute-keys.md](docs/attribute-keys.md) |
-| 9 自動テスト | ✅ ユニット52件・E2E 50件（定期便を除く） | `tests/` |
+| 9 自動テスト | ✅ ユニット61件・E2E 50件（定期便を除く） | `tests/` |
 
 ## 自動テスト（仕様 9章）
 
@@ -63,7 +63,7 @@ npm run typecheck
 | 配送日時：休業日・締め時刻後・配送不可地域の日時が選べない | ユニット `delivery.test.ts`（10件）・E2E「配送日時」 |
 | 決済失敗：注文が作られない | Shopify Checkout が担当（自作部分なし） |
 | Webhook 重複受信・署名不正の拒否 | ユニット `webhook.test.ts`・E2E「Webhook」 |
-| Shopify との通信（実ストアなしで、要求と応答の扱いを確認） | ユニット `shopify-adapter.test.ts`（fetch を差し替え：キャッシュの使い分け、カートの各操作、エラーの扱い、Cart Transform の展開） |
+| Shopify との通信（実ストアなしで、要求と応答の扱いを確認） | ユニット `shopify-adapter.test.ts`（fetch を差し替え：キャッシュの使い分け、カートの各操作と属性の合わせ込み、会員との結び付け、エラーの扱い、Admin API の在庫・メール登録・明細の読み直し、ログインのトークン交換と更新、Cart Transform の展開） |
 | アクセス制御：他の顧客の注文・住所を見られない | E2E「アクセス制御」「改ざんしたセッション」 |
 | 在庫切れのフレーバーを買えない | E2E「選べるセット」・ユニット |
 | スマホで表示が崩れない | E2E `layout.spec.ts`（16画面 × スマホ・PC：横はみ出し・axe・JS エラー。`SHOTS_DIR` を指定するとスクリーンショットを保存。画像の差分比較はしていない） |
@@ -91,6 +91,7 @@ tests/unit, tests/e2e
 - 実ストアでの確認項目は [docs/shopify-setup.md](docs/shopify-setup.md) の 7章にまとめています（このリポジトリの Shopify 側のコードは、実ストアではまだ動かしていません）
 - コンビニ払い・QR 決済、配送業者・3PL の連携、賞味期限の表示
 - ホームページ（`NEXT_PUBLIC_HOMEPAGE_URL`）とのつなぎ方
+- お知らせ（`content/news.json`）とよくある質問は、いまはこのリポジトリの中にある。運営担当が管理画面から直せるようにするなら、Shopify のメタオブジェクトかブログに移す（仕様 5章「コンテンツ管理」）
 
 
 ## 置き場所と CI

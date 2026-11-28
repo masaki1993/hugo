@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
-import { SESSION_COOKIE, getCustomer, getOrders, openSession } from '@/lib/customer';
+import { SESSION_COOKIE, getCustomer, getOrders, openSession, shopifyAccountUrl } from '@/lib/customer';
 import { yen } from '@/lib/money';
 
 export const metadata: Metadata = { title: 'マイページ', robots: { index: false } };
@@ -71,7 +71,11 @@ export default async function Account() {
             <li key={a.id} className="card p-3">{a.formatted}{a.isDefault && <span className="tag ml-2">いつもの住所</span>}</li>
           ))}
         </ul>
-        <p className="note mt-3">会員情報・住所帳の変更、保存したカードの変更、領収書の発行は、Shopify のアカウント画面で行えます。</p>
+        {shopifyAccountUrl() ? (
+          <p className="mt-4"><a href={shopifyAccountUrl()!} className="btn btn-ghost btn-sm">住所帳・お支払い方法・領収書（アカウント画面）</a></p>
+        ) : (
+          <p className="note mt-3">会員情報・住所帳の変更、保存したカードの変更、領収書の発行は、Shopify のアカウント画面で行えます（Shopify につなぐとここにリンクが出ます）。</p>
+        )}
       </section>
     </div>
   );

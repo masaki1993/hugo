@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { MemoryEventStore, applyPlan, planOrderCreated, verifyShopifyHmac, type WebhookOrder } from '@/lib/webhook';
+import { MemoryEventStore, applyCancel, applyPlan, planOrderCreated, verifyShopifyHmac, type Catalog, type OrderLine, type OrderPlan, type WebhookOrder } from '@/lib/webhook';
 import { codeFromPrefecture, prefectureFromCode } from '@/lib/jp-prefectures';
 
 const SECRET = 'test-secret';
@@ -51,6 +51,14 @@ describe('都道府県コード', () => {
   });
 });
 
+const catalog: Catalog = {
+  sets: {
+    'gid://shopify/ProductVariant/8101': { size: 6 },
+    'gid://shopify/ProductVariant/8103': { size: 6, fixedFlavors: [{ handle: 'waguri', quantity: 2 }, { handle: 'milk', quantity: 4 }] },
+  },
+  flavorTitles: { milk: 'クイーンズミルク', pistachio: 'ピスタチオ', waguri: '和栗' },
+};
+
 describe('注文作成時の処理', () => {
   it('ギフト注文には gift / hide-prices のタグと、金額非表示のメタフィールドを付ける', () => {
     const p = planOrderCreated(order({ note_attributes: [{ name: 'gift', value: 'true' }, { name: 'delivery_prefecture', value: '東京都' }] }));
@@ -58,7 +66,7 @@ describe('注文作成時の処理', () => {
     expect(p.metafields).toContainEqual({ namespace: 'custom', key: 'hide_prices', type: 'boolean', value: 'true' });
   });
 
-  it('発送フレーバーを注文に残す。おまかせの中身は商品名ではなくバリアント ID で引く', () => {
+  it('発送フレーバーを、注文時点の名前つきで残す。おまかせの中身は商品名ではなくバリアント ID で引く', () => {
     const p = planOrderCreated(
       order({
         line_items: [
@@ -67,15 +75,41 @@ describe('注文作成時の処理', () => {
           { title: 'ギフト包装', quantity: 1, variant_id: 7101 },
         ],
       }),
-      { 'gid://shopify/ProductVariant/8103': [{ handle: 'waguri', quantity: 2 }, { handle: 'milk', quantity: 4 }] },
+      catalog,
     );
-    const shipped = JSON.parse(p.metafields.find((m) => m.key === 'shipped_flavors')!.value);
-    expect(shipped).toEqual([
-      { line: '選べる6個セット', variantId: 'gid://shopify/ProductVariant/8101', flavors: [{ handle: 'milk', quantity: 8 }, { handle: 'pistachio', quantity: 4 }] },
-      { line: '（名前を変えた）おまかせ', variantId: 'gid://shopify/ProductVariant/8103', flavors: [{ handle: 'waguri', quantity: 2 }, { handle: 'milk', quantity: 4 }] },
+    expect(JSON.parse(p.metafields.find((m) => m.key === 'shipped_flavors')!.value)).toEqual([
+      { line: '選べる6個セット', variantId: 'gid://shopify/ProductVariant/8101', quantity: 2, flavors: [{ handle: 'milk', title: 'クイーンズミルク', quantity: 8 }, { handle: 'pistachio', title: 'ピスタチオ', quantity: 4 }] },
+      { line: '（名前を変えた）おまかせ', variantId: 'gid://shopify/ProductVariant/8103', quantity: 1, flavors: [{ handle: 'waguri', title: '和栗', quantity: 2 }, { handle: 'milk', title: 'クイーンズミルク', quantity: 4 }] },
     ]);
     // 在庫はフレーバーごとに合計して減らす
     expect(p.inventory).toEqual(expect.arrayContaining([{ handle: 'milk', delta: -12 }, { handle: 'pistachio', delta: -4 }, { handle: 'waguri', delta: -2 }]));
+    expect(p.tags).toEqual([]);
+  });
+
+  it('バンドルを展開した注文（明細がフレーバー）は、親のセットごとにまとめる', () => {
+    const group = { id: 'gid://shopify/LineItemGroup/1', title: '選べる6個セット', variantId: 'gid://shopify/ProductVariant/8101', quantity: 1 };
+    const lines: OrderLine[] = [
+      { title: 'クイーンズミルク', quantity: 4, variantId: 'gid://shopify/ProductVariant/9101', handle: 'milk', group },
+      { title: 'ピスタチオ', quantity: 2, variantId: 'gid://shopify/ProductVariant/9102', handle: 'pistachio', group },
+      { title: 'ギフト包装', quantity: 1, variantId: 'gid://shopify/ProductVariant/7101' },
+    ];
+    const p = planOrderCreated(order(), catalog, lines);
+    expect(p.shipped).toEqual([{ line: '選べる6個セット', variantId: 'gid://shopify/ProductVariant/8101', quantity: 1, flavors: [{ handle: 'milk', title: 'クイーンズミルク', quantity: 4 }, { handle: 'pistachio', title: 'ピスタチオ', quantity: 2 }] }]);
+  });
+
+  it('行の属性を書き換えた注文（個数が合わない・知らないフレーバー）には bundle-check を付ける', () => {
+    const p = planOrderCreated(order({ line_items: [{ title: '選べる6個セット', quantity: 1, variant_id: 8101, properties: [{ name: '_bundle_flavors', value: '[{"handle":"milk","quantity":18}]' }] }] }), catalog);
+    expect(p.tags).toEqual(['bundle-check']);
+    expect(p.notes[0]).toMatch(/18個.*6個/);
+    const q = planOrderCreated(order({ line_items: [{ title: '選べる6個セット', quantity: 1, variant_id: 8101, properties: [{ name: '_bundle_flavors', value: '[{"handle":"gold","quantity":6}]' }] }] }), catalog);
+    expect(q.tags).toEqual(['bundle-check']);
+  });
+
+  it('出荷予定日を注文に残す（希望日 − 配達日数。指定がなければいちばん早い出荷日）', () => {
+    const withDate = planOrderCreated(order({ note_attributes: [{ name: 'delivery_prefecture', value: '東京都' }, { name: 'delivery_date', value: '2027-02-10' }] }));
+    expect(withDate.metafields).toContainEqual({ namespace: 'custom', key: 'ship_date', type: 'date', value: '2027-02-09' });
+    const noDate = planOrderCreated(order({ note_attributes: [{ name: 'delivery_prefecture', value: '東京都' }] }));
+    expect(noDate.shipDate).toBe('2027-02-03');
   });
 
   it('配送先の都道府県はコードで判定する（province が "Tōkyō" でも、カートの「東京都」と一致）', () => {
@@ -97,14 +131,18 @@ describe('注文作成時の処理', () => {
     expect(p.tags).toEqual(['delivery-check']);
   });
 
-  it('決めた内容を Admin API に書き込む。在庫を減らすのは INVENTORY_MODE=webhook のときだけ', async () => {
-    const admin = { addTags: vi.fn(async () => {}), setMetafields: vi.fn(async () => {}), adjustInventory: vi.fn(async () => {}) };
-    const plan = { tags: ['gift'], metafields: [{ namespace: 'custom', key: 'hide_prices', type: 'boolean', value: 'true' }], notes: [], inventory: [{ handle: 'milk', delta: -6 }] };
+  it('決めた内容を Admin API に書き込む。在庫を減らすのは INVENTORY_MODE=webhook のときだけ。キャンセルで戻す', async () => {
+    const admin = { addTags: vi.fn(async () => {}), setMetafields: vi.fn(async () => {}), adjustInventory: vi.fn(async () => {}), getOrderLines: vi.fn(async () => []) };
+    const plan: OrderPlan = { tags: ['gift'], metafields: [{ namespace: 'custom', key: 'hide_prices', type: 'boolean', value: 'true' }], notes: [], inventory: [{ handle: 'milk', delta: -6 }], shipped: [], shipDate: '2027-02-03' };
     await applyPlan('gid://shopify/Order/1', plan, admin, 'bundle');
     expect(admin.addTags).toHaveBeenCalledTimes(1);
     expect(admin.setMetafields).toHaveBeenCalledTimes(1);
     expect(admin.adjustInventory).not.toHaveBeenCalled();
+    await applyCancel('gid://shopify/Order/1', plan, admin, 'bundle');
+    expect(admin.adjustInventory).not.toHaveBeenCalled();
     await applyPlan('gid://shopify/Order/1', plan, admin, 'webhook');
-    expect(admin.adjustInventory).toHaveBeenCalledWith([{ handle: 'milk', delta: -6 }], 'order gid://shopify/Order/1');
+    expect(admin.adjustInventory).toHaveBeenLastCalledWith([{ handle: 'milk', delta: -6 }], 'order gid://shopify/Order/1');
+    await applyCancel('gid://shopify/Order/1', plan, admin, 'webhook');
+    expect(admin.adjustInventory).toHaveBeenLastCalledWith([{ handle: 'milk', delta: 6 }], 'cancel gid://shopify/Order/1');
   });
 });

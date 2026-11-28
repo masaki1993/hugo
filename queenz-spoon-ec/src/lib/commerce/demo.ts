@@ -184,8 +184,11 @@ export const demoAdapter: CommerceAdapter = {
   },
   async setAttributes(token, attrs) {
     const s = decode(token) ?? newState();
-    s.attributes = { ...s.attributes, ...attrs };
+    s.attributes = Object.fromEntries(Object.entries({ ...s.attributes, ...attrs }).filter(([, v]) => v !== ''));
     return result(s);
+  },
+  async setBuyer(token) {
+    return result(decode(token) ?? newState());
   },
   async setDiscountCodes(token, codes) {
     const s = decode(token) ?? newState();

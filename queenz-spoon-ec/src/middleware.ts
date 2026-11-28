@@ -15,10 +15,9 @@ export async function middleware(req: NextRequest) {
   if (!session || !needsRefresh(session)) return NextResponse.next();
   const fresh = await refreshSession(session);
   if (!fresh) {
-    // 取り直せなかったら、ログインし直してもらう
-    const res = NextResponse.next();
-    res.cookies.delete(SESSION_COOKIE);
-    return res;
+    // 取り直せなかったとき：同時に開いた別の画面が先に取り直している場合があるので、Cookie は消さずに進む。
+    // 本当に期限が切れていれば、ページ側で「ログインしてください」になる
+    return NextResponse.next();
   }
   const sealed = sealSession(fresh);
   // この要求の中でも新しいトークンが使われるように、要求側の Cookie も差し替える

@@ -23,6 +23,9 @@ export interface CommerceAdapter {
   addLines(token: string | undefined, lines: LineInput[]): Promise<CartResult>;
   updateLine(token: string, lineId: string, quantity: number): Promise<CartResult>;
   removeLines(token: string, lineIds: string[]): Promise<CartResult>;
+  /** 渡したキーだけを書き換える（ほかの属性は残す）。値が空のキーは消す */
   setAttributes(token: string, attrs: Record<string, string>): Promise<CartResult>;
+  /** ログイン中の会員とカートを結び付ける（チェックアウトで住所帳が使える）。国は日本 */
+  setBuyer(token: string, customerAccessToken: string | null): Promise<CartResult>;
   setDiscountCodes(token: string, codes: string[]): Promise<CartResult>;
 }

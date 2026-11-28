@@ -188,7 +188,10 @@ export async function checkout(input: { delivery: DeliveryInput; gift: GiftSelec
   const stock = await stockError(null, cart.lines.flatMap((l) => l.flavors.map((f) => ({ handle: f.handle, quantity: f.quantity * l.quantity }))));
   if (stock) return { ok: false, error: stock };
   const res = await commerce().setAttributes(t, { ...deliveryAttributes(input.delivery), ...giftAttributes(input.gift) });
-  const finalToken = await syncWrapping(res.token, res.cart);
+  let finalToken = await syncWrapping(res.token, res.cart);
+  // ログインしていれば会員とカートを結び付ける（チェックアウトで住所帳が使え、ログインし直さずに済む）。国は日本に固定
+  const session = openSession((await cookies()).get(SESSION_COOKIE)?.value);
+  finalToken = (await commerce().setBuyer(finalToken, session?.kind === 'shopify' ? (session.accessToken ?? null) : null).catch(() => ({ token: finalToken }))).token;
   await save(finalToken);
   const final = finalToken === res.token ? res.cart : await commerce().getCart(finalToken);
   redirect((final ?? res.cart).checkoutUrl);
@@ -207,7 +210,8 @@ export async function reorder(orderId: string): Promise<ActionResult> {
     const set = sets.find((s) => s.variantId === l.merchandiseId);
     if (!set) continue; // 包装などのオプションは、ギフト指定から付け直す
     const purpose = order.isGift ? 'gift' : 'home';
-    const picks = set.type === 'choose' ? l.flavors.map((f) => ({ handle: f.handle, quantity: f.quantity })) : undefined;
+    // 記録はセットの数を掛けた合計なので、1セットぶんに戻す
+    const picks = set.type === 'choose' ? l.flavors.map((f) => ({ handle: f.handle, quantity: Math.round(f.quantity / Math.max(1, l.quantity)) })) : undefined;
     const r = await addSetToCart({ handle: set.handle, quantity: l.quantity, purpose, picks });
     if (r.ok) added++;
     else skipped.push(`${l.title}：${r.error}`);

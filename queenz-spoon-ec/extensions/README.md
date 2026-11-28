@@ -7,6 +7,8 @@
 在庫の引当は、次のどちらかを Phase 0 で選びます（`INVENTORY_MODE`）。
 
 - `bundle`（既定）：おまかせ＝固定バンドル、選べる＝この Cart Transform。Shopify が構成品の在庫を減らす。Webhook は在庫を触らない
-- `webhook`：バンドルを使わず、注文作成の Webhook（`src/lib/webhook.ts`）がフレーバーの在庫を Admin API で減らす。Functions が使えないプランでも動くが、注文と在庫の間にわずかな時間差がある
+- `webhook`：バンドルを使わず、注文作成の Webhook（`src/lib/webhook.ts`）がフレーバーの在庫を Admin API で減らし、キャンセルの Webhook で戻す。Functions が使えないプランでも動くが、注文と在庫の間にわずかな時間差がある。二重に減らさないよう、Supabase での重複判定を必須にする
+
+`bundle` のときは、注文の明細がフレーバー（構成品）になります。Webhook は Admin API で明細を読み直し、親のセット（`lineItemGroup`）ごとにまとめて発送フレーバーを記録します。
 
 どちらでも、ストア側（`src/app/actions.ts`）はカートに入れる前と手続きの前に、フレーバーごとの在庫を最新の値で確かめます。

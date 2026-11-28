@@ -148,11 +148,10 @@ export function mapCart(c: SfCart, flavorTitles: Record<string, string> = {}): C
       flavors,
     };
   });
-  const subtotal = Number(c.cost.subtotalAmount.amount);
-  // 割引はカート全体の分と、行ごとの分の両方を足す
-  const discount =
-    c.discountAllocations.reduce((s, d) => s + Number(d.discountedAmount.amount), 0) +
-    c.lines.nodes.reduce((s, n) => s + (n.discountAllocations ?? []).reduce((x, d) => x + Number(d.discountedAmount.amount), 0), 0);
+  // 小計は割引前（単価 × 数量）。割引は「割引前の合計 − Shopify が出した合計」で求める
+  // （カート全体の割引と行ごとの割引を別々に足すと、二重に数えるおそれがあるため）
+  const subtotal = lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0);
+  const discount = Math.max(0, Math.round(subtotal - Number(c.cost.totalAmount.amount)));
   return {
     id: c.id,
     lines,

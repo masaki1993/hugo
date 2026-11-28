@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
-import { SESSION_COOKIE, getOrder, openSession } from '@/lib/customer';
+import { SESSION_COOKIE, getOrder, openSession, shopifyAccountUrl } from '@/lib/customer';
 import { formatJaDate, deliveryRules } from '@/lib/delivery';
 import { yen } from '@/lib/money';
 import { ReorderButton } from '@/components/ReorderButton';
@@ -48,7 +48,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         ))}
       </ul>
       <div className="mt-8"><ReorderButton orderId={order.id} /></div>
-      <p className="note mt-6">領収書（インボイス対応）は、Shopify のアカウント画面から発行できます。</p>
+      <p className="note mt-6">領収書（インボイス対応）は、{shopifyAccountUrl() ? <a href={shopifyAccountUrl()!}>アカウント画面</a> : 'Shopify のアカウント画面'}から発行できます。</p>
     </div>
   );
 }

@@ -1,13 +1,12 @@
 // Shopify Webhook の受け口（カスタムアプリ）。
-// 登録するトピック：orders/create、products/update、inventory_levels/update
+// 登録するトピック：orders/create、orders/cancelled、products/update、inventory_levels/update
 import { NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
-import { MemoryEventStore, SupabaseEventStore, applyPlan, planOrderCreated, variantGid, verifyShopifyHmac, type EventStore, type WebhookOrder } from '@/lib/webhook';
+import { MemoryEventStore, SupabaseEventStore, applyCancel, applyPlan, inventoryMode, planOrderCreated, variantGid, verifyShopifyHmac, type Catalog, type EventStore, type WebhookOrder } from '@/lib/webhook';
 import { adminActions } from '@/lib/shopify/admin';
 import { commerce } from '@/lib/commerce';
 import { CATALOG_TAG } from '@/lib/commerce/shopify';
 import { countShipment } from '@/lib/booked';
-import { CART_ATTR } from '@/lib/attributes';
 
 export const runtime = 'nodejs';
 
@@ -38,23 +37,32 @@ export async function POST(req: Request) {
     // 重複して届いたイベントは、何もせず 200 を返す（Shopify の再送を止める）
     return NextResponse.json({ ok: true, duplicate: true });
   }
-  if (topic === 'orders/create') {
+  if (topic === 'orders/create' || topic === 'orders/cancelled') {
     try {
       const order = JSON.parse(raw) as WebhookOrder;
-      const sets = await commerce().getSets();
-      // おまかせ（固定）の中身は、商品名ではなくバリアント ID で引く
-      const fixed = Object.fromEntries(sets.filter((s) => s.type === 'omakase' && s.fixedFlavors).map((s) => [variantGid(s.variantId), s.fixedFlavors!]));
-      const plan = planOrderCreated(order, fixed);
+      const c = commerce();
+      const [sets, flavors] = await Promise.all([c.getSets(), c.getFlavors()]);
+      const catalog: Catalog = {
+        // セットはバリアント ID で引く（商品名では突き合わせない）
+        sets: Object.fromEntries(sets.map((s) => [variantGid(s.variantId), { size: s.size, fixedFlavors: s.type === 'omakase' ? s.fixedFlavors : undefined }])),
+        flavorTitles: Object.fromEntries(flavors.map((f) => [f.handle, f.title])),
+      };
+      // バンドルを展開するモードでは、注文の明細がフレーバーになっているので、親のセットつきで読み直す
+      const lines = inventoryMode() === 'bundle' ? await adminActions.getOrderLines(order.admin_graphql_api_id).catch(() => undefined) : undefined;
+      const plan = planOrderCreated(order, catalog, lines?.length ? lines : undefined);
+      if (topic === 'orders/cancelled') {
+        await applyCancel(order.admin_graphql_api_id, plan, adminActions);
+        await countShipment(plan.shipDate, -1).catch((e) => console.error('countShipment failed', e));
+        return NextResponse.json({ ok: true, cancelled: true });
+      }
       await applyPlan(order.admin_graphql_api_id, plan, adminActions);
       // 繁忙期の出荷上限のために、出荷日ごとの件数を数える（Supabase があるときだけ）
-      const date = order.note_attributes?.find((a) => a.name === CART_ATTR.deliveryDate)?.value;
-      const pref = order.note_attributes?.find((a) => a.name === CART_ATTR.deliveryPrefecture)?.value;
-      await countShipment(date, pref, new Date(order.created_at)).catch((e) => console.error('countShipment failed', e));
-      return NextResponse.json({ ok: true, tags: plan.tags });
+      await countShipment(plan.shipDate).catch((e) => console.error('countShipment failed', e));
+      return NextResponse.json({ ok: true, tags: plan.tags, shipDate: plan.shipDate });
     } catch (e) {
       // 失敗したら記録を消して 500 を返す（Shopify が再送したときに、もう一度処理できる）
       await store.release(eventId);
-      console.error('webhook orders/create failed', e);
+      console.error(`webhook ${topic} failed`, e);
       return NextResponse.json({ error: 'processing failed' }, { status: 500 });
     }
   }

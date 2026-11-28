@@ -35,25 +35,32 @@ function secret() {
   return 'demo-session-secret';
 }
 
+function key() {
+  return crypto.createHash('sha256').update(secret()).digest();
+}
+
+/** セッションを暗号化して Cookie に入れる（AES-256-GCM。トークンを平文で持たせない。書き換えも検出できる） */
 export function sealSession(s: Session): string {
-  const body = Buffer.from(JSON.stringify(s)).toString('base64url');
-  const sig = crypto.createHmac('sha256', secret()).update(body).digest('base64url');
-  return `${body}.${sig}`;
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key(), iv);
+  const body = Buffer.concat([cipher.update(JSON.stringify(s), 'utf8'), cipher.final()]);
+  return [iv, cipher.getAuthTag(), body].map((b) => b.toString('base64url')).join('.');
 }
 
 /**
- * Cookie の値からセッションを取り出す。署名が合わなければ null。
+ * Cookie の値からセッションを取り出す。復号できなければ（書き換えられていれば）null。
  * - Shopify モードではデモ用のセッションを受け付けない
  * - アクセストークンの期限が切れていたら null（allowExpired: true のときは返す。更新処理用）
  */
 export function openSession(value: string | undefined, opts: { allowExpired?: boolean } = {}): Session | null {
   if (!value) return null;
-  const [body, sig] = value.split('.');
-  if (!body || !sig) return null;
-  const expected = crypto.createHmac('sha256', secret()).update(body).digest('base64url');
-  if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+  const [iv, tag, body] = value.split('.');
+  if (!iv || !tag || !body) return null;
   try {
-    const s = JSON.parse(Buffer.from(body, 'base64url').toString()) as Session;
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key(), Buffer.from(iv, 'base64url'));
+    decipher.setAuthTag(Buffer.from(tag, 'base64url'));
+    const json = Buffer.concat([decipher.update(Buffer.from(body, 'base64url')), decipher.final()]).toString('utf8');
+    const s = JSON.parse(json) as Session;
     if (s.kind !== accountMode()) return null;
     if (!opts.allowExpired && s.expiresAt && s.expiresAt < Date.now()) return null;
     return s;
@@ -178,7 +185,7 @@ const ORDER_FIELDS = `
   shippingAddress { formatted }
   customAttributes { key value }
   metafield(namespace: "custom", key: "shipped_flavors") { value }
-  lineItems(first: 50) { nodes { title quantity variantId customAttributes { key value } } }
+  lineItems(first: 50) { nodes { title quantity variantId customAttributes { key value } group { id } } }
 `;
 
 interface SfOrder {
@@ -188,39 +195,61 @@ interface SfOrder {
   shippingAddress: { formatted: string[] } | null;
   customAttributes: { key: string; value: string }[];
   metafield: { value: string } | null;
-  lineItems: { nodes: { title: string; quantity: number; variantId: string; customAttributes: { key: string; value: string }[] }[] };
+  lineItems: { nodes: { title: string; quantity: number; variantId: string; group?: { id: string } | null; customAttributes: { key: string; value: string }[] }[] };
+}
+
+const FINANCIAL: Record<string, string> = { PAID: '支払い済み', PENDING: '支払い待ち', AUTHORIZED: '支払い確認中', PARTIALLY_PAID: '一部支払い済み', REFUNDED: '返金済み', PARTIALLY_REFUNDED: '一部返金済み', VOIDED: '取り消し' };
+const FULFILLMENT: Record<string, string> = { SUCCESS: '発送済み', IN_PROGRESS: '出荷準備中', OPEN: '出荷準備中', PENDING: '出荷準備中', CANCELLED: 'キャンセル', ERROR: '確認中', FAILURE: '確認中' };
+
+interface ShippedRecord {
+  line: string;
+  variantId?: string;
+  quantity?: number;
+  flavors: { handle: string; quantity: number; title?: string }[];
 }
 
 export function mapCustomerOrder(o: SfOrder): OrderSummary {
   const attrs = Object.fromEntries(o.customAttributes.map((a) => [a.key, a.value]));
-  let shipped: { line: string; variantId?: string; flavors: { handle: string; quantity: number; title?: string }[] }[] = [];
+  let shipped: ShippedRecord[] = [];
   try {
     shipped = o.metafield ? JSON.parse(o.metafield.value) : [];
   } catch {
     shipped = [];
   }
   const f = o.fulfillments.nodes;
+  const flavorsOf = (r: ShippedRecord) => r.flavors.map((x) => ({ handle: x.handle, title: x.title ?? x.handle, quantity: x.quantity }));
+  // 発送フレーバーの記録（Webhook が注文時点の名前つきで保存したもの）があれば、それをセットごとの明細にする。
+  // バンドルを展開した注文では Shopify の明細がフレーバー単位になるため、記録のほうが「買ったセット」を正しく表す。
+  const setVariantIds = new Set(shipped.map((r) => r.variantId).filter(Boolean));
+  const lines: OrderSummary['lines'] = shipped.length
+    ? [
+        ...shipped.map((r) => ({ title: r.line, quantity: r.quantity ?? 1, merchandiseId: r.variantId ?? '', attributes: [], flavors: flavorsOf(r) })),
+        // セットでも構成品でもない明細（ギフト包装など）
+        ...o.lineItems.nodes
+          .filter((l) => !setVariantIds.has(l.variantId) && !l.group && !shipped.some((r) => r.line === l.title))
+          .map((l) => ({ title: l.title, quantity: l.quantity, merchandiseId: l.variantId, attributes: l.customAttributes, flavors: [] })),
+      ]
+    : o.lineItems.nodes.map((l) => ({ title: l.title, quantity: l.quantity, merchandiseId: l.variantId, attributes: l.customAttributes, flavors: [] }));
   return {
     id: o.id,
     name: o.name,
     processedAt: o.processedAt,
     total: Number(o.totalPrice.amount),
-    financialStatus: o.financialStatus,
-    fulfillmentStatus: f.length ? f[f.length - 1].status : '出荷準備中',
+    financialStatus: FINANCIAL[o.financialStatus] ?? o.financialStatus,
+    fulfillmentStatus: f.length ? (FULFILLMENT[f[f.length - 1].status] ?? f[f.length - 1].status) : '出荷準備中',
     trackingNumbers: f.flatMap((x) => x.trackingInformation.map((t) => t.number)),
     isGift: attrs.gift === 'true',
     shippingAddress: o.shippingAddress?.formatted.join(' '),
     deliveryDate: attrs.delivery_date || undefined,
     deliveryTime: attrs.delivery_time || undefined,
-    lines: o.lineItems.nodes.map((l) => ({
-      title: l.title,
-      quantity: l.quantity,
-      merchandiseId: l.variantId,
-      attributes: l.customAttributes,
-      // バリアント ID で突き合わせる（商品名を変えても壊れない）。古い記録は商品名で
-      flavors: (shipped.find((s) => (s.variantId ? s.variantId === l.variantId : s.line === l.title))?.flavors ?? []).map((x) => ({ handle: x.handle, title: x.title ?? x.handle, quantity: x.quantity })),
-    })),
+    lines,
   };
+}
+
+/** Shopify のアカウント画面（住所帳・カードの変更・領収書）。Shop ID から決まる */
+export function shopifyAccountUrl(): string | null {
+  const id = process.env.SHOPIFY_SHOP_ID;
+  return accountMode() === 'shopify' && id ? `https://shopify.com/${id}/account` : null;
 }
 
 // ---- 共通の取得関数 ----
