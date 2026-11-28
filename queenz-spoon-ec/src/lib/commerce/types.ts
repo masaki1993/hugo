@@ -14,7 +14,8 @@ export interface CartResult {
 
 export interface CommerceAdapter {
   mode: 'shopify' | 'demo';
-  getFlavors(): Promise<Flavor[]>;
+  /** fresh: true で、キャッシュを使わずに最新の在庫を取る（カートに入れる前・手続きの前の確認用） */
+  getFlavors(opts?: { fresh?: boolean }): Promise<Flavor[]>;
   getSets(): Promise<SetProduct[]>;
   getSet(handle: string): Promise<SetProduct | null>;
   getOptions(): Promise<OptionProduct[]>;

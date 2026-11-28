@@ -92,7 +92,10 @@ export interface Cart {
   lines: CartLine[];
   attributes: Record<string, string>;
   discountCodes: { code: string; applicable: boolean }[];
+  /** セットの数 */
   totalQuantity: number;
+  /** カップの数（Σ セットの個数 × 数量）。送料の箱の大きさはこれで決める */
+  totalCups: number;
   subtotal: number;
   discount: number;
   checkoutUrl: string;

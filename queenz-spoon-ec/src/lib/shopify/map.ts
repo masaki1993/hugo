@@ -30,6 +30,7 @@ export interface SfCart {
       id: string;
       quantity: number;
       attributes: Attribute[];
+      discountAllocations?: { discountedAmount: { amount: string } }[];
       cost: { amountPerQuantity: { amount: string }; totalAmount: { amount: string } };
       merchandise: { id: string; product: SfProduct };
     }[];
@@ -148,13 +149,17 @@ export function mapCart(c: SfCart, flavorTitles: Record<string, string> = {}): C
     };
   });
   const subtotal = Number(c.cost.subtotalAmount.amount);
-  const discount = c.discountAllocations.reduce((s, d) => s + Number(d.discountedAmount.amount), 0);
+  // 割引はカート全体の分と、行ごとの分の両方を足す
+  const discount =
+    c.discountAllocations.reduce((s, d) => s + Number(d.discountedAmount.amount), 0) +
+    c.lines.nodes.reduce((s, n) => s + (n.discountAllocations ?? []).reduce((x, d) => x + Number(d.discountedAmount.amount), 0), 0);
   return {
     id: c.id,
     lines,
     attributes: Object.fromEntries(c.attributes.map((a) => [a.key, a.value])),
     discountCodes: c.discountCodes,
     totalQuantity: lines.filter((l) => l.kind === 'set').reduce((s, l) => s + l.quantity, 0),
+    totalCups: lines.reduce((s, l) => s + (l.set?.size ?? 0) * l.quantity, 0),
     subtotal,
     discount,
     checkoutUrl: c.checkoutUrl,

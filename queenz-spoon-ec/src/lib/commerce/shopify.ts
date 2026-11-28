@@ -6,10 +6,12 @@ import { mapCart, mapFlavor, mapOption, mapSet, type SfCart, type SfProduct } fr
 import type { CartResult, CommerceAdapter, LineInput } from './types';
 import type { Flavor } from '../types';
 
-const CATALOG_TAGS = ['catalog'];
+export const CATALOG_TAG = 'catalog';
+const CATALOG = { revalidate: 60, tags: [CATALOG_TAG] };
 
-async function productsByTag(tag: string): Promise<SfProduct[]> {
-  const data = await storefront<{ products: { nodes: SfProduct[] } }>(Q.PRODUCTS_BY_TAG, { query: `tag:${tag}` }, { cache: 'force-cache', tags: CATALOG_TAGS });
+/** fresh=true は在庫確認用（キャッシュを使わない） */
+async function productsByTag(tag: string, fresh = false): Promise<SfProduct[]> {
+  const data = await storefront<{ products: { nodes: SfProduct[] } }>(Q.PRODUCTS_BY_TAG, { query: `tag:${tag}` }, fresh ? {} : CATALOG);
   return data.products.nodes;
 }
 
@@ -32,14 +34,14 @@ async function cartResult(payload: Payload): Promise<CartResult> {
 
 export const shopifyAdapter: CommerceAdapter = {
   mode: 'shopify',
-  async getFlavors() {
-    return (await productsByTag('flavor')).map(mapFlavor);
+  async getFlavors(opts) {
+    return (await productsByTag('flavor', opts?.fresh)).map(mapFlavor);
   },
   async getSets() {
     return (await productsByTag('set')).map(mapSet);
   },
   async getSet(handle) {
-    const data = await storefront<{ product: SfProduct | null }>(Q.PRODUCT_BY_HANDLE, { handle }, { cache: 'force-cache', tags: CATALOG_TAGS });
+    const data = await storefront<{ product: SfProduct | null }>(Q.PRODUCT_BY_HANDLE, { handle }, CATALOG);
     return data.product && data.product.tags.includes('set') ? mapSet(data.product) : null;
   },
   async getOptions() {

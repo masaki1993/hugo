@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
-import { SESSION_COOKIE, getOrders, openSession } from '@/lib/customer';
+import { SESSION_COOKIE, getOrder, openSession } from '@/lib/customer';
 import { formatJaDate, deliveryRules } from '@/lib/delivery';
 import { yen } from '@/lib/money';
 import { ReorderButton } from '@/components/ReorderButton';
@@ -15,7 +15,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const session = openSession((await cookies()).get(SESSION_COOKIE)?.value);
   if (!session) redirect('/account');
   // 本人の注文の中からだけ探す。他の人の注文番号を入れても見つからない
-  const order = (await getOrders(session)).find((o) => o.id.split('/').pop() === id);
+  const order = /^\d+$/.test(id) ? await getOrder(session, id) : null;
   if (!order) notFound();
   const slot = deliveryRules.timeSlots.find((t) => t.id === order.deliveryTime)?.label;
   return (

@@ -44,6 +44,14 @@ test('アクセス制御：他の会員の注文は、番号を指定しても�
   await expect(page.getByText('大阪府')).toHaveCount(0);
 });
 
+test('メールマガジン：メールアドレスの形を確かめて登録する', async ({ page }) => {
+  await page.goto('/');
+  const form = page.locator('section', { has: page.getByRole('heading', { name: 'Newsletter' }) });
+  await form.getByPlaceholder('メールアドレス').fill('hanako@example.com');
+  await form.getByRole('button', { name: '登録' }).click();
+  await expect(form.getByRole('status')).toHaveText('登録しました。ありがとうございます。');
+});
+
 test('改ざんしたセッションでは、ログインできない', async ({ page, context }) => {
   const forged = Buffer.from(JSON.stringify({ kind: 'demo', customerId: 'gid://shopify/Customer/5002' })).toString('base64url');
   await context.addCookies([{ name: 'qs_session', value: `${forged}.invalid`, url: 'http://127.0.0.1:3100' }]);
@@ -61,4 +69,7 @@ test('Webhook：署名が不正なら拒否し、同じイベントの2回目は
   expect(await first.json()).toMatchObject({ ok: true, ignored: 'app/uninstalled' });
   const second = await request.post('/api/webhooks/shopify', { data: body, headers });
   expect(await second.json()).toMatchObject({ ok: true, duplicate: true });
+  // 商品・在庫が変わった知らせでは、商品一覧のキャッシュを捨てる
+  const upd = await request.post('/api/webhooks/shopify', { data: body, headers: { ...headers, 'x-shopify-topic': 'products/update', 'x-shopify-event-id': `e2e-p-${Date.now()}` } });
+  expect(await upd.json()).toMatchObject({ ok: true, revalidated: 'catalog' });
 });

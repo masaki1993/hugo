@@ -1,16 +1,18 @@
 import crypto from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryEventStore, applyPlan, planOrderCreated, verifyShopifyHmac, type WebhookOrder } from '@/lib/webhook';
+import { codeFromPrefecture, prefectureFromCode } from '@/lib/jp-prefectures';
 
 const SECRET = 'test-secret';
 const sign = (body: string) => crypto.createHmac('sha256', SECRET).update(body, 'utf8').digest('base64');
 
+// 実際の Webhook と同じ形：province はローマ字、province_code が "JP-13"
 const order = (over: Partial<WebhookOrder> = {}): WebhookOrder => ({
   id: 1,
   admin_graphql_api_id: 'gid://shopify/Order/1',
   created_at: '2027-02-01T10:00:00+09:00',
   note_attributes: [],
-  shipping_address: { province: '東京都', zip: '150-0001' },
+  shipping_address: { province: 'Tōkyō', province_code: 'JP-13', zip: '150-0001' },
   line_items: [],
   ...over,
 });
@@ -37,46 +39,72 @@ describe('Webhook の重複受信', () => {
   });
 });
 
+describe('都道府県コード', () => {
+  it('JP-13 ⇔ 東京都、JP-01 ⇔ 北海道、JP-47 ⇔ 沖縄県', () => {
+    expect(prefectureFromCode('JP-13')).toBe('東京都');
+    expect(prefectureFromCode('JP-01')).toBe('北海道');
+    expect(prefectureFromCode('JP-19')).toBe('山梨県');
+    expect(prefectureFromCode('JP-47')).toBe('沖縄県');
+    expect(prefectureFromCode('JP-48')).toBeNull();
+    expect(prefectureFromCode(undefined)).toBeNull();
+    expect(codeFromPrefecture('福岡県')).toBe('JP-40');
+  });
+});
+
 describe('注文作成時の処理', () => {
   it('ギフト注文には gift / hide-prices のタグと、金額非表示のメタフィールドを付ける', () => {
     const p = planOrderCreated(order({ note_attributes: [{ name: 'gift', value: 'true' }, { name: 'delivery_prefecture', value: '東京都' }] }));
-    expect(p.tags).toEqual(expect.arrayContaining(['gift', 'hide-prices']));
+    expect(p.tags).toEqual(['gift', 'hide-prices']);
     expect(p.metafields).toContainEqual({ namespace: 'custom', key: 'hide_prices', type: 'boolean', value: 'true' });
   });
 
-  it('選べるセットとおまかせセットの、発送フレーバーを注文に残す（セット数ぶん掛ける）', () => {
+  it('発送フレーバーを注文に残す。おまかせの中身は商品名ではなくバリアント ID で引く', () => {
     const p = planOrderCreated(
       order({
         line_items: [
-          { title: '選べる6個セット', quantity: 2, properties: [{ name: '_bundle_flavors', value: '[{"handle":"milk","quantity":4},{"handle":"pistachio","quantity":2}]' }] },
-          { title: '季節のおまかせ6個セット', quantity: 1, properties: [] },
-          { title: 'ギフト包装', quantity: 1 },
+          { title: '選べる6個セット', quantity: 2, variant_id: 8101, properties: [{ name: '_bundle_flavors', value: '[{"handle":"milk","variantId":"gid://shopify/ProductVariant/9101","quantity":4},{"handle":"pistachio","variantId":"gid://shopify/ProductVariant/9102","quantity":2}]' }] },
+          { title: '（名前を変えた）おまかせ', quantity: 1, variant_id: 8103, properties: [] },
+          { title: 'ギフト包装', quantity: 1, variant_id: 7101 },
         ],
       }),
-      { '季節のおまかせ6個セット': [{ handle: 'waguri', quantity: 6 }] },
+      { 'gid://shopify/ProductVariant/8103': [{ handle: 'waguri', quantity: 2 }, { handle: 'milk', quantity: 4 }] },
     );
     const shipped = JSON.parse(p.metafields.find((m) => m.key === 'shipped_flavors')!.value);
     expect(shipped).toEqual([
-      { line: '選べる6個セット', flavors: [{ handle: 'milk', quantity: 8 }, { handle: 'pistachio', quantity: 4 }] },
-      { line: '季節のおまかせ6個セット', flavors: [{ handle: 'waguri', quantity: 6 }] },
+      { line: '選べる6個セット', variantId: 'gid://shopify/ProductVariant/8101', flavors: [{ handle: 'milk', quantity: 8 }, { handle: 'pistachio', quantity: 4 }] },
+      { line: '（名前を変えた）おまかせ', variantId: 'gid://shopify/ProductVariant/8103', flavors: [{ handle: 'waguri', quantity: 2 }, { handle: 'milk', quantity: 4 }] },
     ]);
+    // 在庫はフレーバーごとに合計して減らす
+    expect(p.inventory).toEqual(expect.arrayContaining([{ handle: 'milk', delta: -12 }, { handle: 'pistachio', delta: -4 }, { handle: 'waguri', delta: -2 }]));
+  });
+
+  it('配送先の都道府県はコードで判定する（province が "Tōkyō" でも、カートの「東京都」と一致）', () => {
+    const p = planOrderCreated(order({ note_attributes: [{ name: 'delivery_prefecture', value: '東京都' }, { name: 'delivery_date', value: '2027-02-04' }, { name: 'delivery_time', value: 'am' }] }));
+    expect(p.tags).toEqual([]);
+    expect(p.notes).toEqual([]);
   });
 
   it('カートの都道府県と配送先が違う、または選べない日が指定されていたら、確認用のタグとメモを付ける', () => {
-    const p = planOrderCreated(order({ note_attributes: [{ name: 'delivery_prefecture', value: '東京都' }, { name: 'delivery_date', value: '2027-02-02' }], shipping_address: { province: '北海道', zip: '060-0001' } }));
+    const p = planOrderCreated(order({ note_attributes: [{ name: 'delivery_prefecture', value: '東京都' }, { name: 'delivery_date', value: '2027-02-04' }], shipping_address: { province: 'Hokkaidō', province_code: 'JP-01', zip: '060-0001' } }));
     expect(p.tags).toEqual(['delivery-check']);
-    expect(p.metafields.find((m) => m.key === 'staff_notes')!.value).toMatch(/東京都.*北海道/);
+    const notes = p.metafields.find((m) => m.key === 'staff_notes')!.value;
+    expect(notes).toMatch(/東京都.*北海道/);
+    expect(notes).toMatch(/お届けできません/); // 北海道は配達2日。2/4 には届かない
   });
 
-  it('普通の注文には何も付けない', () => {
-    const p = planOrderCreated(order({ note_attributes: [{ name: 'delivery_prefecture', value: '東京都' }] }));
-    expect(p.tags).toEqual([]);
+  it('離島の郵便番号は確認用のタグが付く', () => {
+    const p = planOrderCreated(order({ note_attributes: [{ name: 'delivery_prefecture', value: '東京都' }], shipping_address: { province_code: 'JP-13', zip: '100-0101' } }));
+    expect(p.tags).toEqual(['delivery-check']);
   });
 
-  it('決めた内容を Admin API に1回ずつ書き込む', async () => {
-    const admin = { addTags: vi.fn(async () => {}), setMetafields: vi.fn(async () => {}) };
-    await applyPlan('gid://shopify/Order/1', { tags: ['gift'], metafields: [{ namespace: 'custom', key: 'hide_prices', type: 'boolean', value: 'true' }], notes: [] }, admin);
+  it('決めた内容を Admin API に書き込む。在庫を減らすのは INVENTORY_MODE=webhook のときだけ', async () => {
+    const admin = { addTags: vi.fn(async () => {}), setMetafields: vi.fn(async () => {}), adjustInventory: vi.fn(async () => {}) };
+    const plan = { tags: ['gift'], metafields: [{ namespace: 'custom', key: 'hide_prices', type: 'boolean', value: 'true' }], notes: [], inventory: [{ handle: 'milk', delta: -6 }] };
+    await applyPlan('gid://shopify/Order/1', plan, admin, 'bundle');
     expect(admin.addTags).toHaveBeenCalledTimes(1);
     expect(admin.setMetafields).toHaveBeenCalledTimes(1);
+    expect(admin.adjustInventory).not.toHaveBeenCalled();
+    await applyPlan('gid://shopify/Order/1', plan, admin, 'webhook');
+    expect(admin.adjustInventory).toHaveBeenCalledWith([{ handle: 'milk', delta: -6 }], 'order gid://shopify/Order/1');
   });
 });

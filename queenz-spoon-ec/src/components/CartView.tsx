@@ -26,7 +26,7 @@ function useAction() {
   return { pending, error, done, run };
 }
 
-export function CartView({ cart }: { cart: Cart }) {
+export function CartView({ cart, booked }: { cart: Cart; booked: Record<string, number> }) {
   const a = cart.attributes;
   const lines = useAction();
   const delivery = useAction();
@@ -37,13 +37,13 @@ export function CartView({ cart }: { cart: Cart }) {
   const [prefecture, setPrefecture] = useState(a[CART_ATTR.deliveryPrefecture] ?? '');
   const [date, setDate] = useState(a[CART_ATTR.deliveryDate] ?? '');
   const [slot, setSlot] = useState(a[CART_ATTR.deliveryTime] ?? '');
-  const [postal, setPostal] = useState('');
-  const dateOptions = useMemo(() => (prefecture ? deliveryDateOptions(new Date(), prefecture) : []), [prefecture]);
+  const [postal, setPostal] = useState(a[CART_ATTR.deliveryPostalCode] ?? '');
+  const dateOptions = useMemo(() => (prefecture ? deliveryDateOptions(new Date(), prefecture, undefined, booked) : []), [prefecture, booked]);
   const g0 = readGift(a);
   const [g, setG] = useState(g0);
   const [code, setCode] = useState(cart.discountCodes[0]?.code ?? '');
 
-  const shippingFee = prefecture ? estimateShipping(prefecture, cart.totalQuantity, cart.subtotal) : null;
+  const shippingFee = prefecture ? estimateShipping(prefecture, cart.totalCups, cart.subtotal) : null;
   const total = cart.subtotal - cart.discount + (shippingFee ?? 0);
   const taxes = taxBreakdown([
     ...cart.lines.map((l) => ({ amount: l.totalPrice - (l.kind === 'set' && cart.subtotal ? Math.round((cart.discount * l.totalPrice) / Math.max(1, cart.lines.filter((x) => x.kind === 'set').reduce((s, x) => s + x.totalPrice, 0))) : 0), rate: l.taxRate })),
@@ -123,7 +123,7 @@ export function CartView({ cart }: { cart: Cart }) {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" className="btn btn-ghost btn-sm" disabled={!prefecture || delivery.pending || postalBlocked} onClick={() => delivery.run(() => saveDelivery({ prefecture, date, timeSlot: slot }), 'お届け日時を保存しました')}>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={!prefecture || delivery.pending || postalBlocked} onClick={() => delivery.run(() => saveDelivery({ prefecture, date, timeSlot: slot, postalCode: postal }), 'お届け日時を保存しました')}>
               {savedDelivery ? '保存済み' : 'お届け日時を保存'}
             </button>
             <span role="status" className="text-sm text-ok">{delivery.done}</span>
@@ -204,10 +204,11 @@ export function CartView({ cart }: { cart: Cart }) {
             <span role="status" className="text-sm text-ok">{coupon.done}</span>
           </div>
           {pay.error && <p role="alert" className="text-sm font-bold text-error">{pay.error}</p>}
-          <button type="button" className="btn w-full" disabled={pay.pending || !savedDelivery} onClick={() => pay.run(() => checkout())}>
+          <button type="button" className="btn w-full" disabled={pay.pending || !prefecture || postalBlocked} onClick={() => pay.run(() => checkout({ delivery: { prefecture, date, timeSlot: slot, postalCode: postal }, gift: g }))}>
             {pay.pending ? '移動しています…' : 'ご購入手続きへ'}
           </button>
-          {!savedDelivery && <p className="note text-center">お届け先の都道府県を選んで「お届け日時を保存」を押すと、手続きに進めます</p>}
+          {!prefecture && <p className="note text-center">お届け先の都道府県を選ぶと、手続きに進めます</p>}
+          <p className="note text-center">入力中のお届け日時とギフトの指定は、このボタンで保存されます。</p>
           <p className="note">お支払い（クレジットカード・Apple Pay・Google Pay・Shop Pay）は、次の Shopify の画面で行います。送料は最終的にチェックアウトで確定します。</p>
           <p className="rounded-md bg-rose-soft p-3 text-sm text-rose-deep">冷凍便でお届けします。届いたら、すぐに冷凍庫へ入れてください。</p>
         </div>

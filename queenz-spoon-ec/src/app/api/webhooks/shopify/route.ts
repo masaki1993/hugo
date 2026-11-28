@@ -1,8 +1,13 @@
-// Shopify Webhook の受け口（カスタムアプリ）。Shopify 側で orders/create を登録する。
+// Shopify Webhook の受け口（カスタムアプリ）。
+// 登録するトピック：orders/create、products/update、inventory_levels/update
 import { NextResponse } from 'next/server';
-import { MemoryEventStore, SupabaseEventStore, applyPlan, planOrderCreated, verifyShopifyHmac, type EventStore, type WebhookOrder } from '@/lib/webhook';
+import { revalidateTag } from 'next/cache';
+import { MemoryEventStore, SupabaseEventStore, applyPlan, planOrderCreated, variantGid, verifyShopifyHmac, type EventStore, type WebhookOrder } from '@/lib/webhook';
 import { adminActions } from '@/lib/shopify/admin';
 import { commerce } from '@/lib/commerce';
+import { CATALOG_TAG } from '@/lib/commerce/shopify';
+import { countShipment } from '@/lib/booked';
+import { CART_ATTR } from '@/lib/attributes';
 
 export const runtime = 'nodejs';
 
@@ -20,19 +25,31 @@ export async function POST(req: Request) {
   }
   const eventId = req.headers.get('x-shopify-event-id') || req.headers.get('x-shopify-webhook-id');
   if (!eventId) return NextResponse.json({ error: 'missing event id' }, { status: 400 });
+  const topic = req.headers.get('x-shopify-topic');
+
+  // 商品・在庫が変わったら、商品一覧のキャッシュを捨てる（何度届いても同じ結果なので、重複判定は不要）
+  if (topic === 'products/update' || topic === 'products/create' || topic === 'products/delete' || topic === 'inventory_levels/update') {
+    revalidateTag(CATALOG_TAG);
+    return NextResponse.json({ ok: true, revalidated: CATALOG_TAG });
+  }
+
   const store = eventStore();
   if (!(await store.claim(eventId))) {
     // 重複して届いたイベントは、何もせず 200 を返す（Shopify の再送を止める）
     return NextResponse.json({ ok: true, duplicate: true });
   }
-  const topic = req.headers.get('x-shopify-topic');
   if (topic === 'orders/create') {
     try {
       const order = JSON.parse(raw) as WebhookOrder;
       const sets = await commerce().getSets();
-      const fixed = Object.fromEntries(sets.filter((s) => s.type === 'omakase' && s.fixedFlavors).map((s) => [s.title, s.fixedFlavors!]));
+      // おまかせ（固定）の中身は、商品名ではなくバリアント ID で引く
+      const fixed = Object.fromEntries(sets.filter((s) => s.type === 'omakase' && s.fixedFlavors).map((s) => [variantGid(s.variantId), s.fixedFlavors!]));
       const plan = planOrderCreated(order, fixed);
       await applyPlan(order.admin_graphql_api_id, plan, adminActions);
+      // 繁忙期の出荷上限のために、出荷日ごとの件数を数える（Supabase があるときだけ）
+      const date = order.note_attributes?.find((a) => a.name === CART_ATTR.deliveryDate)?.value;
+      const pref = order.note_attributes?.find((a) => a.name === CART_ATTR.deliveryPrefecture)?.value;
+      await countShipment(date, pref, new Date(order.created_at)).catch((e) => console.error('countShipment failed', e));
       return NextResponse.json({ ok: true, tags: plan.tags });
     } catch (e) {
       // 失敗したら記録を消して 500 を返す（Shopify が再送したときに、もう一度処理できる）

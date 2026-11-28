@@ -1,0 +1,11 @@
+query RunInput {
+  cart {
+    lines {
+      id
+      quantity
+      bundleFlavors: attribute(key: "_bundle_flavors") { value }
+      cost { amountPerQuantity { amount } }
+      merchandise { __typename ... on ProductVariant { id title: product { title } } }
+    }
+  }
+}

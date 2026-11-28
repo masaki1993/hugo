@@ -10,11 +10,11 @@
 打ち合わせでベンチマークにした店の EC と同じ**構成と使い勝手**にしています（ロゴ・写真・文章・配色・価格は Queen'z Spoon のものです）。
 
 - ヘッダー：「本日のご注文の最短お届け日」の帯 → 左にメニュー（商品カテゴリー・ご案内）、中央にロゴ、右に会員とカート → `6 CUPS / 12 CUPS / 18 CUPS` のバー
-- トップ：スライド（3枚）→ 6 CUPS / 12 CUPS / 18 CUPS の商品の並びと「商品をもっとみる」→ News → About
-- コレクション（`/collections/*`）：すべて・6個・12個・18個・おまかせ・選べる・内祝ギフト。並び替えと在庫の絞り込み
+- トップ：スライド（3枚）→ 季節・数量限定の並び → 6 CUPS / 12 CUPS / 18 CUPS の商品の並びと「商品をもっとみる」→ News → About → メールマガジン
+- コレクション（`/collections/*`）：すべて・6個・12個・18個・おまかせ・選べる・数量限定・内祝ギフト。並び替え（選ぶとすぐ反映）、在庫と価格の絞り込み
 - 商品ページ：パンくず → 写真（矢印とサムネイル）→ 商品名・説明・入っている味の一行・注意書き・内容量・「含まれているフレーバーはこちら」・価格・数量（− ＋）・「カートに追加する」→ 熨斗とメッセージの案内 → 送料・お支払い → 含まれているフレーバー（定番／季節限定・英語名・説明・特定原材料）→ 最近チェックした商品
 - 商品：季節のおまかせ／選べる／定番の組み合わせ／内祝ギフトを 6・12・18 個で（`content/catalog.json`。Shopify では商品タグ `6cups` などで分類）
-- ご利用ガイド（`/guide`）：お支払い・送料の表・配送・ギフト・返品・注意事項。よくある質問（`/faq`）、お知らせ（`/news`）
+- ご利用ガイド（`/guide`）：お支払い・送料の表・配送・ギフト・返品・営業時間・注意事項。よくある質問（`/faq`）、お知らせ（`/news`）
 
 仕様 6章の「自宅用／ギフトを最初に選ばせる」は、この構成に合わせて**商品ページでは聞かず**、内祝ギフトセットは最初からギフト扱い、ほかのセットはカートの「ギフトの指定」でギフトにできる形に変えています。
 
@@ -47,9 +47,11 @@ npm run typecheck
 | 1 種類別・アレルゲン・原材料・内容量・保存方法をフレーバーごとに | ✅ 商品メタフィールド | `src/app/flavors`, `src/lib/shopify/map.ts` |
 | 6 送料と配送可能日をカートで示す／届いたらすぐ冷凍庫へ（「自宅用／ギフトを最初に選ぶ」は上記のとおり変更） | ✅ | 各画面 |
 | 7 フロントは Storefront API と Customer Account API だけ。Admin API はサーバー側だけ | ✅ | `src/lib/shopify/*` |
-| 7・8 カスタムアプリ：Webhook の署名検証・重複防止（X-Shopify-Event-Id）・ギフトの印付け・発送フレーバーの記録 | ✅ | `src/app/api/webhooks/shopify`, `src/lib/webhook.ts` |
+| 7・8 カスタムアプリ：Webhook の署名検証・重複防止（X-Shopify-Event-Id）・失敗時の再処理・ギフトの印付け・発送フレーバーの記録・配送指定の再確認・商品キャッシュの更新 | ✅ | `src/app/api/webhooks/shopify`, `src/lib/webhook.ts`, `src/lib/shopify/admin.ts` |
+| 8 フレーバー単位の在庫引当 | ✅ ストア側で最新の在庫を確認。Shopify 側は Cart Transform（下書き）か、Webhook での在庫調整（`INVENTORY_MODE`） | `src/app/actions.ts`, `extensions/`, `src/lib/webhook.ts` |
+| 4 繁忙期の1日あたりの出荷上限 | ✅ Supabase に出荷日ごとの件数を持つ（任意。なければ上限なし） | `src/lib/booked.ts` |
 | 8 属性キーの固定 | ✅ | `src/lib/attributes.ts`, [docs/attribute-keys.md](docs/attribute-keys.md) |
-| 9 自動テスト | ✅ ユニット43件・E2E 46件（定期便を除く） | `tests/` |
+| 9 自動テスト | ✅ ユニット52件・E2E 50件（定期便を除く） | `tests/` |
 
 ## 自動テスト（仕様 9章）
 
@@ -61,9 +63,10 @@ npm run typecheck
 | 配送日時：休業日・締め時刻後・配送不可地域の日時が選べない | ユニット `delivery.test.ts`（10件）・E2E「配送日時」 |
 | 決済失敗：注文が作られない | Shopify Checkout が担当（自作部分なし） |
 | Webhook 重複受信・署名不正の拒否 | ユニット `webhook.test.ts`・E2E「Webhook」 |
+| Shopify との通信（実ストアなしで、要求と応答の扱いを確認） | ユニット `shopify-adapter.test.ts`（fetch を差し替え：キャッシュの使い分け、カートの各操作、エラーの扱い、Cart Transform の展開） |
 | アクセス制御：他の顧客の注文・住所を見られない | E2E「アクセス制御」「改ざんしたセッション」 |
 | 在庫切れのフレーバーを買えない | E2E「選べるセット」・ユニット |
-| スマホで表示が崩れない | E2E `layout.spec.ts`（15画面 × スマホ・PC：横はみ出し・axe・JS エラー・スクリーンショット） |
+| スマホで表示が崩れない | E2E `layout.spec.ts`（16画面 × スマホ・PC：横はみ出し・axe・JS エラー。`SHOTS_DIR` を指定するとスクリーンショットを保存。画像の差分比較はしていない） |
 | 定期便・月別構成 | 対象外 |
 
 ## フォルダ
@@ -72,6 +75,8 @@ npm run typecheck
 src/app/            画面（App Router）と Server Actions（actions.ts）、Webhook の受け口
 src/lib/            ルール（配送・送料・税・セット・ギフト）、Shopify との接続、会員
 src/lib/commerce/   Shopify とデモの切り替え（同じインターフェース）
+src/middleware.ts   マイページを開くときに、ログインのトークンを取り直す
+extensions/         Shopify 側に入れる拡張（Cart Transform の下書き）
 content/            デモ用の商品・会員、配送・送料・ギフトの設定値（［要決定］の値は仮）
 docs/               Shopify の設定手順、注文属性キー一覧
 tests/unit, tests/e2e
@@ -82,7 +87,8 @@ tests/unit, tests/e2e
 - 販売するセット数（いまは 6個・12個・18個）と商品の顔ぶれ、価格（いまは仮）
 - 配送範囲、出荷準備日数・締め時刻・最遠日・繁忙期の上限（`content/delivery.json`）、送料表（`content/shipping.json`）
 - ヘッドレスかテーマか：このリポジトリはヘッドレス（A）。**配送日時アプリ・ギフトアプリがカート属性を読めるか**は Phase 0 で確認（読めなければ、このストアの計算と属性キーを物流側に合わせる）
-- 選べるセットの在庫引当（Cart Transform）が使えるプランか
+- 選べるセットの在庫引当（Cart Transform）が使えるプランか。使えなければ `INVENTORY_MODE=webhook`
+- 実ストアでの確認項目は [docs/shopify-setup.md](docs/shopify-setup.md) の 7章にまとめています（このリポジトリの Shopify 側のコードは、実ストアではまだ動かしていません）
 - コンビニ払い・QR 決済、配送業者・3PL の連携、賞味期限の表示
 - ホームページ（`NEXT_PUBLIC_HOMEPAGE_URL`）とのつなぎ方
 

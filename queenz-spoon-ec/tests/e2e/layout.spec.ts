@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-const PAGES = ['/', '/collections/all', '/collections/6cups', '/products/choose-6', '/products/omakase-6', '/products/gift-6', '/flavors', '/guide', '/news', '/about', '/faq', '/contact', '/account', '/policies/legal-notice', '/cart'];
+const PAGES = ['/', '/collections/all', '/collections/6cups', '/collections/limited', '/products/choose-6', '/products/omakase-6', '/products/gift-6', '/flavors', '/guide', '/news', '/about', '/faq', '/contact', '/account', '/policies/legal-notice', '/cart'];
 const SHOTS = process.env.SHOTS_DIR;
 
 for (const path of PAGES) {

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { LogoMark, Wordmark } from './Logo';
 import { collections } from '@/lib/collections';
 import { site } from '@/lib/site';
+import { Newsletter } from './Newsletter';
 
 export function Footer() {
   return (
@@ -11,6 +12,7 @@ export function Footer() {
           <Link href="/" className="flex items-center gap-2 no-underline"><LogoMark className="h-8 w-5 text-rose-soft" /><Wordmark light /></Link>
           <p className="mt-4 font-[family-name:var(--font-serif)]">{site.tagline}</p>
           <p className="mt-3 text-xs leading-relaxed opacity-80">ジェラートは冷凍便でお届けします。届いたら、すぐに冷凍庫（−18℃以下）へ入れてください。</p>
+          <div className="mt-5"><Newsletter dark id="footer-nl" /></div>
           {site.instagramUrl && <p className="mt-4 text-sm"><a href={site.instagramUrl}>Instagram</a></p>}
         </div>
         <nav aria-label="商品">

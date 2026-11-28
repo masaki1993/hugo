@@ -14,6 +14,7 @@ const SECTIONS = [
   ['delivery', '配送について'],
   ['gift', 'ギフトについて'],
   ['returns', '返品・キャンセルについて'],
+  ['hours', '営業時間・お問い合わせ'],
   ['notes', 'ご注文の際の注意事項'],
 ] as const;
 
@@ -72,6 +73,11 @@ export default function Guide() {
           <section id="returns" className="scroll-mt-44">
             <h2>返品・キャンセルについて</h2>
             <p>冷凍の食品のため、お客様のご都合による返品・交換はお受けできません。届いた商品に不備があった場合は、到着後すみやかに<Link href="/contact">お問い合わせ</Link>ください。</p>
+          </section>
+          <section id="hours" className="scroll-mt-44">
+            <h2>営業時間・お問い合わせ</h2>
+            <p>オンラインショップのご注文は24時間受け付けています。出荷とお問い合わせへのお返事は、営業日に行います（休業日はカートのお届け日に反映されます）。</p>
+            <p><Link href="/contact">お問い合わせはこちら</Link></p>
           </section>
           <section id="notes" className="scroll-mt-44">
             <h2>ご注文の際の注意事項</h2>

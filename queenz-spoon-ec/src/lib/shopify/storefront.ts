@@ -13,7 +13,7 @@ export function storefrontConfig() {
   return domain && token ? { domain, token, version } : null;
 }
 
-export async function storefront<T>(query: string, variables: Record<string, unknown> = {}, opts: { cache?: RequestCache; tags?: string[] } = {}): Promise<T> {
+export async function storefront<T>(query: string, variables: Record<string, unknown> = {}, opts: { revalidate?: number; tags?: string[] } = {}): Promise<T> {
   const cfg = storefrontConfig();
   if (!cfg) throw new ShopifyError('Shopify の接続設定がありません（SHOPIFY_STORE_DOMAIN / SHOPIFY_STOREFRONT_TOKEN）');
   const res = await fetch(`https://${cfg.domain}/api/${cfg.version}/graphql.json`, {
@@ -23,8 +23,8 @@ export async function storefront<T>(query: string, variables: Record<string, unk
       'X-Shopify-Storefront-Access-Token': cfg.token,
     },
     body: JSON.stringify({ query, variables }),
-    cache: opts.cache ?? 'no-store',
-    ...(opts.tags ? { next: { tags: opts.tags } } : {}),
+    // revalidate を指定したものだけキャッシュする（商品一覧は60秒。Webhook で revalidateTag すると即時更新）。それ以外は毎回取りにいく
+    ...(opts.revalidate ? { next: { revalidate: opts.revalidate, tags: opts.tags ?? [] } } : { cache: 'no-store' as RequestCache }),
   });
   if (!res.ok) throw new ShopifyError(`Storefront API ${res.status}`);
   const json = (await res.json()) as { data?: T; errors?: unknown };

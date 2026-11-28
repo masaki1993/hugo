@@ -45,7 +45,12 @@ test('通常購入：トップ → 6 CUPS → 選べるセット → チェッ�
   await expect(page.getByTestId('cart-count')).toHaveText('1');
   // 都道府県を選ぶまで手続きに進めない
   await expect(page.getByRole('button', { name: 'ご購入手続きへ' })).toBeDisabled();
-  await saveTokyo(page, { date: 'first', slot: '18〜20時' });
+  // 「保存」を押さなくても、手続きへ進むときに入力中の日時が保存される
+  await page.getByLabel('お届け先の都道府県').selectOption('東京都');
+  const first = await page.locator('#date option').nth(1).getAttribute('value');
+  await page.getByLabel('お届け希望日').selectOption(first!);
+  await page.getByLabel('時間帯').selectOption({ label: '18〜20時' });
+  await page.getByLabel(/郵便番号/).fill('150-0001');
   await expect(page.getByTestId('shipping')).toHaveText('¥1,600');
   await expect(page.getByTestId('total')).toHaveText('¥6,800');
   await page.getByRole('button', { name: 'ご購入手続きへ' }).click();
@@ -53,16 +58,38 @@ test('通常購入：トップ → 6 CUPS → 選べるセット → チェッ�
   const attrs = page.getByTestId('checkout-attributes');
   await expect(attrs.locator('[data-key="delivery_prefecture"]')).toHaveText('東京都');
   await expect(attrs.locator('[data-key="delivery_time"]')).toHaveText('18-20');
-  await expect(attrs.locator('[data-key="delivery_date"]')).toHaveText(/^\d{4}-\d{2}-\d{2}$/);
+  await expect(attrs.locator('[data-key="delivery_date"]')).toHaveText(first!);
+  await expect(attrs.locator('[data-key="delivery_postal_code"]')).toHaveText('150-0001');
+});
+
+test('送料：18個セットは1つでも100サイズ、6個セット2つは80サイズで計算される', async ({ page }) => {
+  await page.goto('/products/omakase-18');
+  await page.getByRole('button', { name: 'カートに追加する' }).click();
+  await expect(page).toHaveURL(/\/cart$/);
+  await page.getByLabel('お届け先の都道府県').selectOption('東京都');
+  await expect(page.getByTestId('shipping')).toHaveText('¥2,300');
+  await page.goto('/products/milk-chocolat-6');
+  await page.getByRole('button', { name: '数量を1つ増やす' }).click();
+  await page.getByRole('button', { name: 'カートに追加する' }).click();
+  await expect(page).toHaveURL(/\/cart$/);
+  // 18 ＋ 6×2 ＝ 30個：100サイズ（24個まで）＋60サイズ
+  await page.getByLabel('お届け先の都道府県').selectOption('東京都');
+  await expect(page.getByTestId('shipping')).toHaveText('¥3,900');
 });
 
 test('コレクション：並び替えと在庫の絞り込み', async ({ page }) => {
   await page.goto('/collections/all');
   await expect(page.getByTestId('count')).toHaveText('11個の商品');
+  // 並び替えは選んだらすぐ反映される
   await page.getByLabel('並び替え').selectOption('price-desc');
-  await page.getByRole('button', { name: '適用' }).click();
   await expect(page).toHaveURL(/sort=price-desc/);
   await expect(page.locator('[data-testid^="set-"]').first()).toContainText('選べる18個セット');
+  // 価格で絞り込む
+  await page.getByLabel('価格（上限）').fill('5000');
+  await page.getByRole('button', { name: '適用' }).click();
+  await expect(page.getByTestId('count')).toHaveText('3個の商品');
+  await page.goto('/collections/limited');
+  await expect(page.getByTestId('count')).toHaveText('3個の商品');
   await page.goto('/collections/gift');
   await expect(page.getByTestId('count')).toHaveText('2個の商品');
 });
@@ -105,12 +132,12 @@ test('ギフト購入：内祝ギフトセットは最初からギフト扱い�
   await page.getByLabel(/名入れ/).fill('山田');
   await page.getByLabel('包装').selectOption('standard');
   await page.getByRole('button', { name: '文例1' }).click();
-  await page.getByRole('button', { name: 'ギフトの指定を保存' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'ギフトの指定を保存しました' })).toBeVisible();
-  // 包装はセットの数（2）だけ入る
-  await expect(page.getByTestId('cart-line').filter({ hasText: 'ギフト包装' })).toContainText('¥660');
-  await saveTokyo(page);
+  // 「ギフトの指定を保存」を押さずに手続きへ進んでも、入力した内容が消えない
+  await page.getByLabel('お届け先の都道府県').selectOption('東京都');
   await page.getByRole('button', { name: 'ご購入手続きへ' }).click();
+  await expect(page).toHaveURL(/\/demo-checkout/);
+  // 包装はセットの数（2）だけ入る
+  await expect(page.getByTestId('checkout-lines')).toContainText('ギフト包装 × 2');
   const attrs = page.getByTestId('checkout-attributes');
   await expect(attrs.locator('[data-key="gift"]')).toHaveText('true');
   await expect(attrs.locator('[data-key="hide_prices"]')).toHaveText('true');

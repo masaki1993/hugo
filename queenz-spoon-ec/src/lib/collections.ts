@@ -21,6 +21,11 @@ export function inCollection(set: SetProduct, c: Collection): boolean {
 
 export type SortKey = 'recommended' | 'price-asc' | 'price-desc' | 'title';
 
+/** 在庫と価格で絞り込む */
+export function filterSets(sets: SetProduct[], f: { inStock?: boolean; min?: number; max?: number }): SetProduct[] {
+  return sets.filter((s) => (!f.inStock || s.available) && (f.min === undefined || s.price >= f.min) && (f.max === undefined || s.price <= f.max));
+}
+
 export function sortSets(sets: SetProduct[], key: SortKey): SetProduct[] {
   const s = [...sets];
   if (key === 'price-asc') s.sort((a, b) => a.price - b.price);

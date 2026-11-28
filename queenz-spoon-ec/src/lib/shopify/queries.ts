@@ -66,6 +66,7 @@ export const CART_FRAGMENT = `
         id
         quantity
         attributes { key value }
+        discountAllocations { discountedAmount { amount } }
         cost { amountPerQuantity { amount } totalAmount { amount } }
         merchandise {
           ... on ProductVariant {

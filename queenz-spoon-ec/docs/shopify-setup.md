@@ -9,19 +9,28 @@
 
 | 何を | どこで | `.env.local` |
 |---|---|---|
-| Headless チャネルを追加し、Storefront API の公開トークンを発行 | 設定 → アプリと販売チャネル → Headless | `SHOPIFY_STORE_DOMAIN`, `SHOPIFY_STOREFRONT_TOKEN` |
-| 新顧客アカウントを有効化し、Customer Account API のクライアントを作成（コールバック URL：`{サイトURL}/account/callback`） | 設定 → 顧客アカウント／Headless チャネル | `SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID`, `SHOPIFY_SHOP_ID` |
-| カスタムアプリを作成（Admin API スコープ：`read_orders`, `write_orders`, `read_products`） | 設定 → アプリ開発 | `SHOPIFY_ADMIN_TOKEN` |
-| Webhook `orders/create` を `{サイトURL}/api/webhooks/shopify` に登録 | カスタムアプリの設定 | `SHOPIFY_WEBHOOK_SECRET` |
+| Headless チャネルを追加し、Storefront API の公開トークンを発行 | 販売チャネル → Headless | `SHOPIFY_STORE_DOMAIN`, `SHOPIFY_STOREFRONT_TOKEN` |
+| 新顧客アカウントを有効化し、Customer Account API のクライアント（公開クライアント・PKCE）を作成。コールバック URL：`{サイトURL}/account/callback`、ログアウト後の URL：`{サイトURL}/account`、JavaScript オリジン：`{サイトURL}` | Headless チャネル → Customer Account API | `SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID`, `SHOPIFY_SHOP_ID`, `NEXT_PUBLIC_SITE_URL`, `SESSION_SECRET` |
+| Admin API を呼ぶアプリを用意（下の「Admin API のアプリ」） | 管理画面または Dev Dashboard | `SHOPIFY_ADMIN_TOKEN` または `SHOPIFY_CLIENT_ID`＋`SHOPIFY_CLIENT_SECRET` |
+| Webhook を `{サイトURL}/api/webhooks/shopify` に登録：`orders/create`、`products/update`、`inventory_levels/update` | アプリの設定（`shopify.app.toml` の `[webhooks]`、または Admin API の `webhookSubscriptionCreate`） | `SHOPIFY_WEBHOOK_SECRET` |
 
-Admin API のトークンはサーバー側（Vercel の環境変数）にだけ置き、`NEXT_PUBLIC_` を付けないこと。
+### Admin API のアプリ［要検証：Phase 0 で最新の公式ドキュメントを確認］
+- **管理画面で作るカスタムアプリ**（設定 → アプリと販売チャネル → アプリを開発）：固定のトークン（`shpat_…`）を `SHOPIFY_ADMIN_TOKEN` に入れる。新規作成ができないストアでは次の方法を使う
+- **Dev Dashboard のアプリ**：クライアント ID とシークレットを `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` に入れる。`src/lib/shopify/admin.ts` がクライアント資格情報でトークン（24時間有効）を取り、期限前に取り直す
+- スコープ：`read_orders`, `write_orders`, `read_products`, `read_legal_policies`（特商法の表記）, `write_customers`（メールマガジンの登録）。`INVENTORY_MODE=webhook` にするなら `write_inventory`, `read_locations` も
+- Admin API のトークンとシークレットはサーバー側（Vercel の環境変数）にだけ置き、`NEXT_PUBLIC_` を付けない
+
+### Webhook の署名
+- アプリが登録した Webhook は、**そのアプリのクライアントシークレット**で署名される（`X-Shopify-Hmac-Sha256`）。この値を `SHOPIFY_WEBHOOK_SECRET` に入れる
+- 管理画面の「設定 → 通知 → Webhook」で登録した場合は、その画面に表示される署名用の値を入れる
+- 重複の判定は `X-Shopify-Event-Id` で行う。Vercel のように複数台で動く環境では、メモリ内の記録は台ごとに分かれるので、Supabase（6章）を入れて共有する。入れなくても、タグとメタフィールドの書き込みは同じ内容の上書きなので、二重に届いても結果は変わらない（`INVENTORY_MODE=webhook` の在庫だけは二重に減るので、その場合は Supabase を必須にする）
 
 ## 2. 商品とメタフィールド
 
 ### フレーバー（在庫管理の単位）
 - タグ：`flavor`
-- 在庫を追跡する（Storefront API の `quantityAvailable` を使うため、Headless チャネルで在庫数の公開を許可）
-- 商品メタフィールド（名前空間 `custom`）
+- 在庫を追跡する。Storefront API の `quantityAvailable` を使うため、Headless チャネルの Storefront API 権限で `unauthenticated_read_product_inventory` を許可する
+- 商品メタフィールド（名前空間 `custom`）。**各メタフィールド定義で「Storefront API でのアクセス」を「読み取り」にする**（設定 → カスタムデータ → 商品 → 各定義）。これをしないと、種類別・アレルゲンなどが空で表示される
 
 | キー | 型 | 例 |
 |---|---|---|
@@ -39,8 +48,14 @@ Admin API のトークンはサーバー側（Vercel の環境変数）にだけ
 ### セット（バンドル）
 - タグ：`set`
 - 商品メタフィールド：`set_type`（`choose` / `omakase`）、`set_size`（6・12 など）、`fixed_flavors`（おまかせの中身。JSON：`[{"handle":"milk","quantity":2}]`）
-- **選べるセット**：カスタマイズバンドル。カートの行属性 `_bundle_flavors` を Cart Transform（Shopify Functions）で構成品に展開し、フレーバー単位で在庫を引き当てる［要検証：プランと Functions の可否］
-- **おまかせセット**：固定バンドル（Shopify Bundles などで構成品を登録）
+- 分類用のタグ：`6cups` / `12cups` / `18cups` / `omakase` / `choose` / `classic` / `gift` / `limited`（`content/collections.json` と対応）
+- **選べるセット**：カートの行属性 `_bundle_flavors` を Cart Transform（`extensions/cart-transform/`・下書き）で構成品に展開し、フレーバー単位で在庫を引き当てる［要検証：プランと Functions の可否］
+- **おまかせセット**：固定バンドル（Shopify Bundles などで構成品を登録）。`fixed_flavors` は表示と発送フレーバーの記録に使う
+- Functions が使えない場合は `INVENTORY_MODE=webhook` にすると、注文作成の Webhook がフレーバーの在庫を減らす（`extensions/README.md`）
+
+### 注文のメタフィールド
+- `custom.shipped_flavors`（JSON）、`custom.hide_prices`（真偽値）、`custom.staff_notes`（複数行テキスト）の定義を作る
+- `custom.shipped_flavors` は**「顧客アカウント API でのアクセス」を「読み取り」**にする（マイページの注文履歴に発送フレーバーを出すため）
 
 ### オプション
 - タグ：`option`、ハンドル `gift-wrapping`（ギフト包装・税率10%の商品として登録）
@@ -56,10 +71,27 @@ Admin API のトークンはサーバー側（Vercel の環境変数）にだけ
 - 納品書テンプレート：注文メタフィールド `custom.hide_prices` が true のときは金額を出さない（Webhook で自動設定）。注文タグ `gift` で絞り込める
 
 ## 5. ポリシー
-設定 → ポリシーで、特定商取引法に基づく表記・プライバシーポリシー・利用規約・配送ポリシーを登録すると、`/policies/*` に表示されます。
+設定 → ポリシーで登録すると、`/policies/*` に表示されます（1時間ごとに取り直し）。
+- プライバシーポリシー・利用規約・配送ポリシー：Storefront API から読む
+- 特定商取引法に基づく表記：Storefront API に項目がないため、Admin API（`shop.shopPolicies` の `LEGAL_NOTICE`、スコープ `read_legal_policies`）からサーバー側で読む。読めないときはサーバーのログに出る
 
-## 6. 任意：Supabase（Webhook の重複判定）
+## 6. 任意：Supabase
 ```sql
+-- Webhook の重複判定（複数台で共有）
 create table webhook_events (event_id text primary key, received_at timestamptz default now());
+
+-- 繁忙期の「1日あたりの出荷上限」のための、出荷日ごとの件数
+create table shipments_by_day (ship_date date primary key, count int not null default 0);
+create function increment_shipment(d date) returns void language sql as
+  $$ insert into shipments_by_day (ship_date, count) values (d, 1)
+     on conflict (ship_date) do update set count = shipments_by_day.count + 1 $$;
 ```
-`SUPABASE_URL` と `SUPABASE_SERVICE_ROLE_KEY` を入れると、重複判定がサーバーをまたいで効きます（入れないとメモリ内。1台なら十分）。注文・顧客の正本は Supabase に持たせません。
+`SUPABASE_URL` と `SUPABASE_SERVICE_ROLE_KEY` を入れると有効になります。入れない場合、重複判定はメモリ内、出荷上限は「上限なし」として動きます（配送日時アプリ側で上限を扱える場合は不要）。注文・顧客の正本は Supabase に持たせません。
+
+## 7. Phase 0 で確かめること（このリポジトリの［要検証］）
+- [ ] Storefront API：商品・メタフィールド・在庫数が読める／カートの作成・属性・クーポンが通る（`src/lib/shopify/queries.ts`）
+- [ ] Customer Account API：ログイン・トークンの更新・ログアウト、注文と `custom.shipped_flavors` が読める（`src/lib/customer.ts`）
+- [ ] Webhook：`orders/create` の中身（`note_attributes`、`shipping_address.province_code`、明細の `properties`）が `tests/unit/webhook.test.ts` の形と合っている
+- [ ] 配送日時アプリ・ギフトアプリが、カート属性（[attribute-keys.md](attribute-keys.md)）を読めるか
+- [ ] Cart Transform が使えるプランか（使えなければ `INVENTORY_MODE=webhook`）
+- [ ] Admin API のアプリの作り方（固定トークンか、クライアント資格情報か）

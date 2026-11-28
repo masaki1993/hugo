@@ -11,6 +11,7 @@
 | `delivery_date` | 配送希望日 `YYYY-MM-DD`。空＝指定なし（最短） | `2026-12-02` |
 | `delivery_time` | 時間帯 ID（`am` / `14-16` / `16-18` / `18-20` / `19-21`）。空＝指定なし | `18-20` |
 | `delivery_prefecture` | カートで選んだ都道府県（配達日数・送料の計算用） | `福岡県` |
+| `delivery_postal_code` | カートで入れた郵便番号（任意。お届けできる地域かの確認用） | `810-0001` |
 | `gift` | ギフト注文か | `true` / `false` |
 | `gift_noshi` | 熨斗の種類 ID（`none` / `oseibo` / `ochugen` / `oiwai` / `orei` / `sunshi` / `plain`） | `oiwai` |
 | `gift_noshi_name` | 名入れ（20文字まで） | `山田` |
@@ -22,7 +23,7 @@
 
 | キー | 値 |
 |---|---|
-| `_bundle_flavors` | 選べるセットで選んだフレーバー（JSON：`[{"handle":"milk","quantity":3}]`）。Cart Transform で構成品に展開する |
+| `_bundle_flavors` | 選べるセットで選んだフレーバー（JSON：`[{"handle":"milk","variantId":"gid://shopify/ProductVariant/…","quantity":3}]`）。Cart Transform で構成品に展開する |
 | `_purpose` | 用途（`home` / `gift`） |
 
 先頭が `_` のキーは、チェックアウトで顧客に表示されません。
@@ -32,7 +33,8 @@
 | 種類 | キー | 内容 |
 |---|---|---|
 | 注文タグ | `gift`, `hide-prices` | ギフト注文 |
-| 注文タグ | `delivery-check` | カートの都道府県と配送先が違う、または選べない日が指定されている（スタッフが確認） |
+| 注文タグ | `delivery-check` | カートの都道府県と配送先（`province_code`）が違う、選べない日が指定されている、お届けできない郵便番号（スタッフが確認） |
 | 注文メタフィールド | `custom.hide_prices` | 納品書で金額を出さない |
-| 注文メタフィールド | `custom.shipped_flavors` | 発送したフレーバー（JSON）。マイページの注文履歴に出る |
+| 注文メタフィールド | `custom.shipped_flavors` | 発送したフレーバー（JSON：`[{"line":"商品名","variantId":"…","flavors":[{"handle":"milk","quantity":6}]}]`）。マイページの注文履歴に出る。突き合わせはバリアント ID |
+| 在庫 | フレーバーの在庫 | `INVENTORY_MODE=webhook` のときだけ、発送フレーバーの数ぶん減らす |
 | 注文メタフィールド | `custom.staff_notes` | 確認が必要な理由 |

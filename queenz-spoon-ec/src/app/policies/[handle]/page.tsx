@@ -1,13 +1,18 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { storefront, storefrontConfig } from '@/lib/shopify/storefront';
+import { adminConfigured, shopPolicy } from '@/lib/shopify/admin';
 import { deliveryRules } from '@/lib/delivery';
 
-// 特定商取引法に基づく表記・プライバシーポリシー・利用規約・配送ポリシーは Shopify のポリシー（管理画面の「ポリシー」）が正本。
-// Shopify 接続時はそこから読み込み、デモでは下書きの見出しだけを出す。
+// ポリシーは Shopify の管理画面（設定 → ポリシー）が正本。
+// - プライバシーポリシー・利用規約・配送ポリシー：Storefront API の shop から読む
+// - 特定商取引法に基づく表記：Storefront API に項目がないため、サーバー側で Admin API（shopPolicies の LEGAL_NOTICE）から読む
+// 読めなかったときはログに出し、下書きの見出しを出す（デモモードも同じ）。1時間ごとに取り直す。
 
-const POLICIES: Record<string, { title: string; field: string }> = {
-  'legal-notice': { title: '特定商取引法に基づく表記', field: 'legalNoticePolicy' },
+export const revalidate = 3600;
+
+const POLICIES: Record<string, { title: string; field?: string; adminType?: 'LEGAL_NOTICE' }> = {
+  'legal-notice': { title: '特定商取引法に基づく表記', adminType: 'LEGAL_NOTICE' },
   'privacy-policy': { title: 'プライバシーポリシー', field: 'privacyPolicy' },
   'terms-of-service': { title: '利用規約', field: 'termsOfService' },
   'shipping-policy': { title: '配送について', field: 'shippingPolicy' },
@@ -34,9 +39,16 @@ export default async function Policy({ params }: { params: Promise<{ handle: str
   const p = POLICIES[handle];
   if (!p) notFound();
   let body: string | null = null;
-  if (storefrontConfig()) {
-    const d = await storefront<{ shop: Record<string, { body: string } | null> }>(`query { shop { ${p.field} { body } } }`, {}, { cache: 'force-cache' }).catch(() => null);
-    body = d?.shop[p.field]?.body ?? null;
+  try {
+    if (p.adminType && adminConfigured()) {
+      body = await shopPolicy(p.adminType);
+    } else if (p.field && storefrontConfig()) {
+      const d = await storefront<{ shop: Record<string, { body: string } | null> }>(`query { shop { ${p.field} { body } } }`, {}, { revalidate: 3600, tags: ['policies'] });
+      body = d.shop[p.field]?.body ?? null;
+    }
+  } catch (e) {
+    // 法定表記が出ないのは重大なので、必ずログに残す
+    console.error(`ポリシー「${p.title}」を取得できませんでした`, e);
   }
   return (
     <div className="wrap max-w-3xl py-12">

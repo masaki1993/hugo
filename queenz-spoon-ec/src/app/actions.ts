@@ -9,6 +9,7 @@ import { commerce } from '@/lib/commerce';
 import { CART_ATTR, LINE_ATTR } from '@/lib/attributes';
 import { normalizePicks, omakaseAvailable, validatePicks, type Pick } from '@/lib/bundle';
 import { validateDeliverySelection } from '@/lib/delivery';
+import { bookedShipments } from '@/lib/booked';
 import { giftAttributes, validateGift, type GiftSelection } from '@/lib/gift';
 import { SESSION_COOKIE, openSession, getOrder } from '@/lib/customer';
 import type { Cart } from '@/lib/types';
@@ -36,7 +37,7 @@ export async function getCart(): Promise<Cart | null> {
 
 /** 在庫：カート全体で、フレーバーごとに必要な数が在庫を超えていないか */
 async function stockError(cart: Cart | null, extra: { handle: string; quantity: number }[] = []): Promise<string | null> {
-  const flavors = await commerce().getFlavors();
+  const flavors = await commerce().getFlavors({ fresh: true });
   const need = new Map<string, number>();
   for (const l of cart?.lines ?? []) for (const f of l.flavors) need.set(f.handle, (need.get(f.handle) ?? 0) + f.quantity * l.quantity);
   for (const e of extra) need.set(e.handle, (need.get(e.handle) ?? 0) + e.quantity);
@@ -52,14 +53,16 @@ export async function addSetToCart(input: { handle: string; quantity: number; pu
   const set = await c.getSet(input.handle);
   if (!set) return { ok: false, error: '商品が見つかりません' };
   const qty = Math.max(1, Math.min(10, Math.floor(input.quantity || 1)));
-  const flavors = await c.getFlavors();
+  const flavors = await c.getFlavors({ fresh: true });
   const attributes: { key: string; value: string }[] = [{ key: LINE_ATTR.purpose, value: input.purpose }];
   let wanted: { handle: string; quantity: number }[];
   if (set.type === 'choose') {
     const picks = normalizePicks(input.picks ?? []);
     const err = validatePicks(set, picks, flavors, qty);
     if (err) return { ok: false, error: err };
-    attributes.unshift({ key: LINE_ATTR.bundleFlavors, value: JSON.stringify(picks) });
+    // Cart Transform が構成品に展開できるように、フレーバーのバリアント ID も入れる
+    const withIds = picks.map((p) => ({ handle: p.handle, variantId: flavors.find((f) => f.handle === p.handle)!.variantId, quantity: p.quantity }));
+    attributes.unshift({ key: LINE_ATTR.bundleFlavors, value: JSON.stringify(withIds) });
     wanted = picks.map((p) => ({ handle: p.handle, quantity: p.quantity * qty }));
   } else {
     if (!omakaseAvailable(set, flavors, qty)) return { ok: false, error: 'このセットはただいま在庫が足りません' };
@@ -102,16 +105,38 @@ export async function removeLine(lineId: string): Promise<ActionResult> {
   return { ok: true };
 }
 
-export async function saveDelivery(input: { prefecture: string; date: string; timeSlot: string }): Promise<ActionResult> {
-  const t = await token();
-  if (!t) return { ok: false, error: 'カートが見つかりません' };
-  const err = validateDeliverySelection({ prefecture: input.prefecture, date: input.date || undefined, timeSlot: input.timeSlot || undefined }, new Date());
-  if (err) return { ok: false, error: err };
-  const res = await commerce().setAttributes(t, {
+export interface DeliveryInput {
+  prefecture: string;
+  date: string;
+  timeSlot: string;
+  postalCode?: string;
+}
+
+async function deliveryError(input: DeliveryInput): Promise<string | null> {
+  if (!input.prefecture) return 'お届け先の都道府県を選んでください';
+  return validateDeliverySelection(
+    { prefecture: input.prefecture, date: input.date || undefined, timeSlot: input.timeSlot || undefined, postalCode: input.postalCode || undefined },
+    new Date(),
+    undefined,
+    await bookedShipments(),
+  );
+}
+
+function deliveryAttributes(input: DeliveryInput): Record<string, string> {
+  return {
     [CART_ATTR.deliveryPrefecture]: input.prefecture,
+    [CART_ATTR.deliveryPostalCode]: (input.postalCode ?? '').trim(),
     [CART_ATTR.deliveryDate]: input.date,
     [CART_ATTR.deliveryTime]: input.timeSlot,
-  });
+  };
+}
+
+export async function saveDelivery(input: DeliveryInput): Promise<ActionResult> {
+  const t = await token();
+  if (!t) return { ok: false, error: 'カートが見つかりません' };
+  const err = await deliveryError(input);
+  if (err) return { ok: false, error: err };
+  const res = await commerce().setAttributes(t, deliveryAttributes(input));
   await save(res.token);
   return { ok: true };
 }
@@ -148,17 +173,25 @@ export async function applyCoupon(code: string): Promise<ActionResult> {
   return { ok: true };
 }
 
-/** チェックアウトへ：在庫と配送指定をもう一度確かめてから、Shopify のチェックアウト画面へ移る */
-export async function checkout(): Promise<ActionResult> {
+/**
+ * チェックアウトへ：画面に入力されているお届け日時とギフトの指定を保存し（保存ボタンを押し忘れても消えない）、
+ * 在庫と配送指定をもう一度確かめてから、Shopify のチェックアウト画面へ移る
+ */
+export async function checkout(input: { delivery: DeliveryInput; gift: GiftSelection }): Promise<ActionResult> {
+  const t = await token();
   const cart = await getCart();
-  if (!cart || cart.totalQuantity === 0) return { ok: false, error: 'カートが空です' };
-  const stock = await stockError({ ...cart, lines: [] } as Cart, cart.lines.flatMap((l) => l.flavors.map((f) => ({ handle: f.handle, quantity: f.quantity * l.quantity }))));
+  if (!t || !cart || cart.totalQuantity === 0) return { ok: false, error: 'カートが空です' };
+  const dErr = await deliveryError(input.delivery);
+  if (dErr) return { ok: false, error: dErr };
+  const gErr = validateGift(input.gift);
+  if (gErr) return { ok: false, error: gErr };
+  const stock = await stockError(null, cart.lines.flatMap((l) => l.flavors.map((f) => ({ handle: f.handle, quantity: f.quantity * l.quantity }))));
   if (stock) return { ok: false, error: stock };
-  const a = cart.attributes;
-  if (!a[CART_ATTR.deliveryPrefecture]) return { ok: false, error: 'お届け先の都道府県を選んでください' };
-  const err = validateDeliverySelection({ prefecture: a[CART_ATTR.deliveryPrefecture], date: a[CART_ATTR.deliveryDate] || undefined, timeSlot: a[CART_ATTR.deliveryTime] || undefined }, new Date());
-  if (err) return { ok: false, error: err };
-  redirect(cart.checkoutUrl);
+  const res = await commerce().setAttributes(t, { ...deliveryAttributes(input.delivery), ...giftAttributes(input.gift) });
+  const finalToken = await syncWrapping(res.token, res.cart);
+  await save(finalToken);
+  const final = finalToken === res.token ? res.cart : await commerce().getCart(finalToken);
+  redirect((final ?? res.cart).checkoutUrl);
 }
 
 /** 過去の注文からもう一度買う（本人の注文だけ） */

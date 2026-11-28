@@ -2,12 +2,13 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getCart } from '@/app/actions';
 import { CartView } from '@/components/CartView';
+import { bookedShipments } from '@/lib/booked';
 
 export const metadata: Metadata = { title: 'カート' };
 export const dynamic = 'force-dynamic';
 
 export default async function CartPage() {
-  const cart = await getCart();
+  const [cart, booked] = await Promise.all([getCart(), bookedShipments()]);
   return (
     <div className="wrap py-10">
       <h1 className="text-3xl">カート</h1>
@@ -18,7 +19,7 @@ export default async function CartPage() {
         </div>
       ) : (
         <div className="mt-8">
-          <CartView cart={cart} />
+          <CartView cart={cart} booked={booked} />
         </div>
       )}
     </div>

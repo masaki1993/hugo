@@ -6,6 +6,7 @@
 import crypto from 'node:crypto';
 import { CART_ATTR, LINE_ATTR } from './attributes';
 import { validateDeliverySelection } from './delivery';
+import { prefectureFromCode } from './jp-prefectures';
 
 export function verifyShopifyHmac(rawBody: string, hmacHeader: string | null, secret: string | undefined): boolean {
   if (!hmacHeader || !secret) return false;
@@ -66,25 +67,35 @@ export interface WebhookOrder {
   admin_graphql_api_id: string;
   created_at: string;
   note_attributes?: { name: string; value: string }[];
-  shipping_address?: { province?: string; zip?: string } | null;
-  line_items: { title: string; quantity: number; product_id?: number | null; properties?: { name: string; value: string }[] }[];
+  /** province は言語設定で "Tōkyō" などになるため使わない。province_code（"JP-13"）で判定する */
+  shipping_address?: { province?: string; province_code?: string; zip?: string } | null;
+  line_items: { title: string; quantity: number; product_id?: number | null; variant_id?: number | null; properties?: { name: string; value: string }[] }[];
 }
 
 export interface AdminActions {
   addTags(orderGid: string, tags: string[]): Promise<void>;
   setMetafields(orderGid: string, fields: { namespace: string; key: string; type: string; value: string }[]): Promise<void>;
+  /** フレーバー（単品商品）の在庫を減らす。delta は負の数 */
+  adjustInventory(changes: { handle: string; delta: number }[], reason: string): Promise<void>;
 }
 
 export interface OrderPlan {
   tags: string[];
   metafields: { namespace: string; key: string; type: string; value: string }[];
   notes: string[];
+  /** INVENTORY_MODE=webhook のときに減らす在庫（フレーバーごとの合計） */
+  inventory: { handle: string; delta: number }[];
 }
 
-/** 注文から、書き込む内容を決める（書き込み自体はしない。テストしやすいように分けている） */
+export const variantGid = (id: number | string | null | undefined) => (id ? `gid://shopify/ProductVariant/${String(id).split('/').pop()}` : '');
+
+/**
+ * 注文から、書き込む内容を決める（書き込み自体はしない。テストしやすいように分けている）。
+ * fixedBundles：おまかせ（固定バンドル）の中身。キーはセットのバリアント ID（gid）。商品名では突き合わせない。
+ */
 export function planOrderCreated(order: WebhookOrder, fixedBundles: Record<string, { handle: string; quantity: number }[]> = {}): OrderPlan {
   const attrs = Object.fromEntries((order.note_attributes ?? []).map((a) => [a.name, a.value]));
-  const plan: OrderPlan = { tags: [], metafields: [], notes: [] };
+  const plan: OrderPlan = { tags: [], metafields: [], notes: [], inventory: [] };
 
   if (attrs[CART_ATTR.gift] === 'true') {
     plan.tags.push('gift', 'hide-prices');
@@ -92,8 +103,10 @@ export function planOrderCreated(order: WebhookOrder, fixedBundles: Record<strin
   }
 
   // 発送したフレーバーを注文ごとに残す（過去の注文には当時の中身が残る）
-  const shipped: { line: string; flavors: { handle: string; quantity: number }[] }[] = [];
+  const shipped: { line: string; variantId: string; flavors: { handle: string; quantity: number }[] }[] = [];
+  const totals = new Map<string, number>();
   for (const li of order.line_items) {
+    const vid = variantGid(li.variant_id);
     const prop = li.properties?.find((p) => p.name === LINE_ATTR.bundleFlavors)?.value;
     let flavors: { handle: string; quantity: number }[] | undefined;
     if (prop) {
@@ -102,22 +115,27 @@ export function planOrderCreated(order: WebhookOrder, fixedBundles: Record<strin
       } catch {
         plan.notes.push(`「${li.title}」のフレーバー指定を読めませんでした`);
       }
-    } else if (fixedBundles[li.title]) {
-      flavors = fixedBundles[li.title];
+    } else if (vid && fixedBundles[vid]) {
+      flavors = fixedBundles[vid];
     }
-    if (flavors) shipped.push({ line: li.title, flavors: flavors.map((f) => ({ handle: f.handle, quantity: f.quantity * li.quantity })) });
+    if (flavors) {
+      const perLine = flavors.map((f) => ({ handle: f.handle, quantity: f.quantity * li.quantity }));
+      shipped.push({ line: li.title, variantId: vid, flavors: perLine });
+      for (const f of perLine) totals.set(f.handle, (totals.get(f.handle) ?? 0) + f.quantity);
+    }
   }
   if (shipped.length) plan.metafields.push({ namespace: 'custom', key: 'shipped_flavors', type: 'json', value: JSON.stringify(shipped) });
+  plan.inventory = [...totals.entries()].map(([handle, q]) => ({ handle, delta: -q }));
 
   // 配送指定の再確認（チェックアウトで住所を変えた場合など）
   const pref = attrs[CART_ATTR.deliveryPrefecture];
-  const province = order.shipping_address?.province;
-  if (pref && province && pref !== province) {
+  const actual = prefectureFromCode(order.shipping_address?.province_code);
+  if (pref && actual && pref !== actual) {
     plan.tags.push('delivery-check');
-    plan.notes.push(`カートで選んだ都道府県（${pref}）と配送先（${province}）が違います`);
+    plan.notes.push(`カートで選んだ都道府県（${pref}）と配送先（${actual}）が違います`);
   }
   const err = validateDeliverySelection(
-    { prefecture: province || pref, date: attrs[CART_ATTR.deliveryDate] || undefined, timeSlot: attrs[CART_ATTR.deliveryTime] || undefined, postalCode: order.shipping_address?.zip },
+    { prefecture: actual || pref, date: attrs[CART_ATTR.deliveryDate] || undefined, timeSlot: attrs[CART_ATTR.deliveryTime] || undefined, postalCode: order.shipping_address?.zip },
     new Date(order.created_at),
   );
   if (err) {
@@ -128,7 +146,17 @@ export function planOrderCreated(order: WebhookOrder, fixedBundles: Record<strin
   return plan;
 }
 
-export async function applyPlan(orderGid: string, plan: OrderPlan, admin: AdminActions) {
+/**
+ * 在庫の引当方法（仕様 8章［要検証］）
+ * - bundle（既定）：Shopify のバンドル（固定バンドル＋Cart Transform）が構成品の在庫を減らす。Webhook では在庫を触らない
+ * - webhook：バンドルを使わず、注文作成の Webhook でフレーバーの在庫を減らす
+ */
+export function inventoryMode(): 'bundle' | 'webhook' {
+  return process.env.INVENTORY_MODE === 'webhook' ? 'webhook' : 'bundle';
+}
+
+export async function applyPlan(orderGid: string, plan: OrderPlan, admin: AdminActions, mode: 'bundle' | 'webhook' = inventoryMode()) {
   if (plan.tags.length) await admin.addTags(orderGid, plan.tags);
   if (plan.metafields.length) await admin.setMetafields(orderGid, plan.metafields);
+  if (mode === 'webhook' && plan.inventory.length) await admin.adjustInventory(plan.inventory, `order ${orderGid}`);
 }

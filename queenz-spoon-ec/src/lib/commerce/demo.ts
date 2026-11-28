@@ -127,6 +127,7 @@ export function buildDemoCart(state: DemoState): Cart {
     attributes: state.attributes,
     discountCodes,
     totalQuantity: lines.filter((l) => l.kind === 'set').reduce((s, l) => s + l.quantity, 0),
+    totalCups: lines.reduce((s, l) => s + (l.set?.size ?? 0) * l.quantity, 0),
     subtotal,
     discount,
     checkoutUrl: `/demo-checkout?cart=${encodeURIComponent(encode(state))}`,

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { mapCart, mapFlavor, mapSet, type SfProduct } from '@/lib/shopify/map';
-import { mapCustomerOrder, openSession, sealSession } from '@/lib/customer';
+import { mapCustomerOrder, needsRefresh, openSession, sealSession } from '@/lib/customer';
 import { demoAdapter } from '@/lib/commerce/demo';
 
 vi.mock('server-only', () => ({}));
@@ -64,6 +64,13 @@ describe('Storefront API の応答の変換', () => {
     expect(o.isGift).toBe(true);
     expect(o.trackingNumbers).toEqual(['123']);
     expect(o.lines[0].flavors).toEqual([{ handle: 'milk', title: 'milk', quantity: 6 }]);
+    // バリアント ID つきの記録は、商品名が変わっていても ID で突き合わせる
+    const renamed = mapCustomerOrder({
+      id: 'gid://shopify/Order/10', name: '#1010', processedAt: '2027-01-01T00:00:00Z', financialStatus: 'PAID', totalPrice: { amount: '1.0' }, fulfillments: { nodes: [] }, shippingAddress: null, customAttributes: [],
+      metafield: { value: '[{"line":"古い名前","variantId":"v9","flavors":[{"handle":"waguri","quantity":2}]}]' },
+      lineItems: { nodes: [{ title: '新しい名前', quantity: 1, variantId: 'v9', customAttributes: [] }] },
+    });
+    expect(renamed.lines[0].flavors).toEqual([{ handle: 'waguri', title: 'waguri', quantity: 2 }]);
     expect(o.deliveryDate).toBe('2027-01-05');
   });
 });
@@ -77,8 +84,25 @@ describe('ログインのセッション', () => {
     expect(openSession(`${forged}.${v.split('.')[1]}`)).toBeNull();
     expect(openSession(`${body}.xxx`)).toBeNull();
   });
-  it('期限切れは無効', () => {
-    expect(openSession(sealSession({ kind: 'shopify', accessToken: 't', expiresAt: Date.now() - 1 }))).toBeNull();
+  it('Shopify モードでは、デモ用のセッションを受け付けない。期限切れは更新処理のときだけ取り出せる', () => {
+    const demo = sealSession({ kind: 'demo', customerId: 'gid://shopify/Customer/5001' });
+    process.env.SHOPIFY_STORE_DOMAIN = 's.myshopify.com';
+    process.env.SHOPIFY_STOREFRONT_TOKEN = 't';
+    process.env.SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID = 'c';
+    process.env.SHOPIFY_SHOP_ID = '1';
+    try {
+      // 秘密の値がないまま Shopify モードで動かそうとしたら止める（固定値で署名しない）
+      expect(() => sealSession({ kind: 'shopify', accessToken: 't' })).toThrow(/SESSION_SECRET/);
+      process.env.SESSION_SECRET = 'demo-session-secret';
+      expect(openSession(demo)).toBeNull();
+      const expired = sealSession({ kind: 'shopify', accessToken: 't', refreshToken: 'r', expiresAt: Date.now() - 1 });
+      expect(openSession(expired)).toBeNull();
+      expect(openSession(expired, { allowExpired: true })?.refreshToken).toBe('r');
+      expect(needsRefresh({ kind: 'shopify', accessToken: 't', expiresAt: Date.now() + 60_000 })).toBe(true);
+      expect(needsRefresh({ kind: 'shopify', accessToken: 't', expiresAt: Date.now() + 30 * 60_000 })).toBe(false);
+    } finally {
+      for (const k of ['SHOPIFY_STORE_DOMAIN', 'SHOPIFY_STOREFRONT_TOKEN', 'SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID', 'SHOPIFY_SHOP_ID', 'SESSION_SECRET']) delete process.env[k];
+    }
   });
 });
 
