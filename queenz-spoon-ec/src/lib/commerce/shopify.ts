@@ -1,0 +1,78 @@
+// Shopify モード：Storefront API で商品とカートを扱う。チェックアウトは Shopify の画面に移る。
+
+import { assertNoUserErrors, storefront } from '../shopify/storefront';
+import * as Q from '../shopify/queries';
+import { mapCart, mapFlavor, mapOption, mapSet, type SfCart, type SfProduct } from '../shopify/map';
+import type { CartResult, CommerceAdapter, LineInput } from './types';
+import type { Flavor } from '../types';
+
+const CATALOG_TAGS = ['catalog'];
+
+async function productsByTag(tag: string): Promise<SfProduct[]> {
+  const data = await storefront<{ products: { nodes: SfProduct[] } }>(Q.PRODUCTS_BY_TAG, { query: `tag:${tag}` }, { cache: 'force-cache', tags: CATALOG_TAGS });
+  return data.products.nodes;
+}
+
+let flavorTitleCache: { at: number; titles: Record<string, string> } | null = null;
+async function flavorTitles(): Promise<Record<string, string>> {
+  if (flavorTitleCache && Date.now() - flavorTitleCache.at < 60_000) return flavorTitleCache.titles;
+  const flavors = (await productsByTag('flavor')).map(mapFlavor);
+  const titles = Object.fromEntries(flavors.map((f: Flavor) => [f.handle, f.title]));
+  flavorTitleCache = { at: Date.now(), titles };
+  return titles;
+}
+
+type Payload = { cart: SfCart | null; userErrors: { message: string }[] };
+
+async function cartResult(payload: Payload): Promise<CartResult> {
+  assertNoUserErrors(payload);
+  if (!payload.cart) throw new Error('カートを取得できませんでした');
+  return { token: payload.cart.id, cart: mapCart(payload.cart, await flavorTitles()) };
+}
+
+export const shopifyAdapter: CommerceAdapter = {
+  mode: 'shopify',
+  async getFlavors() {
+    return (await productsByTag('flavor')).map(mapFlavor);
+  },
+  async getSets() {
+    return (await productsByTag('set')).map(mapSet);
+  },
+  async getSet(handle) {
+    const data = await storefront<{ product: SfProduct | null }>(Q.PRODUCT_BY_HANDLE, { handle }, { cache: 'force-cache', tags: CATALOG_TAGS });
+    return data.product && data.product.tags.includes('set') ? mapSet(data.product) : null;
+  },
+  async getOptions() {
+    return (await productsByTag('option')).map(mapOption);
+  },
+  async getCart(token) {
+    if (!token) return null;
+    const data = await storefront<{ cart: SfCart | null }>(Q.CART_QUERY, { id: token });
+    return data.cart ? mapCart(data.cart, await flavorTitles()) : null;
+  },
+  async addLines(token, lines: LineInput[]) {
+    if (!token) {
+      const data = await storefront<{ cartCreate: Payload }>(Q.CART_CREATE, { input: { lines } });
+      return cartResult(data.cartCreate);
+    }
+    const data = await storefront<{ cartLinesAdd: Payload }>(Q.CART_LINES_ADD, { cartId: token, lines });
+    return cartResult(data.cartLinesAdd);
+  },
+  async updateLine(token, lineId, quantity) {
+    const data = await storefront<{ cartLinesUpdate: Payload }>(Q.CART_LINES_UPDATE, { cartId: token, lines: [{ id: lineId, quantity }] });
+    return cartResult(data.cartLinesUpdate);
+  },
+  async removeLines(token, lineIds) {
+    const data = await storefront<{ cartLinesRemove: Payload }>(Q.CART_LINES_REMOVE, { cartId: token, lineIds });
+    return cartResult(data.cartLinesRemove);
+  },
+  async setAttributes(token, attrs) {
+    const attributes = Object.entries(attrs).map(([key, value]) => ({ key, value }));
+    const data = await storefront<{ cartAttributesUpdate: Payload }>(Q.CART_ATTRIBUTES_UPDATE, { cartId: token, attributes });
+    return cartResult(data.cartAttributesUpdate);
+  },
+  async setDiscountCodes(token, codes) {
+    const data = await storefront<{ cartDiscountCodesUpdate: Payload }>(Q.CART_DISCOUNT_CODES_UPDATE, { cartId: token, discountCodes: codes });
+    return cartResult(data.cartDiscountCodesUpdate);
+  },
+};

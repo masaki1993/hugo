@@ -1,0 +1,38 @@
+# 注文属性キー一覧（変更しない）
+
+カートで選んだ内容は、Storefront API のカート属性 → 注文属性（`note_attributes`）として注文に残ります。
+配送日時アプリ・ギフトアプリ・物流連携（送り状システム・3PL）と合わせるため、キー名は変えません（仕様 8章）。
+定義は `src/lib/attributes.ts`、変わっていないことは `tests/unit/rules.test.ts` で確かめています。
+
+## カート属性（注文属性）
+
+| キー | 値 | 例 |
+|---|---|---|
+| `delivery_date` | 配送希望日 `YYYY-MM-DD`。空＝指定なし（最短） | `2026-12-02` |
+| `delivery_time` | 時間帯 ID（`am` / `14-16` / `16-18` / `18-20` / `19-21`）。空＝指定なし | `18-20` |
+| `delivery_prefecture` | カートで選んだ都道府県（配達日数・送料の計算用） | `福岡県` |
+| `gift` | ギフト注文か | `true` / `false` |
+| `gift_noshi` | 熨斗の種類 ID（`none` / `oseibo` / `ochugen` / `oiwai` / `orei` / `sunshi` / `plain`） | `oiwai` |
+| `gift_noshi_name` | 名入れ（20文字まで） | `山田` |
+| `gift_wrapping` | 包装 ID（`none` / `standard`） | `standard` |
+| `gift_message` | メッセージカード（120文字まで） | |
+| `hide_prices` | 金額入りの明細を同梱しない。ギフトは必ず `true` | `true` |
+
+## 行属性（注文の明細プロパティ）
+
+| キー | 値 |
+|---|---|
+| `_bundle_flavors` | 選べるセットで選んだフレーバー（JSON：`[{"handle":"milk","quantity":3}]`）。Cart Transform で構成品に展開する |
+| `_purpose` | 用途（`home` / `gift`） |
+
+先頭が `_` のキーは、チェックアウトで顧客に表示されません。
+
+## Webhook が書き込むもの（orders/create）
+
+| 種類 | キー | 内容 |
+|---|---|---|
+| 注文タグ | `gift`, `hide-prices` | ギフト注文 |
+| 注文タグ | `delivery-check` | カートの都道府県と配送先が違う、または選べない日が指定されている（スタッフが確認） |
+| 注文メタフィールド | `custom.hide_prices` | 納品書で金額を出さない |
+| 注文メタフィールド | `custom.shipped_flavors` | 発送したフレーバー（JSON）。マイページの注文履歴に出る |
+| 注文メタフィールド | `custom.staff_notes` | 確認が必要な理由 |

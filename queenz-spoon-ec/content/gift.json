@@ -1,0 +1,23 @@
+{
+  "_note": "ギフトの選択肢。料金は仮（［要決定］）。ラッピングは有料オプション商品（税率10%）としてカートに入れる。",
+  "noshi": [
+    { "id": "none", "label": "なし" },
+    { "id": "oseibo", "label": "御歳暮" },
+    { "id": "ochugen", "label": "御中元" },
+    { "id": "oiwai", "label": "御祝" },
+    { "id": "orei", "label": "御礼" },
+    { "id": "sunshi", "label": "寸志" },
+    { "id": "plain", "label": "無地のし" }
+  ],
+  "wrapping": [
+    { "id": "none", "label": "なし（配送用の箱のまま）", "price": 0 },
+    { "id": "standard", "label": "ギフト包装", "price": 330 }
+  ],
+  "messageMaxLength": 120,
+  "noshiNameMaxLength": 20,
+  "messageTemplates": [
+    "いつもありがとう。ひと息つくときに、どうぞ。",
+    "お誕生日おめでとう。素敵な一年になりますように。",
+    "ささやかですが、日ごろの感謝をこめて。"
+  ]
+}

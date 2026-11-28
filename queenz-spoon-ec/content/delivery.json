@@ -1,0 +1,25 @@
+{
+  "_note": "配送日時のルール。値はすべて仮（［要決定］）。配送日時アプリを使う場合は、アプリ側の設定と同じ値にそろえる。",
+  "timezone": "Asia/Tokyo",
+  "prepDays": 2,
+  "cutoffHour": 12,
+  "maxDaysAhead": 30,
+  "closedWeekdays": [],
+  "closedDates": ["2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"],
+  "timeSlots": [
+    { "id": "am", "label": "午前中" },
+    { "id": "14-16", "label": "14〜16時" },
+    { "id": "16-18", "label": "16〜18時" },
+    { "id": "18-20", "label": "18〜20時" },
+    { "id": "19-21", "label": "19〜21時" }
+  ],
+  "transitDaysByRegion": {
+    "hokkaido": 2, "tohoku": 1, "kanto": 1, "shinetsu": 1, "hokuriku": 1, "chubu": 1,
+    "kansai": 1, "chugoku": 1, "shikoku": 1, "kyushu": 1, "okinawa": 3
+  },
+  "excludedPostalPrefixes": ["100-01", "100-02", "100-03", "100-04", "100-05", "100-11", "100-12", "100-13", "100-14", "100-15", "100-16", "100-17", "100-21", "100-22", "100-23", "100-26", "100-31"],
+  "peakPeriods": [
+    { "label": "お歳暮", "from": "2026-12-01", "to": "2026-12-25", "maxShipmentsPerDay": 40 },
+    { "label": "母の日", "from": "2027-05-01", "to": "2027-05-09", "maxShipmentsPerDay": 40 }
+  ]
+}

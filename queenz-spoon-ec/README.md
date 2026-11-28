@@ -1,0 +1,82 @@
+# Queen'z Spoon オンラインショップ（Shopify ヘッドレス）
+
+「自社ブランド・ジェラートECサイト 詳細仕様書（Shopify版）v2.0」にもとづく EC サイトです。
+**定期便（仕様 3章・Phase 3）は作っていません**。通常購入とギフト購入（Phase 1・2）と、クーポン（Phase 4 の一部）を実装しています。
+
+方針は仕様どおり「コマース機能は Shopify に任せ、自作はストア（Next.js）と小さなカスタムアプリ（Webhook）だけ」です。
+
+- **Shopify につながなくても動きます**（デモモード）。`.env.local` が空なら、サンプルの商品・在庫・カート・会員で、購入の流れを最後まで試せます。チェックアウトだけは、Shopify の画面の代わりに「Shopify に渡す注文属性」を見せる確認画面になります。
+- `SHOPIFY_STORE_DOMAIN` と `SHOPIFY_STOREFRONT_TOKEN` を入れると、Shopify モードに切り替わります（設定手順は [docs/shopify-setup.md](docs/shopify-setup.md)）。
+- 写真は、Shopify に商品画像を登録すると表示されます。まだ撮影前なので、色の枠を出しています（AI 生成の画像は使いません）。
+
+## 使い方
+
+```bash
+npm install
+npm run dev          # http://localhost:3000（デモモード）
+npm test             # ユニットテスト（Vitest）
+npm run build && npm run e2e   # E2E（Playwright。ビルドしたものを起動して検証）
+npm run typecheck
+```
+
+## 仕様との対応
+
+| 仕様 | 実装 | 場所 |
+|---|---|---|
+| 2-1 通常購入（6個・12個、選べる／おまかせ、数量変更、カート保存、クーポン、ゲスト購入） | ✅ | `src/app/products`, `src/components/PurchasePanel.tsx`, `src/app/cart` |
+| 2-1 ギフト購入（別の配送先、熨斗・名入れ、包装、メッセージ、日時、金額なしの明細） | ✅ 別の配送先は Shopify チェックアウトで入力 | `src/components/CartView.tsx`, `src/lib/gift.ts` |
+| 2-1 おまかせ定期便 | ❌ 今回は対象外 | — |
+| 2-2 会員（新顧客アカウント・ワンタイムコード、住所帳、購入履歴＋発送フレーバー、再注文） | ✅ 住所帳・カードの変更・領収書は Shopify のアカウント画面へ | `src/lib/customer.ts`, `src/app/account` |
+| 2-3 決済（カード・Apple Pay・Google Pay・Shop Pay） | ✅ Shopify Checkout | — |
+| 4 冷凍配送・配送日時のルール（準備日数・締め時刻・休業日・都道府県別の配達日数・最遠日・時間帯・繁忙期の上限・離島） | ✅ | `src/lib/delivery.ts`, `content/delivery.json` |
+| 4 送料（地域×箱の大きさ・クール料金込み）をカートで表示 | ✅ 目安。確定はチェックアウト | `src/lib/shipping.ts`, `content/shipping.json` |
+| 1 税（商品8%・送料と包装10%）とインボイスの内訳 | ✅ | `src/lib/money.ts` |
+| 1 種類別・アレルゲン・原材料・内容量・保存方法をフレーバーごとに | ✅ 商品メタフィールド | `src/app/flavors`, `src/lib/shopify/map.ts` |
+| 6 「自宅用」「ギフト」を最初に選ぶ／送料と配送可能日をカートで示す／届いたらすぐ冷凍庫へ | ✅ | 各画面 |
+| 7 フロントは Storefront API と Customer Account API だけ。Admin API はサーバー側だけ | ✅ | `src/lib/shopify/*` |
+| 7・8 カスタムアプリ：Webhook の署名検証・重複防止（X-Shopify-Event-Id）・ギフトの印付け・発送フレーバーの記録 | ✅ | `src/app/api/webhooks/shopify`, `src/lib/webhook.ts` |
+| 8 属性キーの固定 | ✅ | `src/lib/attributes.ts`, [docs/attribute-keys.md](docs/attribute-keys.md) |
+| 9 自動テスト | ✅ ユニット43件・E2E 35件（定期便を除く） | `tests/` |
+
+## 自動テスト（仕様 9章）
+
+| 仕様のテスト対象 | テスト |
+|---|---|
+| 通常購入：商品選択からチェックアウトまで | `tests/e2e/purchase.spec.ts`「通常購入」 |
+| 選べるセット：選んだフレーバーが注文明細に残り、フレーバー別に在庫が減る | E2E「選べるセット」・ユニット「選べるセット」・Webhook「発送フレーバーを注文に残す」 |
+| ギフト購入：熨斗・メッセージが注文属性に残る、金額非表示フラグ | E2E「ギフト購入」「ギフトをやめると」・Webhook「ギフト注文には…」 |
+| 配送日時：休業日・締め時刻後・配送不可地域の日時が選べない | ユニット `delivery.test.ts`（10件）・E2E「配送日時」 |
+| 決済失敗：注文が作られない | Shopify Checkout が担当（自作部分なし） |
+| Webhook 重複受信・署名不正の拒否 | ユニット `webhook.test.ts`・E2E「Webhook」 |
+| アクセス制御：他の顧客の注文・住所を見られない | E2E「アクセス制御」「改ざんしたセッション」 |
+| 在庫切れのフレーバーを買えない | E2E「選べるセット」・ユニット |
+| スマホで表示が崩れない | E2E `layout.spec.ts`（11画面 × スマホ・PC：横はみ出し・axe・JS エラー・スクリーンショット） |
+| 定期便・月別構成 | 対象外 |
+
+## フォルダ
+
+```
+src/app/            画面（App Router）と Server Actions（actions.ts）、Webhook の受け口
+src/lib/            ルール（配送・送料・税・セット・ギフト）、Shopify との接続、会員
+src/lib/commerce/   Shopify とデモの切り替え（同じインターフェース）
+content/            デモ用の商品・会員、配送・送料・ギフトの設定値（［要決定］の値は仮）
+docs/               Shopify の設定手順、注文属性キー一覧
+tests/unit, tests/e2e
+```
+
+## 要決定・要検証（仕様 12章から、定期便を除く）
+
+- 販売するセット数（いまは 6個・12個）、価格（いまは仮）
+- 配送範囲、出荷準備日数・締め時刻・最遠日・繁忙期の上限（`content/delivery.json`）、送料表（`content/shipping.json`）
+- ヘッドレスかテーマか：このリポジトリはヘッドレス（A）。**配送日時アプリ・ギフトアプリがカート属性を読めるか**は Phase 0 で確認（読めなければ、このストアの計算と属性キーを物流側に合わせる）
+- 選べるセットの在庫引当（Cart Transform）が使えるプランか
+- コンビニ払い・QR 決済、配送業者・3PL の連携、賞味期限の表示
+- ホームページ（`NEXT_PUBLIC_HOMEPAGE_URL`）とのつなぎ方
+
+自己採点は [SCORECARD.md](SCORECARD.md) にあります。
+
+## 置き場所と CI
+
+このフォルダは `masaki1993/hugo` リポジトリの中にあります（ホームページのプロトタイプ `queenz-spoon/` と同じリポジトリ）。
+CI はリポジトリ直下の `.github/workflows/queenz-spoon-ec.yml` で、このフォルダが変わったときだけ型チェック・ユニットテスト・ビルド・E2E を実行します。
+独立したリポジトリに移すときは、このフォルダをそのままコピーし、ワークフローの `working-directory` を外してください。
