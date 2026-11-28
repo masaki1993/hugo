@@ -83,12 +83,13 @@ export const CATEGORY = { seasonal: '季節のフレーバー', info: 'お知ら
 
 // 季節フレーバー（ニュースから自動で作る。店内メニューの QR ページで使う）
 export function seasonalMenu() {
+  for (const p of news) if (p.category === 'seasonal' && !p.shot) console.warn(`⚠ ${p.slug}: shot（写真枠）がないため、tone の色の枠で表示します`);
   return news
     .filter((p) => p.category === 'seasonal' && p.menu_start)
     .map((p) => {
       const lang = (code, key) => p[`${key}_${code}`] || (code === 'ja' ? '' : p[`${key}_en`]) || '';
       const entry = {
-        id: p.slug, shot: p.shot, tone: p.tone || 'milk', color: p.color || '#E9DFCF',
+        id: p.slug, shot: p.shot || '', tone: p.tone || 'milk', color: p.color || '#E9DFCF',
         rich: Number(p.rich || 0), sweet: Number(p.sweet || 0),
         allergens: (p.allergens || '').split(',').map((s) => s.trim()).filter(Boolean),
         start: p.menu_start, end: p.menu_end || '', confirmed: p.menu_confirmed === 'true', active: p.menu_active === 'true', verified: p.details_verified === 'true', url: `news/${p.slug}.html`, seasonal: true,
@@ -98,6 +99,7 @@ export function seasonalMenu() {
           name: code === 'ja' ? p.title.replace(/^.*「(.+?)」.*$/, '$1') : lang(code, 'name'),
           desc: lang(code, 'desc') || p.excerpt,
           catch: lang(code, 'catch'),
+          ingredients: lang(code, 'ingredients'),
         };
       }
       return entry;
@@ -252,7 +254,7 @@ ${page.bare ? `<footer class="site-footer site-footer--bare"><p class="site-foot
       </ul>
     </nav>
   </div>
-  <p class="site-footer__note">季節のフレーバーの入れ替わりやデリバリーのご案内は Instagram でお知らせしています。</p>
+  ${site.instagramUrl || site.draft ? '<p class="site-footer__note">季節のフレーバーの入れ替わりやデリバリーのご案内は Instagram でお知らせしています。</p>' : ''}
   <p class="site-footer__copy"><small>&copy; ${new Date().getFullYear()} ${esc(site.name)}</small></p>
 </footer>`}
 </body>

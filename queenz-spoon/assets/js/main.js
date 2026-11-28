@@ -242,7 +242,7 @@
         (tx.catch ? '<p class="sheet__catch">' + escapeHTML(tx.catch) + '</p>' : '') +
         '<p>' + escapeHTML(tx.desc) + '</p>' +
         (it.rich ? '<div class="flavor__meters">' + meter(ui.rich, it.rich) + meter(ui.sweet, it.sweet) + '</div>' : '') +
-        ((it.seasonal ? it.verified : data.verified) && (tx.ingredients || allergens) ? '<dl class="flavor__spec">' +
+        ((it.seasonal ? it.verified : data.verified) && tx.ingredients ? '<dl class="flavor__spec">' +
         (tx.ingredients ? '<div><dt>' + escapeHTML(ui.ingredients) + '</dt><dd>' + escapeHTML(tx.ingredients) + '</dd></div>' : '') +
         (allergens ? '<div><dt>' + escapeHTML(ui.allergens) + '</dt><dd>' + escapeHTML(allergens) + '</dd></div>' : '') +
         '</dl>' : '<p class="flavor__pending">' + escapeHTML(ui.pending) + '</p>') +

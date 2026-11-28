@@ -36,7 +36,17 @@ export default {
     // 写真枠は JS からも使えるように、id → HTML の対応表を埋め込む
     const shots = {};
     // 一覧のボタンの中では飾り（読み上げない）、詳細シートでは写真として扱う
+    // 写真枠（shot）のない季節フレーバーは、tone の色だけの枠にする
+    const toneBox = (tone, inline) => inline
+      ? `<span class="media media--photo tone-${esc(tone)}" style="--ratio:1/1" aria-hidden="true"><span class="ph"></span></span>`
+      : `<div class="media media--photo tone-${esc(tone)}" style="--ratio:3/2" aria-hidden="true"><div class="ph"></div></div>`;
     for (const it of [...data.signature, ...data.seasonal]) {
+      if (!it.shot) {
+        it.shot = `tone:${it.tone}`;
+        shots[it.shot] = toneBox(it.tone, true);
+        shots[it.shot + ':full'] = toneBox(it.tone, false);
+        continue;
+      }
       shots[it.shot] = m(it.shot, { hideLabel: true, inline: true, decorative: true });
       shots[it.shot + ':full'] = m(it.shot, { hideLabel: true, alt: it.ja.name });
     }

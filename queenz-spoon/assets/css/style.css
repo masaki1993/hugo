@@ -476,9 +476,18 @@ html:not(.draft-closed) .page-home .scrolly__toggle { bottom: 84px; }
 .compare__table th, .compare__table td { padding: 14px 12px 14px 0; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.7; }
 .compare__table thead th { font-size: 0.8125rem; font-weight: 400; color: var(--ink-soft); }
 .compare__table thead th:last-child { color: var(--rose); font-weight: 700; }
-.compare__table tbody th { width: 6.5em; font-weight: 700; }
+.compare__table tbody th { width: 9em; min-width: 8em; font-weight: 700; word-break: auto-phrase; }
 .compare__table tbody td:nth-child(2) { color: var(--ink-soft); }
-@media (max-width: 520px) { .compare__table { font-size: 0.875rem; } .compare__table tbody th { width: 5em; } }
+@media (max-width: 520px) {
+  .compare__table { font-size: 0.875rem; }
+  .compare__table thead { display: none; }
+  .compare__table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; border-bottom: 1px solid var(--line); padding: 10px 0; }
+  .compare__table tbody th { grid-column: 1 / -1; width: auto; min-width: 0; border: 0; padding: 0 0 4px; }
+  .compare__table td { border: 0; padding: 0; }
+  .compare__table td::before { display: block; font-size: 0.75rem; color: var(--ink-soft); }
+  .compare__table td:nth-of-type(1)::before { content: '市販の冷凍ピューレ'; }
+  .compare__table td:nth-of-type(2)::before { content: "Queen'z Spoon"; color: var(--rose); font-weight: 700; }
+}
 
 /* ---------- 定番フレーバー詳細 ---------- */
 .flavor { padding-block: clamp(56px, 8vw, 112px); position: relative; }

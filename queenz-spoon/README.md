@@ -60,22 +60,26 @@ menu_end: 2027-08-14
 menu_confirmed: true      # 日付が確定していれば true。false のあいだは日付を出さず、menu_active で出し入れ
 menu_active: true         # menu_confirmed: false のときだけ使う。true でメニューに出す
 details_verified: false   # 原材料・アレルギー物質を店で確認したら true（それまでは「確認中」と表示）
-tone: berry               # 写真枠の色味（milk / pistachio / chestnut / berry / cocoa / matcha / caramel）
+tone: berry               # shot がないときの枠の色（milk / pistachio / chestnut / berry / cocoa / matcha / caramel / store / hands）
 color: #C98B9A            # メニューの色の点
 rich: 4                   # 濃さ 1〜5
 sweet: 3                  # 甘さ 1〜5
 allergens: milk           # milk, egg, nuts, soy（カンマ区切り）
 catch_ja: ひとこと説明
 desc_ja: メニューの詳細に出す説明（省略すると excerpt）
+ingredients_ja: 牛乳、いちじく、生クリーム、砂糖   # details_verified: true のときだけ表示
 name_en: Fig
 catch_en: One-line catch copy
 desc_en: Description for the menu
+ingredients_en: Milk, figs, fresh cream, sugar
 ---
 本文（## 見出し、- 箇条書き、[リンク](../flavors.html)、**太字** が使えます）
 ```
 
 - 行末の `  # …`（# のあとに空白）はコメントとして無視されます。色の `#C98B9A` はそのまま読まれます。この雛形がそのままビルドできることは `tests/check.mjs` で確かめています。
 - メニューに出る日本語名は、タイトルの「」の中（例：「いちじく」）です。
+- `shot` を省略すると、メニューでは `tone` の色の枠で表示します（ビルド時に警告が出ます）。
+- 原材料（`ingredients_`）とアレルギー物質は、`details_verified: true` かつ原材料が書かれているときだけ表示し、それ以外は「確認中」と出します。
 - 外国語は `name_` / `catch_` / `desc_` に `en`・`zh`（簡体字）・`tw`（繁體字）・`ko`・`es`・`fr` をつけて書きます。書いていない言語は英語で表示します。
 - `menu_confirmed: true` のときは、**見た人の端末の日付**で `menu_start`〜`menu_end` のあいだだけ並び、3週間以内に始まるものは「まもなく登場」と日付つきで出ます。未確定（false）のときは日付を一切出さず、`menu_active` で手動で出し入れします。HP 本体は「名刺」として変えずに済みます。
 - 日付を変えて確認したいときは `menu.html?date=2026-12-20` のように開きます。言語は `?lang=en` で固定できます。

@@ -122,6 +122,30 @@ for (const vp of viewports) {
   }
 }
 
+// ---------- README の雛形で記事を足して、実際にビルドできるか（shot あり／なし） ----------
+{
+  const os = await import('node:os');
+  const { execFileSync } = await import('node:child_process');
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const tpl = (readme.match(/```markdown\n([\s\S]*?)```/) || [])[1] || '';
+  for (const variant of ['with-shot', 'no-shot']) {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'qs-build-'));
+    for (const d of ['tools', 'src', 'content', 'assets']) fs.cpSync(path.join(ROOT, d), path.join(tmp, d), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, 'README.md'), path.join(tmp, 'README.md'));
+    const body = variant === 'no-shot' ? tpl.replace(/^shot:.*\n/m, '') : tpl;
+    fs.writeFileSync(path.join(tmp, 'content/news/2099-01-01-template.md'), body.replace('date: 2027-08-01', 'date: 2099-01-01'));
+    try {
+      execFileSync(process.execPath, [path.join(tmp, 'tools/build.mjs')], { stdio: 'pipe' });
+      const menu = fs.readFileSync(path.join(tmp, 'menu.html'), 'utf8');
+      if (!menu.includes('いちじく')) fail('README.md', `雛形の記事（${variant}）が店内メニューに入りません`);
+      if (!fs.existsSync(path.join(tmp, 'news/2099-01-01-template.html'))) fail('README.md', `雛形の記事（${variant}）のページが書き出されません`);
+    } catch (e) {
+      fail('README.md', `雛形の記事（${variant}）でビルドが失敗します: ${String(e.stderr || e.message).split('\n').find((l) => /Error/.test(l)) || e.message}`);
+    }
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 // ---------- 操作のテスト ----------
 async function scenario(name, vp, fn) {
   const ctx = await browser.newContext({ viewport: vp, locale: 'ja-JP', isMobile: vp.width < 500, hasTouch: vp.width < 500 });
