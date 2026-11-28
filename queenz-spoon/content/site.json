@@ -1,0 +1,24 @@
+{
+  "_note": "サイト全体の設定。空欄（\"\"）の項目は、画面上では「準備中」や非表示になります。",
+  "draft": true,
+  "name": "Queen'z Spoon",
+  "nameKana": "クイーンズスプーン",
+  "tagline": "頑張るクイーンに、ひとさじの元気を。",
+  "taglineEn": "A spoonful of joy for every queen.",
+  "description": "Queen'z Spoon（クイーンズスプーン）は、産地から届く素材を手間ひまかけて仕込むジェラート店です。素材は濃く、口当たりはふわりと軽く。仕事・子育て・学びを頑張るすべての女性に。",
+  "baseUrl": "",
+  "ecUrl": "",
+  "instagramUrl": "",
+  "instagramHandle": "",
+  "contactEmail": "",
+  "formEndpoint": "",
+  "store": {
+    "address": "",
+    "hours": "",
+    "closed": "",
+    "mapUrl": ""
+  },
+  "chef": {
+    "name": ""
+  }
+}
