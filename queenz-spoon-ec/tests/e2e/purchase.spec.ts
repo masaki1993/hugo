@@ -114,11 +114,14 @@ test('選べるセット：在庫のない味は選べず、在庫を超える�
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: '和栗を1つ増やす' }).click();
   await expect(page.getByRole('button', { name: '和栗を1つ増やす' })).toBeDisabled();
   for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'クイーンズミルクを1つ増やす' }).click();
-  // 2セットにすると和栗が8個必要になり、在庫を超える
+  // 2セットにすると和栗が8個必要になり、在庫を超える。選んだ数を在庫に収まる数（1セットあたり2個）に合わせ直し、足りない分を選び直してもらう
   await page.getByRole('button', { name: '数量を1つ増やす' }).click();
   await expect(page.getByTestId('qty')).toHaveText('2');
-  await page.getByRole('button', { name: 'カートに追加する' }).click();
-  await expect(page.getByRole('alert').filter({ hasText: '和栗' })).toContainText('在庫が足りません');
+  await expect(page.getByLabel('和栗の数')).toHaveText('2');
+  await expect(page.getByTestId('pick-status')).toContainText('あと2個選べます');
+  await expect(page.getByRole('button', { name: '和栗を1つ増やす' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'カートに追加する' })).toBeDisabled();
+  // サーバー側でも在庫を確かめている（画面を通さない呼び出しはユニットテスト hardening / rules で確認）
   await expect(page).toHaveURL(/choose-6/);
 });
 
