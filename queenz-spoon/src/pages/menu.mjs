@@ -71,7 +71,13 @@ export default {
     <h2 class="menu-sec" data-ui="signature">定番</h2>
     <ul class="menu-grid" role="list" data-list="signature">${data.signature.map(card).join('')}</ul>
     <h2 class="menu-sec" data-ui="seasonal">季節のフレーバー</h2>
-    <ul class="menu-grid" role="list" data-list="seasonal">${data.seasonal.filter((s) => s.active && !s.confirmed).map(card).join('')}</ul>
+    <ul class="menu-grid" role="list" data-list="seasonal">${(() => {
+      // JS が動かないときの初期表示：確定済みはビルドした日の日付で、未確定は menu_active で判定
+      const d = new Date();
+      const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const now = data.seasonal.filter((s) => (s.confirmed ? s.start <= today && (!s.end || today <= s.end) : s.active));
+      return now.length ? now.map(card).join('') : `<li class="menu-empty">${UI.ja.noSeasonal}</li>`;
+    })()}</ul>
     <p class="menu-app__note" data-ui="allergyNote">${UI.ja.allergyNote}</p>
     <p class="menu-value"><span data-ui="value">${UI.ja.value}</span> <a href="${root}craft.html#price-title" data-ui="valueLink">${UI.ja.valueLink}</a></p>
   </div>

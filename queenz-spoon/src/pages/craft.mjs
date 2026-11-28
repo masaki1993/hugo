@@ -46,7 +46,7 @@ export default {
       <caption class="sr-only">仕込み方のちがい</caption>
       <thead><tr><td></td><th scope="col">市販の冷凍ピューレを使う場合</th><th scope="col">Queen'z Spoon</th></tr></thead>
       <tbody>
-        <tr><th scope="row">素材</th><td>仕入れたピューレを使う</td><td>産地から届く素材</td></tr>
+        <tr><th scope="row">仕入れ先</th><td>加工されたピューレを仕入れる</td><td>産地の生産者さんから、素材のまま</td></tr>
         <tr><th scope="row">ピューレにするタイミング</th><td>仕入れた時点で、すでにピューレ</td><td>くり抜いてすぐ、お店でピューレに</td></tr>
         <tr><th scope="row">下ごしらえ</th><td>解凍してそのままマシンへ</td><td>追熟・蒸す・手でくり抜く</td></tr>
       </tbody>
