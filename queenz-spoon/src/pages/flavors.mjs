@@ -54,7 +54,7 @@ ${flavors.items.map((f, i) => `
 <section class="section section--paper center" aria-labelledby="fl-next">
   <div class="wrap wrap--narrow reveal">
     <h2 id="fl-next" class="display display--sm">いまの季節の味は、ニュースで。</h2>
-    <p>原材料・アレルギー物質について、くわしくは店頭スタッフにおたずねください。</p>
+    ${flavors.detailsVerified ? '<p>原材料・アレルギー物質について、くわしくは店頭スタッフにおたずねください。</p>' : ''}
     <a class="btn" href="${root}news/index.html?category=seasonal">季節のフレーバーを見る</a>
   </div>
 </section>

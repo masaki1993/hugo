@@ -44,7 +44,7 @@ export default {
   <div class="wrap craft-teaser__foot reveal">
     <p class="craft-teaser__value">チェーン店のアイスと同じ価格にできないのは、この手間ひまと、産地から届く素材のぶんです。</p>
     <a class="link-arrow" href="${root}craft.html">素材と手間ひまについて</a>
-    <a class="link-arrow" href="${root}craft.html#compare-title">お値段の理由</a>
+    <a class="link-arrow" href="${root}craft.html#price-title">お値段の理由</a>
   </div>
 </section>
 

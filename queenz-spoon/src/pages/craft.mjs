@@ -6,7 +6,10 @@ export default {
   title: '素材と手間ひま',
   description: '産地から届く素材と、追熟・蒸す・手でくり抜く、という手間ひま。和栗のジェラートができるまでをご紹介します。',
   nav: 'craft',
-  render: ({ root, m, media, craft, site, esc }) => `
+  render: ({ root, m, media, craft, site, esc, news }) => {
+    // 最新の季節フレーバーの記事を自動で差し込む（季節が変わってもページを直さずに済む）
+    const latest = news.find((p) => p.category === 'seasonal');
+    return `
 <header class="page-hero page-hero--media">
   ${m('C00', { fill: true, cls: 'page-hero__media', hideLabel: true })}
   <div class="page-hero__body wrap">
@@ -47,27 +50,37 @@ export default {
         <tr><th scope="row">下ごしらえ</th><td>解凍してそのままマシンへ</td><td>追熟・蒸す・手でくり抜く</td></tr>
       </tbody>
     </table>
-    ${site.craftFacts.length ? `<dl class="spec-list craft-facts">${site.craftFacts.map((f) => `<div><dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd></div>`).join('')}</dl>` : ''}
     <div class="prose">
       <p>市販の冷凍ピューレを使えば、仕込みはずっと短く済みます。それでも私たちが追熟から手でくり抜くところまで続けるのは、そのぶんだけ素材の香りが残るから。</p>
+    </div>
+  </div>
+</section>
+
+<section class="section price" id="price" aria-labelledby="price-title">
+  <div class="wrap wrap--narrow reveal">
+    <p class="eyebrow" lang="en">About our price</p>
+    <h2 id="price-title" class="display display--sm">このお値段の理由</h2>
+    ${site.craftFacts.length ? `<dl class="spec-list craft-facts">${site.craftFacts.map((f) => `<div><dt>${esc(f.label)}</dt><dd>${esc(f.value)}</dd></div>`).join('')}</dl>` : ''}
+    <div class="prose">
       <p>手間ひまと、一級品の素材。そのぶん、お値段はチェーン店のアイスクリームと同じにはできません。一杯の価格には、産地から届く素材と、仕込みにかける時間が入っています。ひと口食べて、その理由を感じていただけたらうれしいです。</p>
     </div>
   </div>
 </section>
 
-<section class="split section" aria-labelledby="amaou-title">
+${latest ? `<section class="split section section--paper" aria-labelledby="season-title">
   <div class="wrap split__grid">
-    <div class="split__media reveal">${m('C07', { hideLabel: true, alt: 'あまおうの産地' })}</div>
+    <div class="split__media reveal">${latest.shot ? m(latest.shot, { hideLabel: true, alt: latest.title }) : `<div class="media tone-${esc(latest.tone || 'milk')}" style="--ratio:3/2" aria-hidden="true"><div class="ph"></div></div>`}</div>
     <div class="split__body reveal">
-      <p class="eyebrow" lang="en">Next Season</p>
-      <h2 id="amaou-title" class="display">次は、博多のあまおう。</h2>
+      <p class="eyebrow" lang="en">Seasonal</p>
+      <h2 id="season-title" class="display">季節の素材も、<br>産地から。</h2>
       <div class="prose">
-        <p>冬のいちごは、博多のあまおう。香りがいちばん良いうちに仕込めるよう、産地から直接届けていただけることになりました。</p>
+        <p>季節のフレーバーは1〜2週間ごとに入れ替わります。いまの季節の素材と、その産地のお話はニュースで。</p>
+        <p class="season-latest"><span class="season-latest__label">最新の季節のお知らせ</span><a href="${root}news/${latest.slug}.html">${esc(latest.title)}</a></p>
       </div>
-      <a class="link-arrow" href="${root}news/2026-11-27-amaou.html">お知らせを読む</a>
+      <a class="link-arrow" href="${root}news/index.html?category=seasonal">季節のフレーバーを見る</a>
     </div>
   </div>
-</section>
+</section>` : ''}
 
 <section class="section section--rose center" aria-labelledby="craft-next">
   <div class="wrap wrap--narrow reveal">
@@ -75,5 +88,6 @@ export default {
     <a class="btn btn--light" href="${root}flavors.html">定番フレーバーを見る</a>
   </div>
 </section>
-`,
+`;
+  },
 };

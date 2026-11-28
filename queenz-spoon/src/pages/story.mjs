@@ -48,7 +48,7 @@ export default {
     <ol class="promise" role="list">
       <li class="reveal"><span class="promise__num" lang="en">01</span><h3>素材は、産地から</h3><p>できるだけ産地から直接届けていただき、無農薬かどうかなども調べながら選んでいます。</p></li>
       <li class="reveal"><span class="promise__num" lang="en">02</span><h3>手間は、惜しまない</h3><p>追熟させ、蒸して、手でくり抜く。できあいのものでは出せない香りのために。</p></li>
-      <li class="reveal"><span class="promise__num" lang="en">03</span><h3>毎日、同じ手順で</h3><p>レシピと手順をそろえて、いつ来ても同じ一杯に出会えるように。</p></li>
+      <li class="reveal"><span class="promise__num" lang="en">03</span><h3>口当たりまで、おいしさ</h3><p>素材は濃く、口当たりはふわりと。スプーンを入れた瞬間のやわらかさまで大切にしています。</p></li>
     </ol>
   </div>
 </section>

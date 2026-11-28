@@ -1,6 +1,6 @@
 export default {
   out: 'wholesale.html',
-  title: 'ホテル・レストラン・カフェの方へ',
+  title: 'ホテル・レストランの方へ',
   description: "ホテル・レストラン・カフェのデザートに。Queen'z Spoon のジェラートの業務用のお届け、季節のフレーバーやコラボレーションのご相談を承っています。",
   nav: 'wholesale',
   render: ({ root, m, site, esc }) => `

@@ -473,7 +473,7 @@ html:not(.draft-closed) .page-home .scrolly__toggle { bottom: 84px; }
 .step__body p:last-child { font-size: 1.0625rem; line-height: 2.1; max-width: 32em; }
 
 .compare__table { width: 100%; border-collapse: collapse; margin: 32px 0 40px; border-top: 1px solid var(--ink); font-size: 0.95rem; text-align: left; }
-.compare__table th, .compare__table td { padding: 14px 12px 14px 0; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.7; }
+.compare__table th, .compare__table td { word-break: auto-phrase; padding: 14px 12px 14px 0; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.7; }
 .compare__table thead th { font-size: 0.8125rem; font-weight: 400; color: var(--ink-soft); }
 .compare__table thead th:last-child { color: var(--rose); font-weight: 700; }
 .compare__table tbody th { width: 9em; min-width: 8em; font-weight: 700; word-break: auto-phrase; }
@@ -518,6 +518,8 @@ html:not(.draft-closed) .page-home .scrolly__toggle { bottom: 84px; }
 .hp-field { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 .flavors-intro { padding-top: clamp(32px, 5vw, 56px); }
 @media (min-width: 900px) { .scrolly .media--fill.is-portrait .media__el { object-position: 68% 50%; } .scrolly--on .scrolly__card { max-width: 400px; } }
+.season-latest { display: grid; gap: 2px; border-left: 2px solid var(--rose); padding-left: 14px; }
+.season-latest__label { font-size: 0.75rem; color: var(--ink-soft); }
 .flavor__pending { font-size: 0.875rem; color: var(--ink-soft); border-top: 1px solid var(--line); padding-top: 12px; }
 .flavor__spec, .spec-list { margin: 0; border-top: 1px solid var(--line); font-size: 0.9rem; }
 .flavor__spec div, .spec-list div { display: grid; grid-template-columns: 8.5em 1fr; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
