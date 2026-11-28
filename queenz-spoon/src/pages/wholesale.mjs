@@ -115,6 +115,7 @@ export function form(kind) {
     <label for="agree">入力した内容を、お問い合わせへの返信のために使うことに同意します（<a href="privacy.html" target="_blank" rel="noopener">個人情報の取り扱い<span class="sr-only">（新しいタブで開きます）</span></a>）</label>
     <p class="field__error" id="agree-error" data-error-for="agree" hidden></p>
   </div>
+  <div class="hp-field" aria-hidden="true"><label for="hp_url-${kind}">この欄は空のままにしてください</label><input type="text" id="hp_url-${kind}" name="hp_url" tabindex="-1" autocomplete="off"></div>
   <button class="btn btn--wide" type="submit">送信する</button>
   <div class="form__done" data-form-done tabindex="-1" hidden></div>
 </form>`;

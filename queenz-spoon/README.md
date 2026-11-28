@@ -86,11 +86,11 @@ desc_en: Description for the menu
 ### サイトの設定（`content/site.json`）
 | 項目 | 内容 |
 |---|---|
-| `draft` | `true` の間は上部に「制作中のデモ」の帯を出し、検索エンジンに載せない（noindex）。公開時に `false` |
+| `draft` | `true` の間は上部に「制作中のデモ」の帯を出し、検索エンジンに載せない（noindex）。`false`（公開）にすると、未設定の項目は「確定後に掲載」などの文言ごと出さず、ビルド時に未設定の項目を警告します |
 | `baseUrl` | 公開 URL。入れると canonical・OGP 画像・sitemap.xml が出力される |
 | `ecUrl` | Shopify のストア URL。入れると「まもなくオープン」がリンクのボタンに変わる |
 | `instagramUrl` | 入れるとフッター・トップに Instagram のリンクが出る |
-| `formEndpoint` / `contactEmail` | フォームの送信先。`formEndpoint`（JSON を POST。Supabase の Edge Function や Formspree など）を優先し、なければメールアプリを開く。どちらも空なら送信しないデモ表示 |
+| `formEndpoint` / `contactEmail` | フォームの送信先。`formEndpoint` を優先し、`{ form: "b2b" or "general", fields: { company, type, name, email, tel, area, volume, tasting, start, message, topic }, labels: {…日本語の項目名} }` を JSON で POST します（Supabase の Edge Function や Formspree など）。なければメールアプリを開く。どちらも空なら送信しないデモ表示で、公開モード（`draft: false`）ではビルドが止まります。見えない欄 `hp_url` に入力がある送信（自動投稿）は送りません |
 | `store` | 住所・営業時間・定休日。入れるとフッターとトップの「お店」に出る |
 | `chef.name` | シェフのお名前（ストーリーの「レシピ監修」に小さく出る） |
 | `cases` | ホテル・レストランの導入事例（掲載許可をいただいたものだけ）。空なら公開版では欄ごと出ない |

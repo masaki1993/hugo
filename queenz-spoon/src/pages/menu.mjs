@@ -61,7 +61,7 @@ export default {
     <h2 class="menu-sec" data-ui="signature">定番</h2>
     <ul class="menu-grid" role="list" data-list="signature">${data.signature.map(card).join('')}</ul>
     <h2 class="menu-sec" data-ui="seasonal">季節のフレーバー</h2>
-    <ul class="menu-grid" role="list" data-list="seasonal">${data.seasonal.filter((s) => s.active || s.confirmed).map(card).join('')}</ul>
+    <ul class="menu-grid" role="list" data-list="seasonal">${data.seasonal.filter((s) => s.active && !s.confirmed).map(card).join('')}</ul>
     <p class="menu-app__note" data-ui="allergyNote">${UI.ja.allergyNote}</p>
     <p class="menu-value"><span data-ui="value">${UI.ja.value}</span> <a href="${root}craft.html#compare-title" data-ui="valueLink">${UI.ja.valueLink}</a></p>
   </div>

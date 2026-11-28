@@ -177,7 +177,7 @@ function layout(page, body, root) {
   };
   const insta = site.instagramUrl
     ? `<a href="${esc(site.instagramUrl)}" rel="noopener" target="_blank">Instagram<span class="sr-only">（新しいタブで開きます）</span></a>`
-    : `<span class="is-pending">Instagram（アカウント設定後にリンク）</span>`;
+    : site.draft ? `<span class="is-pending">Instagram（アカウント設定後にリンク）</span>` : '';
   const storeLines = [
     site.store.address ? `<p>${esc(site.store.address)}</p>` : '',
     site.store.hours ? `<p>営業時間 ${esc(site.store.hours)}</p>` : '',
@@ -237,7 +237,7 @@ ${page.bare ? `<footer class="site-footer site-footer--bare"><p class="site-foot
     <div class="site-footer__brand">
       <a class="logo logo--footer" href="${root}index.html">${LOGO(root)}<span class="logo__word">Queen<span class="logo__z">’z</span> Spoon</span></a>
       <p class="site-footer__tag">${esc(site.tagline)}</p>
-      ${storeLines || '<p class="is-pending">店舗の住所・営業時間は確定後に掲載します。</p>'}
+      ${storeLines || (site.draft ? '<p class="is-pending">店舗の住所・営業時間は確定後に掲載します。</p>' : '')}
     </div>
     <nav class="site-footer__nav" aria-label="フッターメニュー">
       <ul>
@@ -248,7 +248,7 @@ ${page.bare ? `<footer class="site-footer site-footer--bare"><p class="site-foot
         <li><a href="${root}menu.html" hreflang="ja">店内メニュー（多言語 / Menu: English・中文・한국어・Español・Français）</a></li>
         <li><a href="${root}contact.html">お問い合わせ</a></li>
         <li><a href="${root}privacy.html">個人情報の取り扱い</a></li>
-        <li>${insta}</li>
+        ${insta ? `<li>${insta}</li>` : ''}
       </ul>
     </nav>
   </div>
@@ -262,6 +262,16 @@ ${page.bare ? `<footer class="site-footer site-footer--bare"><p class="site-foot
 
 // ---------- 書き出し ----------
 async function build() {
+  // 公開モード（draft: false）では、未設定の項目を知らせる。フォームの送信先がなければ止める
+  if (!site.draft) {
+    const missing = [
+      ['instagramUrl', site.instagramUrl], ['store.address', site.store.address], ['store.hours', site.store.hours],
+      ['ecUrl', site.ecUrl], ['baseUrl', site.baseUrl], ['chef.name', site.chef.name],
+    ].filter(([, v]) => !v).map(([k]) => k);
+    if (missing.length) console.warn(`⚠ 公開モードですが、未設定の項目があります（該当の表示は出しません）: ${missing.join(', ')}`);
+    if (!flavors.detailsVerified) console.warn('⚠ 定番フレーバーの原材料・アレルギー物質が未確認です（「確認中」と表示します）');
+    if (!site.formEndpoint && !site.contactEmail) throw new Error('公開モードでは、フォームの送信先（formEndpoint か contactEmail）が必要です');
+  }
   const written = [];
   const write = (out, html) => {
     const file = path.join(ROOT, out);

@@ -37,7 +37,7 @@ export default {
 <section class="craft-teaser" aria-labelledby="craft-title">
   <div class="craft-teaser__head wrap reveal">
     <p class="eyebrow" lang="en">Ingredients &amp; Craft</p>
-    <h2 id="craft-title" class="display">素材は産地から。<br>あとは、手間を惜しまない。</h2>
+    <h2 id="craft-title" class="display">素材は産地から。<br>あとは、<span class="nw">手間を惜しまない。</span></h2>
     <p class="craft-teaser__lead">たとえば、和栗。届いた栗を追熟させ、蒸して、ひとつずつ手でくり抜き、香りを閉じ込めたピューレにしてから、ジェラートに仕込みます。</p>
   </div>
   ${scrolly({ m, media, compact: true, label: '和栗のジェラートができるまで', steps: craft.steps.map((s) => ({ ...s, text: s.short })) })}
@@ -130,7 +130,7 @@ export default {
       <p class="eyebrow" lang="en">Our Store</p>
       <h2 id="store-title" class="display">お店で、<br>できたての一杯を。</h2>
       <p>ショーケースに並ぶのは、お店で仕込んだジェラート。混み合う時間も、メニューを読みながらゆっくり選んでいただけるように、日本語・English・中文・한국어・Español・Français のメニューを用意しています。</p>
-      ${site.store.address ? `<p class="small">${esc(site.store.address)}${site.store.hours ? `<br>営業時間 ${esc(site.store.hours)}` : ''}</p>` : '<p class="small">住所・営業時間は確定後に掲載します。</p>'}
+      ${site.store.address ? `<p class="small">${esc(site.store.address)}${site.store.hours ? `<br>営業時間 ${esc(site.store.hours)}` : ''}</p>` : (site.draft ? '<p class="small">住所・営業時間は確定後に掲載します。</p>' : '')}
       <a class="link-arrow" href="${root}menu.html">店内メニューを見る</a>
     </div>
   </div>
@@ -143,7 +143,7 @@ export default {
     <p>季節のフレーバーの入れ替わりや、お店の毎日をお届けしています。${site.deliveryNote ? `<br>${esc(site.deliveryNote)}` : ''}</p>
     ${site.instagramUrl
       ? `<a class="btn btn--light" href="${esc(site.instagramUrl)}" target="_blank" rel="noopener">Instagram を見る<span class="sr-only">（新しいタブで開きます）</span></a>`
-      : `<p class="btn btn--light is-disabled" aria-disabled="true">Instagram（アカウント設定後にリンク）</p>`}
+      : site.draft ? `<p class="btn btn--light is-disabled" aria-disabled="true">Instagram（アカウント設定後にリンク）</p>` : ''}
   </div>
 </section>
 `;

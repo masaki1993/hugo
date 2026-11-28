@@ -315,10 +315,13 @@
         var firstBad = null;
         fields.forEach(function (el) { if (!showError(el) && !firstBad) firstBad = el; });
         if (firstBad) { firstBad.focus(); return; }
-        var rows = fields.filter(function (el) { return el.type === 'checkbox' ? el.id !== 'agree' && el.checked : el.value.trim(); }).map(function (el) {
+        // 見えない欄（hp_url）に入力があるのは自動投稿なので、送ったふりをして何もしない
+        var trap = form.querySelector('[name="hp_url"]');
+        if (trap && trap.value) { form.reset(); return; }
+        var rows = fields.filter(function (el) { return el.name !== 'hp_url' && (el.type === 'checkbox' ? el.id !== 'agree' && el.checked : el.value.trim()); }).map(function (el) {
           var label = $('label[for="' + el.id + '"]', form);
           var name = label ? label.childNodes[0].textContent.trim() : el.name;
-          return { name: name, value: el.type === 'checkbox' ? 'はい' : el.value.trim() };
+          return { key: el.name, name: name, value: el.type === 'checkbox' ? 'はい' : el.value.trim() };
         });
         var endpoint = cfg.endpoint;
         var email = cfg.email;
@@ -331,8 +334,9 @@
         };
         if (endpoint) {
           submit.disabled = true;
-          var payload = { form: form.getAttribute('data-form') };
-          rows.forEach(function (r) { payload[r.name] = r.value; });
+          // キーは英字の name（company, email など）。日本語の項目名は labels に添える
+          var payload = { form: form.getAttribute('data-form'), fields: {}, labels: {} };
+          rows.forEach(function (r) { payload.fields[r.key] = r.value; payload.labels[r.key] = r.name; });
           fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(payload) })
             .then(function (res) {
               if (!res.ok) throw new Error(res.status);
@@ -371,7 +375,7 @@
         frames.forEach(function (f, i) {
           var v = $('video', f);
           if (!v) return;
-          if (i === current && !paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else v.pause();
+          if (i === current && !paused && visible) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else v.pause();
         });
         if (toggle) {
           toggle.setAttribute('aria-pressed', String(paused));
@@ -392,6 +396,13 @@
         });
       }, { rootMargin: '-45% 0px -45% 0px' });
       $$('[data-step]', box).forEach(function (st) { io.observe(st); });
+      // セクションが画面から外れたら動画を止め、戻ったら表示中の工程だけ再生する
+      var visible = false;
+      new IntersectionObserver(function (en) {
+        visible = en[0].isIntersecting;
+        if (visible) playActive();
+        else frames.forEach(function (f) { var v = $('video', f); if (v) v.pause(); });
+      }).observe(box);
     });
   }
 

@@ -61,11 +61,11 @@ export default {
       <h2 id="team-title" class="display">毎日の一杯は、<br>店のみんなで。</h2>
       <div class="prose">
         <p>レシピの考え方と味の基準は、シェフ${site.chef.name ? `の${esc(site.chef.name)}` : ''}とともにつくりました。</p>
-        <p>そして毎日の仕込みは、そのレシピと手順を受け継いだお店のスタッフが、ひとつずつ丁寧に行っています。毎日同じ手順で、ひとつずつ。いつ来ても同じ「ふわり」に出会えるように。</p>
+        <p>そして毎日の仕込みは、そのレシピと手順を受け継いだお店のスタッフが、ひとつずつ丁寧に行っています。毎日同じ手順で。いつ来ても同じ「ふわり」に出会えるように。</p>
       </div>
       <div class="chef-note">
         ${m('S03', { hideLabel: true, alt: 'シェフ' })}
-        <p><span class="chef-note__label">レシピ監修</span><span>シェフ${site.chef.name ? `　${esc(site.chef.name)}` : '（お名前は確定後に掲載）'}</span></p>
+        <p><span class="chef-note__label">レシピ監修</span><span>シェフ${site.chef.name ? `　${esc(site.chef.name)}` : (site.draft ? '（お名前は確定後に掲載）' : '')}</span></p>
       </div>
     </div>
   </div>

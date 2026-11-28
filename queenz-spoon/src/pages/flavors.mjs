@@ -7,17 +7,22 @@ export default {
   description: "Queen'z Spoon の定番フレーバー。素材の濃さと、ふわりとした口当たりを、それぞれの味でお楽しみください。",
   nav: 'flavors',
   render: ({ root, flavors, m, esc }) => `
-<header class="page-hero">
-  <div class="wrap">
-    <p class="eyebrow" lang="en">Signature Flavors</p>
+<header class="page-hero page-hero--media">
+  ${m('T02', { fill: true, cls: 'page-hero__media', hideLabel: true })}
+  <div class="page-hero__body wrap">
+    <p class="eyebrow eyebrow--light" lang="en">Signature Flavors</p>
     <h1 class="page-title">定番フレーバー</h1>
+  </div>
+</header>
+<div class="section section--tight flavors-intro">
+  <div class="wrap">
     <p class="page-hero__lead">いつ来ても出会える、Queen'z Spoon の定番の味。季節のフレーバーは1〜2週間ごとに入れ替わるので、<a href="${root}news/index.html">ニュース</a>でお知らせしています。</p>
     <nav class="chip-nav" aria-label="フレーバー一覧">
       ${flavors.items.map((f) => `<a class="chip" href="#${f.id}" style="--flavor:${f.color}">${esc(f.ja.name)}</a>`).join('')}
     </nav>
     <p class="lang-note"><a href="${root}menu.html">English・中文・한국어・Español・Français の説明はこちら（店内メニュー）</a></p>
   </div>
-</header>
+</div>
 
 <section class="texture texture--flavors" aria-labelledby="fl-texture">
   ${m('T01', { fill: true, cls: 'texture__media', hideLabel: true })}
