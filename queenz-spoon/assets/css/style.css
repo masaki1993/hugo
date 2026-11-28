@@ -184,7 +184,8 @@ html:not(.js) .draft-bar__close { display: none; }
 .gnav { margin-left: auto; display: flex; align-items: center; gap: 28px; }
 .gnav ul { list-style: none; display: flex; gap: 26px; }
 .gnav a:not(.btn) { display: flex; flex-direction: column; align-items: center; color: inherit; text-decoration: none; font-size: 0.8125rem; letter-spacing: 0.1em; line-height: 1.4; padding-block: 6px; position: relative; }
-.gnav a small { font-family: var(--latin); font-style: italic; font-size: 0.75rem; color: var(--ink-soft); letter-spacing: 0.06em; }
+.gnav a span { white-space: nowrap; }
+.gnav a small { white-space: nowrap; font-family: var(--latin); font-style: italic; font-size: 0.75rem; color: var(--ink-soft); letter-spacing: 0.06em; }
 .gnav a:not(.btn)::after { content: ''; position: absolute; left: 50%; right: 50%; bottom: 0; height: 1px; background: currentColor; transition: left 0.3s var(--ease), right 0.3s var(--ease); }
 .gnav a:not(.btn):hover::after, .gnav a[aria-current='page']::after { left: 0; right: 0; }
 .menu-btn { display: none; }
@@ -200,7 +201,7 @@ html:not(.js) .draft-bar__close { display: none; }
 .site-header--over.is-scrolled .gnav a small { color: var(--ink-soft); }
 .site-header--over.is-scrolled .gnav__shop { background: var(--rose); color: var(--white); border-color: var(--rose); }
 
-@media (max-width: 1080px) {
+@media (max-width: 1240px) {
   :root { --header-h: 64px; }
   .logo__word { font-size: 1.4rem; }
   .menu-btn {
@@ -241,7 +242,7 @@ html:not(.js) .draft-bar__close { display: none; }
   .site-header .logo { position: relative; z-index: 2; }
 }
 /* JS が無いときはメニューを常に開いた形で下に出す */
-@media (max-width: 1080px) {
+@media (max-width: 1240px) {
   html:not(.js) .site-header__inner { flex-wrap: wrap; height: auto; padding-block: 12px; }
   html:not(.js) .gnav { position: static; visibility: visible; opacity: 1; padding: 0; background: none; width: 100%; }
   html:not(.js) .menu-btn { display: none; }
@@ -351,7 +352,8 @@ html:not(.js) .draft-bar__close { display: none; }
 .process-strip__step .num { font-family: var(--latin); font-style: italic; color: var(--rose); font-size: 1.1rem; }
 .process-strip__step strong { font-family: var(--serif); font-size: 1.15rem; letter-spacing: 0.08em; }
 .process-strip__step span:last-child { font-size: 0.875rem; color: var(--ink-soft); }
-.craft-teaser__foot { margin-top: 48px; display: flex; flex-wrap: wrap; gap: 16px 40px; }
+.craft-teaser__foot { margin-top: 48px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 40px; }
+.craft-teaser__value { flex-basis: 100%; margin: 0; font-family: var(--serif); font-size: 1.05rem; letter-spacing: 0.04em; word-break: auto-phrase; }
 
 /* ---------- 画面いっぱいの工程 ---------- */
 .scrolly { position: relative; }

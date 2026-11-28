@@ -25,7 +25,7 @@
     var btn = $('[data-menu-btn]');
     var nav = $('#gnav');
     if (!btn || !nav) return;
-    var mq = window.matchMedia('(max-width: 1080px)');
+    var mq = window.matchMedia('(max-width: 1240px)');
     var label = $('.menu-btn__label', btn);
     var setOpen = function (open) {
       btn.setAttribute('aria-expanded', String(open));

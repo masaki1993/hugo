@@ -8,7 +8,7 @@ export default {
   nav: 'craft',
   render: ({ root, m, media, craft, site, esc }) => `
 <header class="page-hero page-hero--media">
-  ${m('C04', { fill: true, cls: 'page-hero__media', hideLabel: true })}
+  ${m('C00', { fill: true, cls: 'page-hero__media', hideLabel: true })}
   <div class="page-hero__body wrap">
     <p class="eyebrow eyebrow--light" lang="en">Ingredients &amp; Craft</p>
     <h1 class="page-title">素材は産地から。<br>あとは、<span class="nw">手間を惜しまない。</span></h1>
@@ -40,10 +40,10 @@ export default {
     <h2 id="compare-title" class="display display--sm">手をかけたぶんだけ、香りが残る。</h2>
     <table class="compare__table">
       <caption class="sr-only">仕込み方のちがい</caption>
-      <thead><tr><td></td><th scope="col">よくある方法</th><th scope="col">Queen'z Spoon</th></tr></thead>
+      <thead><tr><td></td><th scope="col">市販の冷凍ピューレを使う場合</th><th scope="col">Queen'z Spoon</th></tr></thead>
       <tbody>
-        <tr><th scope="row">素材</th><td>市販の冷凍ピューレを使う</td><td>産地から届く素材</td></tr>
-        <tr><th scope="row">ピューレにする時</th><td>仕入れた時点で、すでにピューレ</td><td>くり抜いてすぐ、お店でピューレに</td></tr>
+        <tr><th scope="row">素材</th><td>仕入れたピューレを使う</td><td>産地から届く素材</td></tr>
+        <tr><th scope="row">ピューレにするタイミング</th><td>仕入れた時点で、すでにピューレ</td><td>くり抜いてすぐ、お店でピューレに</td></tr>
         <tr><th scope="row">下ごしらえ</th><td>解凍してそのままマシンへ</td><td>追熟・蒸す・手でくり抜く</td></tr>
       </tbody>
     </table>
