@@ -38,18 +38,19 @@ export default {
   <div class="craft-teaser__head wrap reveal">
     <p class="eyebrow" lang="en">Ingredients &amp; Craft</p>
     <h2 id="craft-title" class="display">素材は産地から。<br>あとは、手間を惜しまない。</h2>
-    <p class="craft-teaser__lead">たとえば、和栗。届いた栗を追熟させ、蒸して、ひとつずつ手でほじり、香りを閉じ込めたピューレにしてから、ジェラートに仕込みます。</p>
+    <p class="craft-teaser__lead">たとえば、和栗。届いた栗を追熟させ、蒸して、ひとつずつ手でくり抜き、香りを閉じ込めたピューレにしてから、ジェラートに仕込みます。</p>
   </div>
-  ${scrolly({ m, compact: true, label: '和栗のジェラートができるまで', steps: [
+  ${scrolly({ m, media, compact: true, label: '和栗のジェラートができるまで', steps: [
     { id: 'C01', title: '届く', en: 'Arrive', text: '数少ない和栗の生産者さんから、私たちのために確保していただいた栗が届きます。' },
     { id: 'C02', title: '追熟させる', en: 'Ripen', text: 'すぐには使わず、甘みがのるのを待ちます。' },
     { id: 'C03', title: '蒸す', en: 'Steam', text: 'じっくり蒸して、ほっくりと。' },
-    { id: 'C04', title: 'ひとつずつ、ほじる', en: 'Scoop by hand', text: '半分に割って、スプーンでひとつずつ。いちばん手間のかかる工程です。' },
+    { id: 'C04', title: 'ひとつずつ、手でくり抜く', en: 'Scoop by hand', text: '半分に割って、スプーンでひとつずつ。いちばん手間のかかる工程です。' },
     { id: 'C05', title: '香りを閉じ込める', en: 'Purée', text: '香りが逃げないうちに、ピューレにします。' },
     { id: 'C06', title: 'ジェラートへ', en: 'Churn', text: '冷たすぎず、甘すぎず、ふわりとした口当たりに仕上げます。' },
   ] })}
   <div class="wrap craft-teaser__foot reveal">
     <a class="link-arrow" href="${root}craft.html">素材と手間ひまについて</a>
+    <a class="link-arrow" href="${root}craft.html#compare-title">お値段の理由</a>
   </div>
 </section>
 
@@ -135,7 +136,7 @@ export default {
     <div class="split__body reveal">
       <p class="eyebrow" lang="en">Our Store</p>
       <h2 id="store-title" class="display">お店で、<br>できたての一杯を。</h2>
-      <p>ショーケースに並ぶのは、お店で仕込んだジェラート。混み合う時間も、メニューを読みながらゆっくり選んでいただけるように、日本語・English・中文・Español・Français のメニューを用意しています。</p>
+      <p>ショーケースに並ぶのは、お店で仕込んだジェラート。混み合う時間も、メニューを読みながらゆっくり選んでいただけるように、日本語・English・中文・한국어・Español・Français のメニューを用意しています。</p>
       ${site.store.address ? `<p class="small">${esc(site.store.address)}${site.store.hours ? `<br>営業時間 ${esc(site.store.hours)}` : ''}</p>` : '<p class="small">住所・営業時間は確定後に掲載します。</p>'}
       <a class="link-arrow" href="${root}menu.html">店内メニューを見る</a>
     </div>

@@ -51,14 +51,16 @@ export function markdown(src) {
   return out.join('\n');
 }
 
-function parseFrontMatter(text) {
+export function parseFrontMatter(text) {
+  text = text.replace(/\r\n/g, '\n');
   const m = text.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
   if (!m) throw new Error('front matter がありません');
   const data = {};
   for (const line of m[1].split('\n')) {
     const i = line.indexOf(':');
     if (i < 0) continue;
-    data[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+    // 行末の「  # コメント」は取り除く（# のあとに空白があるものだけ。色の #D9BFA0 は残る）
+    data[line.slice(0, i).trim()] = line.slice(i + 1).replace(/\s+#\s.*$/, '').trim();
   }
   return { data, body: m[2] };
 }
@@ -88,7 +90,7 @@ export function seasonalMenu() {
         id: p.slug, shot: p.shot, tone: p.tone || 'milk', color: p.color || '#E9DFCF',
         rich: Number(p.rich || 0), sweet: Number(p.sweet || 0),
         allergens: (p.allergens || '').split(',').map((s) => s.trim()).filter(Boolean),
-        start: p.menu_start, end: p.menu_end || '', confirmed: p.menu_confirmed === 'true', url: `news/${p.slug}.html`, seasonal: true,
+        start: p.menu_start, end: p.menu_end || '', confirmed: p.menu_confirmed === 'true', active: p.menu_active === 'true', verified: p.details_verified === 'true', url: `news/${p.slug}.html`, seasonal: true,
       };
       for (const { code } of flavors.languages) {
         entry[code] = {
@@ -109,7 +111,8 @@ export function makeMedia(root) {
     const m = media[id];
     if (!m) throw new Error(`media.json に ${id} がありません`);
     const [w, h] = m.ratio.split(':').map(Number);
-    const cls = ['media', `media--${m.kind}`, `tone-${m.tone}`, opt.fill ? 'media--fill' : '', opt.cls || '']
+    const shape = w / h < 0.95 ? 'is-portrait' : w / h > 1.3 ? 'is-landscape' : 'is-square';
+    const cls = ['media', `media--${m.kind}`, `tone-${m.tone}`, shape, opt.fill ? 'media--fill' : '', opt.cls || '']
       .filter(Boolean).join(' ');
     const style = opt.fill ? '' : ` style="--ratio:${w}/${h}"`;
     const alt = opt.decorative ? '' : (opt.alt ?? m.title);
@@ -118,10 +121,13 @@ export function makeMedia(root) {
       const src = `${root}assets/media/${m.src}`;
       if (m.kind === 'video') {
         const poster = m.poster ? ` poster="${root}assets/media/${esc(m.poster)}"` : '';
-        inner = `<video class="media__el" src="${esc(src)}"${poster} muted loop playsinline autoplay preload="metadata" aria-label="${esc(alt)}"></video>
-${opt.decorative ? '' : '<button class="media__toggle" type="button" aria-label="動画を一時停止" data-video-toggle><span aria-hidden="true"></span></button>'}`;
+        // 全画面の枠では、縦横比が画面と大きく違うとき切らずに収め、まわりを同じ素材のぼかしで埋める
+        const backdrop = opt.fill && m.poster ? `<span class="media__backdrop" aria-hidden="true" style="background-image:url('${root}assets/media/${esc(m.poster)}')"></span>` : '';
+        inner = `${backdrop}<video class="media__el" src="${esc(src)}"${poster} muted loop playsinline ${opt.passive ? 'preload="none" controls' : 'autoplay preload="metadata"'} aria-label="${esc(alt)}"${opt.decorative ? ' data-group-video' : ''}></video>
+${opt.decorative || opt.passive ? '' : '<button class="media__toggle" type="button" aria-label="動画を一時停止" data-video-toggle><span aria-hidden="true"></span></button>'}`;
       } else {
-        inner = `<img class="media__el" src="${esc(src)}" alt="${esc(alt)}" ${opt.eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" width="${w * 400}" height="${h * 400}">`;
+        const backdrop = opt.fill ? `<span class="media__backdrop" aria-hidden="true" style="background-image:url('${esc(src)}')"></span>` : '';
+        inner = `${backdrop}<img class="media__el" src="${esc(src)}" alt="${esc(alt)}" ${opt.eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" width="${w * 400}" height="${h * 400}">`;
       }
     } else {
       const note = m.kind === 'video' ? '動画' : '写真';
@@ -238,7 +244,7 @@ ${page.bare ? `<footer class="site-footer site-footer--bare"><p class="site-foot
         <li><a href="${root}shop.html">オンラインショップ</a></li>
       </ul>
       <ul>
-        <li><a href="${root}menu.html" hreflang="ja">店内メニュー（多言語 / Menu in English・中文・Español・Français）</a></li>
+        <li><a href="${root}menu.html" hreflang="ja">店内メニュー（多言語 / Menu: English・中文・한국어・Español・Français）</a></li>
         <li><a href="${root}contact.html">お問い合わせ</a></li>
         <li><a href="${root}privacy.html">個人情報の取り扱い</a></li>
         <li>${insta}</li>

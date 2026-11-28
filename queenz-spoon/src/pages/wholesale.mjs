@@ -45,6 +45,19 @@ export default {
   </div>
 </section>
 
+<section class="section section--tight" aria-labelledby="case-title">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <p class="eyebrow" lang="en">Our Partners</p>
+      <h2 id="case-title" class="display display--sm">取り入れていただいているお店</h2>
+    </div>
+    <ul class="case-list" role="list">
+      <li class="case reveal"><h3>導入事例 1（掲載の許可をいただいてから掲載）</h3><p>お店の名前、コースでのお出しの仕方、シェフのひと言をご紹介する枠です。</p></li>
+      <li class="case reveal"><h3>導入事例 2（掲載の許可をいただいてから掲載）</h3><p>ホテルのデザートやイベントでのご提供例をご紹介する枠です。</p></li>
+    </ul>
+  </div>
+</section>
+
 <section class="section" aria-labelledby="flow-title">
   <div class="wrap">
     <div class="section-head reveal">
@@ -93,6 +106,7 @@ export function form(kind) {
   ${field('tel', '電話番号', `<input type="tel" ${attrs('tel', 'autocomplete="tel" inputmode="tel"')}>`)}
   ${b2b ? field('area', 'お店の地域', `<input type="text" ${attrs('area', 'autocomplete="address-level1" placeholder="例：福岡市中央区"')}>`) : ''}
   ${b2b ? field('volume', 'ご希望の量の目安', `<input type="text" ${attrs('volume', 'placeholder="例：週に1回、コース30名分ほど"')}>`) : ''}
+  ${b2b ? `<div class="field field--check"><input type="checkbox" id="tasting" name="tasting" value="希望する"><label for="tasting">試食・サンプルを希望する</label></div>` : ''}
   ${b2b ? field('start', 'ご希望の開始時期', `<input type="text" ${attrs('start', 'placeholder="例：2月のコースから"')}>`) : ''}
   ${field('message', b2b ? 'ご相談内容' : 'お問い合わせ内容', `<textarea rows="6" ${attrs('message', 'required')}${b2b ? ' placeholder="例：コースのデザートとして、月に◯回ほど。季節のフレーバーで検討しています。"' : ''}></textarea>`, { req: true })}
   <div class="field field--check">

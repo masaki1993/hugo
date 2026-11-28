@@ -15,7 +15,7 @@ export default {
     <nav class="chip-nav" aria-label="フレーバー一覧">
       ${flavors.items.map((f) => `<a class="chip" href="#${f.id}" style="--flavor:${f.color}">${esc(f.ja.name)}</a>`).join('')}
     </nav>
-    <p class="lang-note"><a href="${root}menu.html">English・中文・Español・Français の説明はこちら（店内メニュー）</a></p>
+    <p class="lang-note"><a href="${root}menu.html">English・中文・한국어・Español・Français の説明はこちら（店内メニュー）</a></p>
   </div>
 </header>
 

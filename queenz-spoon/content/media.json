@@ -5,7 +5,7 @@
   "C01": { "kind": "photo", "ratio": "4:5",  "tone": "chestnut", "status": "need", "title": "和栗が届く", "desc": "産地から届いた箱を開けた瞬間。生産者さんの名前入りの伝票や箱が写ると良い", "src": "" },
   "C02": { "kind": "photo", "ratio": "4:5",  "tone": "chestnut", "status": "need", "title": "追熟", "desc": "ザルに広げて追熟させている栗。自然光", "src": "" },
   "C03": { "kind": "photo", "ratio": "4:5",  "tone": "hands", "status": "need", "title": "蒸す", "desc": "蒸し器のふたを開けて湯気が立つところ", "src": "" },
-  "C04": { "kind": "video", "ratio": "9:16", "tone": "hands", "status": "have", "title": "ひとつずつほじる", "desc": "栗を半分に割り、スプーンで中身をほじる手元。撮影済みの縦型動画から選定", "src": "", "poster": "" },
+  "C04": { "kind": "video", "ratio": "9:16", "tone": "hands", "status": "have", "title": "ひとつずつ手でくり抜く", "desc": "栗を半分に割り、スプーンで中身をくり抜く手元。撮影済みの縦型動画から選定", "src": "", "poster": "" },
   "C05": { "kind": "photo", "ratio": "4:5",  "tone": "chestnut", "status": "need", "title": "ピューレにする", "desc": "裏ごし・ピューレにしたばかりの栗。香りが伝わる寄りのカット", "src": "" },
   "C06": { "kind": "photo", "ratio": "4:5",  "tone": "chestnut", "status": "need", "title": "ジェラートに仕上げる", "desc": "マシンから出てくる和栗ジェラート", "src": "" },
   "C07": { "kind": "photo", "ratio": "3:2",  "tone": "berry", "status": "need", "title": "あまおうの産地", "desc": "博多の畑、またはあまおうが届いた箱", "src": "" },

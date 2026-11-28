@@ -4,7 +4,7 @@ const STEPS = [
   ['C01', '届く', 'Arrive', '和栗は、国内でも数少ない生産者さんが私たちのために確保してくださったもの。箱を開けた瞬間から、もう香りがちがいます。'],
   ['C02', '追熟させる', 'Ripen', '届いてすぐには使いません。しばらく置いて追熟させ、甘みがのるのを待ちます。'],
   ['C03', '蒸す', 'Steam', '甘みがのったら、蒸し器へ。じっくり蒸して、ほっくりとした栗に。'],
-  ['C04', 'ひとつずつ、ほじる', 'Scoop by hand', '蒸しあがった栗を半分に割り、スプーンで中身をひとつずつほじり出します。いちばん時間のかかる、いちばん大切な工程です。'],
+  ['C04', 'ひとつずつ、手でくり抜く', 'Scoop by hand', '蒸しあがった栗を半分に割り、スプーンで中身をひとつずつくり抜きます。いちばん時間のかかる、いちばん大切な工程です。'],
   ['C05', '香りを閉じ込める', 'Purée', '香りが逃げないうちに、すぐにピューレに。ここで閉じ込めた香りが、そのままジェラートの香りになります。'],
   ['C06', 'ジェラートに仕上げる', 'Churn', 'ピューレをミルクと合わせて、ジェラートに。冷たすぎず甘すぎない、ふわりとした口当たりに仕上げます。'],
 ];
@@ -12,9 +12,9 @@ const STEPS = [
 export default {
   out: 'craft.html',
   title: '素材と手間ひま',
-  description: '産地から届く素材と、追熟・蒸す・手でほじる、という手間ひま。和栗のジェラートができるまでをご紹介します。',
+  description: '産地から届く素材と、追熟・蒸す・手でくり抜く、という手間ひま。和栗のジェラートができるまでをご紹介します。',
   nav: 'craft',
-  render: ({ root, m }) => `
+  render: ({ root, m, media }) => `
 <header class="page-hero page-hero--media">
   ${m('C04', { fill: true, cls: 'page-hero__media', hideLabel: true })}
   <div class="page-hero__body wrap">
@@ -39,21 +39,24 @@ export default {
     <p class="eyebrow" lang="en">From Chestnut to Gelato</p>
     <h2 id="steps-title" class="display">和栗のジェラートが、<br>できるまで。</h2>
   </div>
-  ${scrolly({ m, label: '和栗のジェラートができるまで', steps: STEPS.map(([id, title, en, text]) => ({ id, title, en, text })) })}
+  ${scrolly({ m, media, label: '和栗のジェラートができるまで', steps: STEPS.map(([id, title, en, text]) => ({ id, title, en, text })) })}
 </section>
 
 <section class="section section--paper compare" aria-labelledby="compare-title">
   <div class="wrap wrap--narrow reveal">
     <p class="eyebrow" lang="en">Why it matters</p>
     <h2 id="compare-title" class="display display--sm">手をかけたぶんだけ、香りが残る。</h2>
-    <div class="compare__table" role="table" aria-label="仕込み方のちがい">
-      <div role="row" class="compare__row compare__row--head"><span role="columnheader"><span class="sr-only">項目</span></span><span role="columnheader">よくある方法</span><span role="columnheader">Queen'z Spoon</span></div>
-      <div role="row" class="compare__row"><span role="rowheader">素材</span><span role="cell">市販の冷凍ピューレ</span><span role="cell">産地から届く素材</span></div>
-      <div role="row" class="compare__row"><span role="rowheader">下ごしらえ</span><span role="cell">解凍してそのまま</span><span role="cell">追熟・蒸す・手でほじる</span></div>
-      <div role="row" class="compare__row"><span role="rowheader">香り</span><span role="cell">時間とともに抜けやすい</span><span role="cell">ピューレにする瞬間に閉じ込める</span></div>
-    </div>
+    <table class="compare__table">
+      <caption class="sr-only">仕込み方のちがい</caption>
+      <thead><tr><td></td><th scope="col">よくある方法</th><th scope="col">Queen'z Spoon</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">素材</th><td>市販の冷凍ピューレ</td><td>産地から届く素材</td></tr>
+        <tr><th scope="row">下ごしらえ</th><td>解凍してそのまま</td><td>追熟・蒸す・手でくり抜く</td></tr>
+        <tr><th scope="row">香り</th><td>時間とともに抜けやすい</td><td>ピューレにする瞬間に閉じ込める</td></tr>
+      </tbody>
+    </table>
     <div class="prose">
-      <p>市販の冷凍ピューレを使えば、仕込みはずっと短く済みます。それでも私たちが追熟から手でほじるところまで続けるのは、そのぶんだけ素材の香りが残るから。</p>
+      <p>市販の冷凍ピューレを使えば、仕込みはずっと短く済みます。それでも私たちが追熟から手でくり抜くところまで続けるのは、そのぶんだけ素材の香りが残るから。</p>
       <p>手間ひまと、一級品の素材。そのぶん、お値段はチェーン店のアイスクリームと同じにはできません。一杯の価格には、産地の素材と、この手間ひまが入っています。ひと口食べて、その理由を感じていただけたらうれしいです。</p>
     </div>
   </div>

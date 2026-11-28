@@ -74,7 +74,7 @@
 
   /* ---------- 動画：画面外では止め、一時停止ボタンをつける ---------- */
   function initVideos() {
-    $$('video.media__el').forEach(function (v) {
+    $$('video.media__el:not([data-group-video]):not([controls])').forEach(function (v) {
       var btn = v.parentNode.querySelector('[data-video-toggle]');
       var userPaused = false;
       if (reduceMotion) { v.removeAttribute('autoplay'); v.pause(); userPaused = true; }
@@ -149,7 +149,8 @@
       var d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + n));
       return d.toISOString().slice(0, 10);
     };
-    var seasonalNow = data.seasonal.filter(function (s) { return s.start <= ymd && (!s.end || ymd <= s.end); });
+    // 日付が確定したものは日付で、未確定のものは menu_active（手動）で出し入れする
+    var seasonalNow = data.seasonal.filter(function (s) { return s.confirmed ? (s.start <= ymd && (!s.end || ymd <= s.end)) : s.active; });
     // 日付が確定していない季節フレーバーは「まもなく」に出さず、期間も表示しない
     var seasonalSoon = data.seasonal.filter(function (s) { return s.confirmed && s.start > ymd && s.start <= addDays(ymd, 21); });
     var all = data.signature.concat(data.seasonal);
@@ -159,7 +160,11 @@
       if (q && codes.indexOf(q) >= 0) return q;
       var saved = store.get('qs-lang');
       if (saved && codes.indexOf(saved) >= 0) return saved;
-      var navs = (navigator.languages || [navigator.language || 'ja']).map(function (l) { return String(l).slice(0, 2).toLowerCase(); });
+      var navs = (navigator.languages || [navigator.language || 'ja']).map(function (l) {
+        l = String(l).toLowerCase();
+        if (/^zh-(tw|hk|mo|hant)/.test(l)) return 'tw';
+        return l.slice(0, 2);
+      });
       for (var i = 0; i < navs.length; i++) if (codes.indexOf(navs[i]) >= 0) return navs[i];
       return 'en';
     };
@@ -167,16 +172,16 @@
 
     var fmtMD = function (iso) {
       var p = iso.split('-').map(Number);
-      try { return new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : lang, { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(p[0], p[1] - 1, p[2]))); }
+      try { return new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : lang === 'tw' ? 'zh-TW' : lang, { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(p[0], p[1] - 1, p[2]))); }
       catch (e) { return p[1] + '/' + p[2]; }
     };
     var periodText = function (it, ui) {
       if (!it.seasonal || !it.confirmed) return '';
       if (it.start > ymd) {
-        return lang === 'ja' || lang === 'zh' ? fmtMD(it.start) + ui.from : ui.from + ' ' + fmtMD(it.start);
+        return /^(ja|zh|tw|ko)$/.test(lang) ? fmtMD(it.start) + ui.from : ui.from + ' ' + fmtMD(it.start);
       }
       if (!it.end) return '';
-      return lang === 'ja' || lang === 'zh' ? fmtMD(it.end) + ui.until : ui.until + ' ' + fmtMD(it.end);
+      return /^(ja|zh|tw|ko)$/.test(lang) ? fmtMD(it.end) + ui.until : ui.until + ' ' + fmtMD(it.end);
     };
     var t = function (it) { return it[lang] || it.en || it.ja; };
 
@@ -194,7 +199,7 @@
 
     var render = function () {
       var ui = data.ui[lang];
-      document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
+      document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang === 'tw' ? 'zh-Hant' : lang;
       document.title = ui.title + "｜Queen'z Spoon";
       $$('[data-ui]').forEach(function (el) { el.textContent = ui[el.getAttribute('data-ui')]; });
       $$('[data-lang]', app).forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === lang)); });
@@ -206,7 +211,7 @@
       if (order && data.prices && data.prices.length) {
         order.innerHTML = '<h2 class="menu-order__title">' + escapeHTML(ui.prices) + '</h2><dl class="menu-prices">' +
           data.prices.map(function (p) { return '<div><dt>' + escapeHTML(p[lang] || p.en || p.ja) + '</dt><dd>' + escapeHTML(p.price) + '</dd></div>'; }).join('') +
-          '</dl><p>' + escapeHTML(ui.order.split(/[。.]\s?/)[0] + (lang === 'ja' || lang === 'zh' ? '。' : '.')) + '</p>';
+          '</dl><p>' + escapeHTML(ui.order.split(/[。.]\s?/)[0] + (/^(ja|zh|tw)$/.test(lang) ? '。' : '.')) + '</p>';
       }
       var sw = $('[data-lang-switch]', app);
       if (sw) sw.setAttribute('aria-label', ui.lang + ' / Language');
@@ -237,7 +242,7 @@
         (tx.catch ? '<p class="sheet__catch">' + escapeHTML(tx.catch) + '</p>' : '') +
         '<p>' + escapeHTML(tx.desc) + '</p>' +
         (it.rich ? '<div class="flavor__meters">' + meter(ui.rich, it.rich) + meter(ui.sweet, it.sweet) + '</div>' : '') +
-        (data.verified ? '<dl class="flavor__spec">' +
+        ((it.seasonal ? it.verified : data.verified) && (tx.ingredients || allergens) ? '<dl class="flavor__spec">' +
         (tx.ingredients ? '<div><dt>' + escapeHTML(ui.ingredients) + '</dt><dd>' + escapeHTML(tx.ingredients) + '</dd></div>' : '') +
         (allergens ? '<div><dt>' + escapeHTML(ui.allergens) + '</dt><dd>' + escapeHTML(allergens) + '</dd></div>' : '') +
         '</dl>' : '<p class="flavor__pending">' + escapeHTML(ui.pending) + '</p>') +
@@ -310,10 +315,10 @@
         var firstBad = null;
         fields.forEach(function (el) { if (!showError(el) && !firstBad) firstBad = el; });
         if (firstBad) { firstBad.focus(); return; }
-        var rows = fields.filter(function (el) { return el.type !== 'checkbox' && el.value.trim(); }).map(function (el) {
+        var rows = fields.filter(function (el) { return el.type === 'checkbox' ? el.id !== 'agree' && el.checked : el.value.trim(); }).map(function (el) {
           var label = $('label[for="' + el.id + '"]', form);
           var name = label ? label.childNodes[0].textContent.trim() : el.name;
-          return { name: name, value: el.value.trim() };
+          return { name: name, value: el.type === 'checkbox' ? 'はい' : el.value.trim() };
         });
         var endpoint = cfg.endpoint;
         var email = cfg.email;
@@ -359,9 +364,27 @@
       box.classList.add('scrolly--on');
       var frames = $$('[data-frame]', box);
       var dots = $$('[data-dot]', box);
+      var toggle = $('[data-scrolly-toggle]', box);
+      var paused = reduceMotion;
+      var current = 0;
+      var playActive = function () {
+        frames.forEach(function (f, i) {
+          var v = $('video', f);
+          if (!v) return;
+          if (i === current && !paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } else v.pause();
+        });
+        if (toggle) {
+          toggle.setAttribute('aria-pressed', String(paused));
+          toggle.setAttribute('aria-label', paused ? '動画を再生' : '動画を一時停止');
+        }
+      };
+      if (toggle) toggle.addEventListener('click', function () { paused = !paused; playActive(); });
+      frames.forEach(function (f) { var v = $('video', f); if (v) { v.removeAttribute('autoplay'); v.pause(); } });
       var set = function (n) {
+        current = n;
         frames.forEach(function (f, i) { f.classList.toggle('is-active', i === n); });
         dots.forEach(function (d, i) { d.classList.toggle('is-active', i === n); });
+        playActive();
       };
       var io = new IntersectionObserver(function (entries) {
         entries.forEach(function (en) {

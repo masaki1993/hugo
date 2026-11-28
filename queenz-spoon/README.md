@@ -18,11 +18,11 @@
 | ニュース | `news/index.html`, `news/*.html` | ④ 季節フレーバーとお知らせ（カテゴリーで絞り込み） |
 | ホテル・レストランの方へ | `wholesale.html` | ⑤ B2B の案内と問い合わせフォーム（マスト） |
 | オンラインショップ | `shop.html` | ⑥ EC への導線（Shopify の URL を入れるまでは「まもなくオープン」） |
-| 店内メニュー（QR 用） | `menu.html` | 日本語・English・中文・Español・Français。QR 専用の軽い画面。注文方法・価格、定番＋季節を一覧 → タップで詳細。外国語のときは「店員に見せる」日本語名カードつき |
+| 店内メニュー（QR 用） | `menu.html` | 日本語・English・简体中文・繁體中文・한국어・Español・Français（端末の言語で自動選択）。QR 専用の軽い画面。注文方法・価格、定番＋季節を一覧 → タップで詳細。外国語のときは「店員に見せる」日本語名カードつき |
 | お問い合わせ | `contact.html` | 一般のお問い合わせ |
 | 撮影リスト（制作チーム用） | `shots.html` | すべての写真・動画の枠と状態。検索エンジンには出しません |
 
-「元ミシュラン」は使っていません。Uber Eats などのデリバリーは、決定どおり HP では扱わず「Instagram でお知らせ」とだけ書いています。
+「元ミシュラン」は使っていません。Uber Eats などのデリバリーは、決定どおり案内そのものは Instagram（ストーリーズのリンク）に任せ、HP ではトップの Instagram 欄で「始めました」と一言ふれるだけにしています。「Instagram でお知らせ」とだけ書いています。
 
 ## 使い方
 
@@ -41,7 +41,9 @@ node tools/make-images.mjs    # OGP 画像とアイコンを作り直す（playw
 2. `content/media.json` の該当する枠（例：`C04`）の `src` にファイル名を入れる。動画は `poster` に静止画も入れる。
 3. `node tools/build.mjs`
 
-その枠を使っているすべてのページが置き換わります。どの枠がどこで使われているかは `shots.html` で確認できます（28枠：撮影済みから選ぶ 6／要撮影 22）。動画には一時停止ボタンがつき、画面外では止まり、「視差効果を減らす」設定の端末では自動再生しません。
+その枠を使っているすべてのページが置き換わります。どの枠がどこで使われているかは `shots.html` で確認できます（28枠：撮影済みから選ぶ 6／要撮影 22）。動画には一時停止ボタンがつきます（工程の全画面スクロールでは、表示中の工程の動画だけが再生され、右下のボタン1つでまとめて止められます）。画面外では止まり、「視差効果を減らす」設定の端末では自動再生しません。
+
+画面いっぱいに使う枠（トップ動画・工程・口当たり・B2B など）は、素材と画面の縦横比が大きく違うとき（縦の素材を PC で、横の素材をスマホで見るとき）は切らずに中央に収め、まわりを同じ素材のぼかしで埋めます。動画のぼかし背景には `poster` の静止画を使うので、動画には `poster` を必ず入れてください。撮影では、被写体を画面の中央に置くと PC・スマホのどちらでもきれいに見えます。
 
 ### ニュース・季節フレーバーを追加する
 `content/news/` に Markdown を1つ追加して `node tools/build.mjs` を実行します。
@@ -51,24 +53,33 @@ node tools/make-images.mjs    # OGP 画像とアイコンを作り直す（playw
 title: 季節のジェラート「いちじく」
 date: 2027-08-01
 category: seasonal        # seasonal（季節のフレーバー）または info（お知らせ）
-shot: N04                 # content/media.json の枠（省略可）
+shot: N01                 # content/media.json の枠（省略可。新しい写真なら media.json に枠を足す）
 excerpt: 一覧に出る短い説明
-# ↓ seasonal のときだけ。店内メニュー（QR）に自動で並びます
-menu_start: 2027-08-01
+menu_start: 2027-08-01    # ここから下は seasonal のときだけ。店内メニュー（QR）に自動で並びます
 menu_end: 2027-08-14
+menu_confirmed: true      # 日付が確定していれば true。false のあいだは日付を出さず、menu_active で出し入れ
+menu_active: true         # menu_confirmed: false のときだけ使う。true でメニューに出す
+details_verified: false   # 原材料・アレルギー物質を店で確認したら true（それまでは「確認中」と表示）
+tone: berry               # 写真枠の色味（milk / pistachio / chestnut / berry / cocoa / matcha / caramel）
 color: #C98B9A            # メニューの色の点
 rich: 4                   # 濃さ 1〜5
 sweet: 3                  # 甘さ 1〜5
 allergens: milk           # milk, egg, nuts, soy（カンマ区切り）
+catch_ja: ひとこと説明
+desc_ja: メニューの詳細に出す説明（省略すると excerpt）
 name_en: Fig
-desc_en: ...              # name_/desc_ は en / zh / es / fr。未記入の言語は英語で表示
+catch_en: One-line catch copy
+desc_en: Description for the menu
 ---
 本文（## 見出し、- 箇条書き、[リンク](../flavors.html)、**太字** が使えます）
 ```
 
-- 店内メニューには、**見た人の端末の日付**で `menu_start`〜`menu_end` の季節フレーバーが並び、3週間以内に始まるものは「まもなく登場」として出ます。HP 本体は「名刺」として変えずに済みます。
+- 行末の `  # …`（# のあとに空白）はコメントとして無視されます。色の `#C98B9A` はそのまま読まれます。この雛形がそのままビルドできることは `tests/check.mjs` で確かめています。
+- メニューに出る日本語名は、タイトルの「」の中（例：「いちじく」）です。
+- 外国語は `name_` / `catch_` / `desc_` に `en`・`zh`（簡体字）・`tw`（繁體字）・`ko`・`es`・`fr` をつけて書きます。書いていない言語は英語で表示します。
+- `menu_confirmed: true` のときは、**見た人の端末の日付**で `menu_start`〜`menu_end` のあいだだけ並び、3週間以内に始まるものは「まもなく登場」と日付つきで出ます。未確定（false）のときは日付を一切出さず、`menu_active` で手動で出し入れします。HP 本体は「名刺」として変えずに済みます。
 - 日付を変えて確認したいときは `menu.html?date=2026-12-20` のように開きます。言語は `?lang=en` で固定できます。
-- 定番フレーバーは `content/flavors.json`（5言語）を直します。原材料とアレルギー物質は、店で確認して `"detailsVerified": true` にするまで、サイトにもメニューにも出さず「確認中です。スタッフにおたずねください」と表示します（食の安全のため）。
+- 定番フレーバーは `content/flavors.json`（7言語）を直します。原材料とアレルギー物質は、店で確認して `"detailsVerified": true` にするまで、サイトにもメニューにも出さず「確認中です。スタッフにおたずねください」と表示します（食の安全のため）。
 - 店内メニューのサイズ・価格は `content/site.json` の `prices` に入れると表になります（空のあいだは「店頭の表示をご覧ください」）。
 
 ### サイトの設定（`content/site.json`）

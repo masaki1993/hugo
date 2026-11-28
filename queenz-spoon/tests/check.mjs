@@ -107,6 +107,21 @@ for (const vp of viewports) {
   await ctx.close();
 }
 
+// ---------- README のニュース雛形がそのまま読めるか ----------
+{
+  const { parseFrontMatter, media: mediaJson } = await import('../tools/build.mjs');
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const block = readme.match(/```markdown\n([\s\S]*?)```/);
+  if (!block) fail('README.md', 'ニュースの雛形が見つかりません');
+  else {
+    const { data } = parseFrontMatter(block[1]);
+    if (data.category !== 'seasonal') fail('README.md', `雛形の category が「${data.category}」と読まれます`);
+    if (data.shot && !mediaJson[data.shot]) fail('README.md', `雛形の shot ${data.shot} が media.json にありません`);
+    if (data.color !== '#C98B9A') fail('README.md', `雛形の color が「${data.color}」と読まれます`);
+    if (data.menu_confirmed !== 'true') fail('README.md', '雛形の menu_confirmed が読めません');
+  }
+}
+
 // ---------- 操作のテスト ----------
 async function scenario(name, vp, fn) {
   const ctx = await browser.newContext({ viewport: vp, locale: 'ja-JP', isMobile: vp.width < 500, hasTouch: vp.width < 500 });
@@ -141,7 +156,7 @@ await scenario('店内メニュー：言語', SP, async (page) => {
   expect(seasonal.includes('和栗'), '販売期間中の和栗が出ません');
   expect(!seasonal.includes('あまおう'), '日付が未確定のあまおうが「まもなく」に出ています');
   expect(!/\d+月\d+日/.test(seasonal), '未確定の販売期間の日付が表示されています');
-  for (const [code, word] of [['en', 'Menu'], ['zh', '菜单'], ['es', 'Carta'], ['fr', 'Carte']]) {
+  for (const [code, word] of [['en', 'Menu'], ['zh', '菜单'], ['tw', '菜單'], ['ko', '메뉴'], ['es', 'Carta'], ['fr', 'Carte']]) {
     await page.click(`[data-lang="${code}"]`);
     expect((await page.locator('h1').textContent()).trim() === word, `${code} に切り替わりません`);
   }
@@ -151,9 +166,18 @@ await scenario('店内メニュー：言語', SP, async (page) => {
   expect((await page.locator('h1').textContent()).trim() === 'Carte', '選んだ言語が保存されません');
   await page.goto(BASE + 'menu.html?date=2026-12-20&lang=en');
   const s2 = await page.locator('[data-list="seasonal"]').textContent();
-  expect(!s2.includes('Waguri') && s2.includes('Amaou'), '12/20 は和栗が終わり、あまおうが出るはずです');
-  await page.goto(BASE + 'menu.html?date=2027-03-01&lang=en');
-  expect((await page.locator('.menu-empty').count()) === 1, '季節フレーバーがない日の案内が出ません');
+  expect(s2.includes('Waguri') && !s2.includes('Amaou'), '日付が未確定のあいだは menu_active で出し入れするはずです');
+});
+
+await scenario('店内メニュー：端末の言語', SP, async (page) => {
+  for (const [loc, word] of [['zh-TW', '菜單'], ['ko-KR', '메뉴'], ['zh-CN', '菜单'], ['de-DE', 'Menu']]) {
+    const ctx2 = await browser.newContext({ locale: loc, viewport: SP });
+    const p2 = await ctx2.newPage();
+    await p2.goto(BASE + 'menu.html');
+    const h = (await p2.locator('h1').textContent()).trim();
+    await ctx2.close();
+    expect(h === word, `${loc} の端末で ${word} になりません（${h}）`);
+  }
 });
 
 await scenario('店内メニュー：詳細', SP, async (page) => {
@@ -220,7 +244,7 @@ try {
 await browser.close();
 server.close();
 
-console.log(`${pages.length} ページ × ${viewports.length} 画面幅、axe ${axeCount} 回、操作シナリオ 5 本`);
+console.log(`${pages.length} ページ × ${viewports.length} 画面幅、axe ${axeCount} 回、操作シナリオ 6 本`);
 if (skipped.length) { console.log(`\n未検査：${skipped.join('、')}。npm install のあと実行してください。`); if (!problems.length) process.exit(2); }
 if (problems.length) {
   console.log(`\n問題 ${problems.length} 件:\n- ` + problems.join('\n- '));
