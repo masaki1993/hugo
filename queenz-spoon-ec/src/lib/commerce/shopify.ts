@@ -43,7 +43,7 @@ function withFlavorStock(set: SetProduct, flavors: Flavor[]): SetProduct {
   return { ...set, available };
 }
 
-type Payload = { cart: SfCart | null; userErrors: { message: string }[]; warnings?: { code: string; message: string }[] };
+type Payload = { cart: SfCart | null; userErrors: { message: string; field?: string[] | null; code?: string | null }[]; warnings?: { code: string; message: string }[] };
 
 async function cartResult(payload: Payload): Promise<CartResult> {
   assertNoUserErrors(payload);
@@ -83,7 +83,7 @@ export const shopifyAdapter: CommerceAdapter = {
     // 確認から追加までの間にカートがなくなった（注文が完了した）ときは、新しいカートを作って入れる
     // （在庫切れなど、ほかの理由のエラーはそのまま知らせる）
     const errs = data.cartLinesAdd.userErrors ?? [];
-    const gone = !data.cartLinesAdd.cart && (errs.length === 0 || errs.some((e) => /cart.*(does not exist|not found)|カートが(存在|見つか)/i.test(e.message)));
+    const gone = !data.cartLinesAdd.cart && (errs.length === 0 || errs.some((e) => (e.field ?? []).includes('cartId') || /cart.*(does not exist|not found)|カート.*(存在しません|見つかりません)/i.test(e.message)));
     if (gone) {
       const created = await storefront<{ cartCreate: Payload }>(Q.CART_CREATE, { input: { lines } });
       return cartResult(created.cartCreate);

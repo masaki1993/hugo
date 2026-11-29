@@ -128,9 +128,9 @@ export function mapCart(c: SfCart, flavorTitles: Record<string, string> = {}): C
     let flavors: CartLine['flavors'] = [];
     if (set?.type === 'choose') {
       const raw = n.attributes.find((a) => a.key === LINE_ATTR.bundleFlavors)?.value;
-      flavors = (parseBundleFlavors(raw) ?? []).map((f) => ({ ...f, title: flavorTitles[f.handle] ?? f.handle }));
+      flavors = (parseBundleFlavors(raw) ?? []).map((f) => ({ ...f, title: Object.hasOwn(flavorTitles, f.handle) ? flavorTitles[f.handle] : f.handle }));
     } else if (set?.fixedFlavors) {
-      flavors = set.fixedFlavors.map((f) => ({ ...f, title: flavorTitles[f.handle] ?? f.handle }));
+      flavors = set.fixedFlavors.map((f) => ({ ...f, title: Object.hasOwn(flavorTitles, f.handle) ? flavorTitles[f.handle] : f.handle }));
     }
     return {
       id: n.id,

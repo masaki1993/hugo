@@ -184,7 +184,9 @@ export function linesFromWebhook(order: WebhookOrder): OrderLine[] {
 
 /** 明細から、セットごとの発送フレーバーをまとめる */
 export function shippedSets(lines: OrderLine[], catalog: Catalog, notes: string[] = []): ShippedSet[] {
-  const title = (h: string) => catalog.flavorTitles[h] ?? h;
+  // ハンドルは外から来る値。'constructor' などがオブジェクトの既定の項目に当たらないよう、自前の項目だけを見る
+  const known = (h: string) => Object.hasOwn(catalog.flavorTitles, h);
+  const title = (h: string) => (known(h) ? catalog.flavorTitles[h] : h);
   const out: ShippedSet[] = [];
   // 1) バンドルを展開した注文：同じ group の構成品をまとめる
   const groups = new Map<string, ShippedSet>();
@@ -201,7 +203,7 @@ export function shippedSets(lines: OrderLine[], catalog: Catalog, notes: string[
     // 展開された構成品も確かめる：取り扱いのあるフレーバーか、個数がセットと合っているか
     const set = catalog.sets[g.variantId];
     const cups = g.flavors.reduce((n, f) => n + f.quantity, 0);
-    const unknown = Object.keys(catalog.flavorTitles).length ? g.flavors.filter((f) => !(f.handle in catalog.flavorTitles)).map((f) => f.title) : [];
+    const unknown = Object.keys(catalog.flavorTitles).length ? g.flavors.filter((f) => !known(f.handle)).map((f) => f.title) : [];
     if (set && cups !== set.size * g.quantity) notes.push(`「${g.line}」の構成品の数（${cups}個）が、セットの個数（${set.size}個 × ${g.quantity}）と合いません`);
     if (unknown.length) notes.push(`「${g.line}」に、フレーバー以外の商品が入っています（${unknown.join('、')}）`);
     out.push(g);
@@ -217,7 +219,7 @@ export function shippedSets(lines: OrderLine[], catalog: Catalog, notes: string[
       if (!flavors) notes.push(`「${l.title}」のフレーバー指定を読めませんでした`);
       // 行の属性は公開トークンから書けるので、個数がセットの大きさと合っているかを確かめる
       const cups = (flavors ?? []).reduce((n, f) => n + (Number.isInteger(f.quantity) && f.quantity > 0 ? f.quantity : NaN), 0);
-      const unknown = (flavors ?? []).filter((f) => !(f.handle in catalog.flavorTitles)).map((f) => f.handle);
+      const unknown = (flavors ?? []).filter((f) => !known(f.handle)).map((f) => f.handle);
       if (flavors && set && cups !== set.size) notes.push(`「${l.title}」のフレーバーの数（${Number.isNaN(cups) ? '不正' : cups}個）が、セットの個数（${set.size}個）と合いません`);
       if (unknown.length && Object.keys(catalog.flavorTitles).length) notes.push(`「${l.title}」に、取り扱いのないフレーバーが入っています（${unknown.join('、')}）`);
     } else if (set?.fixedFlavors) {
@@ -287,7 +289,8 @@ export function planOrderCreatedSafe(...args: Parameters<typeof planOrderCreated
     const [order, , , booked] = args;
     const attrs = Object.fromEntries((order.note_attributes ?? []).map((a) => [a.name, a.value]));
     const gift = attrs[CART_ATTR.gift] === 'true';
-    const shipDate = earliestShipDate(new Date(order.created_at), undefined, booked ?? {});
+    const at = new Date(order.created_at);
+    const shipDate = earliestShipDate(Number.isNaN(at.getTime()) ? new Date() : at, undefined, booked ?? {});
     const note = '注文の内容を自動で読み取れませんでした。フレーバーの指定とお届け日時を確認してください';
     return {
       tags: [...(gift ? ['gift', 'hide-prices'] : []), 'bundle-check', 'delivery-check'],

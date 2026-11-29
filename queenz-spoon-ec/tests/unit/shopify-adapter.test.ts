@@ -187,6 +187,20 @@ describe('選べるセットの展開（Cart Transform の下書き）', () => {
   const line = (id: string, value: string | null, price = '5200.0', size = '6') => ({ id, quantity: 1, bundleFlavors: value === null ? null : { value }, cost: { amountPerQuantity: { amount: price } }, merchandise: { __typename: 'ProductVariant', id: 'v', product: { title: '選べるセット', setSize: { value: size } } } });
   const total = (items: Item[]) => items.reduce((s, i) => s + Number(i.price.adjustment.fixedPricePerUnit.amount) * i.quantity, 0);
 
+  it('null の要素や、オブジェクトの既定の項目名（constructor・__proto__ など）のハンドルでも、落ちずに展開を見送る', async () => {
+    const { run } = await load();
+    const out = run({ cartTransform: { flavors: known }, cart: { lines: [
+      line('n', '[null]'),
+      line('p', '[{"handle":"constructor","quantity":6}]'),
+      line('q', '[{"handle":"__proto__","quantity":6}]'),
+      line('r', '[{"handle":"toString","quantity":6}]'),
+      line('s', '"text"'),
+    ] } });
+    expect(out.operations).toEqual([]);
+    // 一覧そのものが壊れていても落ちない
+    expect(run({ cartTransform: { flavors: { value: '[1,2]' } }, cart: { lines: [line('t', '[{"handle":"0","quantity":6}]')] } }).operations).toEqual([]);
+  });
+
   it('登録済みのフレーバーだけを、一覧のバリアント ID で展開する。個数が合わない・知らない味・壊れた属性は展開しない', async () => {
     const { run } = await load();
     const out = run({ cartTransform: { flavors: known }, cart: { lines: [

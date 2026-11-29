@@ -44,6 +44,7 @@ export function run(input) {
   let known = {};
   try {
     known = JSON.parse(input.cartTransform?.flavors?.value ?? '{}');
+    if (!known || typeof known !== 'object' || Array.isArray(known)) known = {};
   } catch {
     known = {};
   }
@@ -57,7 +58,9 @@ export function run(input) {
       continue;
     }
     if (!Array.isArray(flavors) || !flavors.length) continue;
-    if (flavors.some((f) => typeof f.handle !== 'string' || !known[f.handle] || !Number.isInteger(f.quantity) || f.quantity <= 0)) continue;
+    // 形の合わない要素（null など）や、一覧にないハンドル（'constructor' のような既定の項目名を含む）は展開しない
+    const ok = (f) => !!f && typeof f === 'object' && typeof f.handle === 'string' && Object.prototype.hasOwnProperty.call(known, f.handle) && typeof known[f.handle] === 'string' && Number.isInteger(f.quantity) && f.quantity > 0;
+    if (!flavors.every(ok)) continue;
     const size = Number(line.merchandise.product?.setSize?.value);
     const cups = flavors.reduce((s, f) => s + f.quantity, 0);
     if (!size || cups !== size) continue;

@@ -3,6 +3,9 @@ import { ID_TOKEN_COOKIE, SESSION_COOKIE, accountMode, logoutUrl, openText } fro
 
 export async function POST(req: NextRequest) {
   const origin = process.env.NEXT_PUBLIC_SITE_URL || req.nextUrl.origin;
+  // ほかのサイトに置かれたフォームからのログアウト（いやがらせ）を受け付けない
+  const from = req.headers.get('origin');
+  if (from && from !== req.nextUrl.origin && from !== origin) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   // Shopify 側のログイン状態も終わらせる（デモではそのままマイページへ）
   const shopify = await logoutUrl(openText(req.cookies.get(ID_TOKEN_COOKIE)?.value), `${origin}/account`).catch(() => null);
   const res = NextResponse.redirect(shopify ?? new URL('/account', origin), { status: 303 });

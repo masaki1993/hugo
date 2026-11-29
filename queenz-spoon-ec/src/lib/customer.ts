@@ -283,7 +283,13 @@ export function mapCustomerOrder(o: SfOrder): OrderSummary {
   const attrs = Object.fromEntries(o.customAttributes.map((a) => [a.key, a.value]));
   let shipped: ShippedRecord[] = [];
   try {
-    shipped = o.metafield ? JSON.parse(o.metafield.value) : [];
+    // 管理画面で書き換えられた・形の崩れた値でも、マイページを止めない。形の合う記録だけ使い、なければ Shopify の明細を出す
+    const v: unknown = o.metafield ? JSON.parse(o.metafield.value) : [];
+    shipped = Array.isArray(v)
+      ? v
+          .filter((r): r is ShippedRecord => !!r && typeof r === 'object' && typeof (r as ShippedRecord).line === 'string' && Array.isArray((r as ShippedRecord).flavors))
+          .map((r) => ({ ...r, flavors: r.flavors.filter((x) => !!x && typeof x.handle === 'string' && Number.isInteger(x.quantity)) }))
+      : [];
   } catch {
     shipped = [];
   }

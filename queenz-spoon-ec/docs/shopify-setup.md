@@ -92,7 +92,12 @@ create table webhook_events (event_id text primary key, status text not null def
 
 -- 繁忙期の「1日あたりの出荷上限」のための出荷予定。注文ごとに1行なので、同じ Webhook を何度処理しても件数は増えない
 create table shipments (order_id text primary key, ship_date date not null);
-create view shipments_by_day as select ship_date, count(*)::int as count from shipments group by ship_date;
+create view shipments_by_day with (security_invoker = true) as select ship_date, count(*)::int as count from shipments group by ship_date;
+
+-- 公開用のキー（anon）からは読み書きさせない。行レベルセキュリティを有効にし、ポリシーは作らない
+-- （このアプリはサーバー側で service_role キーを使うので、影響を受けない）
+alter table webhook_events enable row level security;
+alter table shipments enable row level security;
 ```
 記録の掃除（毎日1回）：
 ```sql

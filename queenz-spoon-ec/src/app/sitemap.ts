@@ -9,7 +9,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const sets = await commerce().getSets().catch(() => []);
   const paths = [
     '/', '/flavors', '/guide', '/faq', '/news', '/about', '/contact',
-    '/policies/legal-notice', '/policies/privacy-policy', '/policies/terms-of-service', '/policies/shipping-policy',
+    '/policies/legal-notice', '/policies/privacy-policy', '/policies/terms-of-service', '/policies/shipping-policy', '/policies/refund-policy',
     ...collections.map((c) => `/collections/${c.handle}`),
     ...sets.map((s) => `/products/${s.handle}`),
   ];

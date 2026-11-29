@@ -5,7 +5,8 @@
 // 注文ごとに1行（注文 ID が主キー）で持つので、同じ注文の Webhook を何度処理しても件数は増えない。
 //
 //   create table shipments (order_id text primary key, ship_date date not null);
-//   create view shipments_by_day as select ship_date, count(*)::int as count from shipments group by ship_date;
+//   create view shipments_by_day with (security_invoker = true) as select ship_date, count(*)::int as count from shipments group by ship_date;
+//   alter table shipments enable row level security;   -- 公開用のキーからは読み書きさせない（定義の全体は docs/shopify-setup.md 6章）
 //
 // 上限は「目安」：カートで日付を選んでから注文が確定するまでの間は枠を押さえないので、同時の注文で上限を少し超えることがある。
 // 超えた注文は Webhook が delivery-check タグを付けるので、出荷担当が調整する。

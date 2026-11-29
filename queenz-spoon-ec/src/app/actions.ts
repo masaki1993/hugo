@@ -37,12 +37,17 @@ async function token() {
  * いま使えるカートの ID。Cookie に ID が残っていても、Shopify 側のカートがなくなっていれば（注文が完了した・期限が切れた）undefined。
  * その ID に書き込もうとすると失敗し続けるので、なくなったカートの Cookie は消して、次の追加で新しいカートを作る
  */
-async function liveToken(): Promise<string | undefined> {
+async function liveCart(): Promise<{ t: string; cart: Cart } | null> {
   const t = await token();
-  if (!t) return undefined;
-  if (await commerce().getCart(t)) return t;
+  if (!t) return null;
+  const cart = await commerce().getCart(t);
+  if (cart) return { t, cart };
   (await cookies()).delete(CART_COOKIE);
-  return undefined;
+  return null;
+}
+
+async function liveToken(): Promise<string | undefined> {
+  return (await liveCart())?.t;
 }
 
 async function save(t: string) {
@@ -120,10 +125,10 @@ export async function addSetToCart(input: { handle: string; quantity: number; pu
 export async function updateLineQuantity(lineId: string, quantity: number): Promise<ActionResult> {
   if (!str(lineId, 300) || typeof quantity !== 'number' || !Number.isFinite(quantity)) return BAD;
   if (await busy()) return BUSY;
-  const t = await liveToken();
-  if (!t) return { ok: false, error: 'カートが見つかりません。商品をもう一度カートに入れてください' };
-  const cart = await getCart();
-  const line = cart?.lines.find((l) => l.id === lineId);
+  const live = await liveCart();
+  if (!live) return { ok: false, error: 'カートが見つかりません。商品をもう一度カートに入れてください' };
+  const { t, cart } = live;
+  const line = cart.lines.find((l) => l.id === lineId);
   if (!line) return { ok: false, error: 'カートの商品が見つかりません' };
   const q = Math.max(0, Math.min(10, Math.floor(quantity)));
   if (q > line.quantity && (cart?.totalCups ?? 0) + (line.set?.size ?? 0) * (q - line.quantity) > shippingConfig.maxCupsPerOrder) return { ok: false, error: `1回のご注文は${shippingConfig.maxCupsPerOrder}個までです。分けてご注文ください` };
@@ -195,16 +200,20 @@ export async function saveDelivery(input: DeliveryInput): Promise<ActionResult> 
 }
 
 /** ギフト包装は有料オプション商品（税率10%）。セットの数だけカートに入れる */
-async function syncWrapping(t: string, cart: Cart): Promise<string> {
+async function syncWrappingCart(t: string, cart: Cart): Promise<{ token: string; cart: Cart }> {
   const c = commerce();
   const option = (await c.getOptions()).find((o) => o.handle === 'gift-wrapping');
-  if (!option) return t;
+  if (!option) return { token: t, cart };
   const want = cart.attributes[CART_ATTR.gift] === 'true' && cart.attributes[CART_ATTR.giftWrapping] === 'standard' ? cart.totalQuantity : 0;
   const line = cart.lines.find((l) => l.merchandiseId === option.variantId);
-  if (!line && want > 0) return (await c.addLines(t, [{ merchandiseId: option.variantId, quantity: want }])).token;
-  if (line && want === 0) return (await c.removeLines(t, [line.id])).token;
-  if (line && line.quantity !== want) return (await c.updateLine(t, line.id, want)).token;
-  return t;
+  if (!line && want > 0) return c.addLines(t, [{ merchandiseId: option.variantId, quantity: want }]);
+  if (line && want === 0) return c.removeLines(t, [line.id]);
+  if (line && line.quantity !== want) return c.updateLine(t, line.id, want);
+  return { token: t, cart };
+}
+
+async function syncWrapping(t: string, cart: Cart): Promise<string> {
+  return (await syncWrappingCart(t, cart)).token;
 }
 
 export async function saveGift(sel: GiftSelection): Promise<ActionResult> {
@@ -242,9 +251,9 @@ export async function applyCoupon(code: string): Promise<ActionResult> {
 export async function checkout(input: { delivery: DeliveryInput; gift: GiftSelection }): Promise<ActionResult> {
   if (!input || !input.delivery || !input.gift) return BAD;
   if (await busy()) return BUSY;
-  const t = await liveToken();
-  const cart = t ? await getCart() : null;
-  if (!t || !cart || cart.totalQuantity === 0) return { ok: false, error: 'カートが空です' };
+  const live = await liveCart();
+  if (!live || live.cart.totalQuantity === 0) return { ok: false, error: 'カートが空です' };
+  const { t, cart } = live;
   const dErr = await deliveryError(input.delivery);
   if (dErr) return { ok: false, error: dErr };
   const gErr = validateGift(input.gift);
@@ -254,8 +263,9 @@ export async function checkout(input: { delivery: DeliveryInput; gift: GiftSelec
   if (broken) return { ok: false, error: `「${broken.title}」のフレーバーの指定を読み取れませんでした。お手数ですが、いったん削除して入れ直してください` };
   const stock = await stockError(null, cart.lines.flatMap((l) => l.flavors.map((f) => ({ handle: f.handle, quantity: f.quantity * l.quantity }))));
   if (stock) return { ok: false, error: stock };
-  const res = await commerce().setAttributes(t, { ...deliveryAttributes(input.delivery), ...giftAttributes(input.gift) });
-  let finalToken = await syncWrapping(res.token, res.cart);
+  // ここからは、各操作が返すカートを引き継いで使う（操作のたびにカートを読み直さない。Shopify への往復を減らす）
+  let cur = await commerce().setAttributes(t, { ...deliveryAttributes(input.delivery), ...giftAttributes(input.gift) });
+  cur = await syncWrappingCart(cur.token, cur.cart);
   // ログインしていれば会員とカートを結び付ける（チェックアウトで住所帳が使え、ログインし直さずに済む）。国は日本に固定
   const jar = await cookies();
   let session = openSession(jar.get(SESSION_COOKIE)?.value, { allowExpired: true });
@@ -264,22 +274,23 @@ export async function checkout(input: { delivery: DeliveryInput; gift: GiftSelec
     session = await refreshSession(session);
     if (session) jar.set(SESSION_COOKIE, sealSession(session), { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 30 });
   }
-  finalToken = (await commerce().setBuyer(finalToken, session?.kind === 'shopify' ? (session.accessToken ?? null) : null).catch((e) => {
+  const before = cur;
+  cur = await commerce().setBuyer(cur.token, session?.kind === 'shopify' ? (session.accessToken ?? null) : null).catch((e) => {
     // 結び付けに失敗しても手続きは止めない（ゲストとしてチェックアウトに進む）。原因は残す
     console.error('setBuyer failed', e);
-    return { token: finalToken };
-  })).token;
+    return before;
+  });
   // カートで選んだ都道府県と郵便番号を、チェックアウトの配送先に先に入れておく。失敗しても手続きは止めない（注文後の確認タグで拾う）
   const provinceCode = codeFromPrefecture(input.delivery.prefecture);
   if (provinceCode) {
-    finalToken = (await commerce().setDeliveryAddress(finalToken, { provinceCode, zip: input.delivery.postalCode?.trim() || undefined }).catch((e) => {
+    const prev = cur;
+    cur = await commerce().setDeliveryAddress(cur.token, { provinceCode, zip: input.delivery.postalCode?.trim() || undefined }).catch((e) => {
       console.error('setDeliveryAddress failed', e);
-      return { token: finalToken };
-    })).token;
+      return prev;
+    });
   }
-  await save(finalToken);
-  const final = finalToken === res.token ? res.cart : await commerce().getCart(finalToken);
-  redirect((final ?? res.cart).checkoutUrl);
+  await save(cur.token);
+  redirect(cur.cart.checkoutUrl);
 }
 
 /** 過去の注文からもう一度買う（本人の注文だけ） */

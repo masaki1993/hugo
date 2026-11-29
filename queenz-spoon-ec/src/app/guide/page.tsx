@@ -39,19 +39,20 @@ export default function Guide() {
             <h2>送料</h2>
             <p>冷凍便（クール料金込み・税込）の送料です。カートで都道府県を選ぶと、目安が表示されます。</p>
             <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="送料の表（横にスクロールできます）">
-              <table className="w-full min-w-[420px] border-collapse text-left">
+              <table className="w-full border-collapse text-left text-sm sm:text-base">
                 <caption className="sr-only">地域と個数ごとの送料</caption>
                 <thead><tr className="border-b border-ink"><th scope="col" className="py-2 pr-3">地域</th>{shipping.boxes.map((b) => <th key={b.id} scope="col" className="py-2 pr-3">{b.maxItems}個まで</th>)}</tr></thead>
                 <tbody>
                   {Object.keys(fees).map((r) => (
                     <tr key={r} className="border-b border-line">
-                      <th scope="row" className="py-2 pr-3 font-normal">{REGION_LABEL[r]}<span className="note block">{PREFECTURES.filter((p) => p.region === r).map((p) => p.name).join('・')}</span></th>
+                      <th scope="row" className="py-2 pr-3 font-normal">{REGION_LABEL[r]}<span className="note block max-w-[11em] sm:max-w-none">{PREFECTURES.filter((p) => p.region === r).map((p) => p.name).join('・')}</span></th>
                       {shipping.boxes.map((b) => <td key={b.id} className="py-2 pr-3 align-top">{yen(fees[r][b.id])}</td>)}
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+            <p className="note">{shipping.boxes[shipping.boxes.length - 1].maxItems}個を超えるご注文は、箱を分けてお届けします（送料は箱ごとの合計。カートに目安が出ます）。1回のご注文は{shipping.maxCupsPerOrder}個までです。</p>
           </section>
           <section id="delivery" className="scroll-mt-44">
             <h2>配送について</h2>

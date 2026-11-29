@@ -53,6 +53,18 @@ describe('Storefront API の応答の変換', () => {
     expect(cart.attributes.gift).toBe('true');
     expect(cart.totalQuantity).toBe(1);
   });
+  it('会員の注文：発送フレーバーの記録の形が崩れていても落ちず、Shopify の明細を出す', () => {
+    for (const bad of ['{"a":1}', '[{"line":"x"}]', '[null]', '"str"', 'not json', '[{"line":"x","flavors":[null,{"handle":"milk","quantity":"6"}]}]']) {
+      const o = mapCustomerOrder({
+        id: 'gid://shopify/Order/8', name: '#1008', processedAt: '2027-01-01T00:00:00Z', financialStatus: 'PAID', totalPrice: { amount: '4800.0' },
+        fulfillments: { nodes: [] }, shippingAddress: null, customAttributes: [], metafield: { value: bad },
+        lineItems: { nodes: [{ title: '季節のおまかせ6個セット', quantity: 1, variantId: 'v1', customAttributes: [], group: null }] },
+      } as Parameters<typeof mapCustomerOrder>[0]);
+      expect(o.name, bad).toBe('#1008');
+      expect(o.lines.length, bad).toBeGreaterThan(0);
+    }
+  });
+
   it('会員の注文：発送フレーバーの記録（注文時点の名前つき）をセットごとの明細にする。状態は日本語で出す', () => {
     const o = mapCustomerOrder({
       id: 'gid://shopify/Order/9', name: '#1009', processedAt: '2027-01-01T00:00:00Z', financialStatus: 'PAID', totalPrice: { amount: '6400.0' },

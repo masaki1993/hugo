@@ -34,7 +34,8 @@ export default async function ProductPage({ params }: { params: Promise<{ handle
     : SHOTS.map((label, i) => ({ tone: (['milk', 'store', 'caramel'] as const)[i - 1] ?? set.tone, alt: `${set.title}：${label}`, label }));
   // このセットに入るフレーバー（選べるセットは、選べる味の一覧）
   const included = set.type === 'omakase' ? (set.fixedFlavors ?? []).map((ff) => ({ flavor: flavors.find((f) => f.handle === ff.handle), quantity: ff.quantity })).filter((x) => x.flavor) : flavors.map((f) => ({ flavor: f, quantity: 0 }));
-  const volume = flavors[0]?.volume ?? '';
+  // 内容量は、このセットに入るフレーバーのもの（全部同じならその値、違えば併記）
+  const volume = [...new Set(included.map((x) => x.flavor!.volume).filter(Boolean))].join('／');
   // 検索結果に価格と在庫を出すための構造化データ（Product）
   const jsonLd = {
     '@context': 'https://schema.org',

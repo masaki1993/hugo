@@ -101,7 +101,7 @@ export const CART_FRAGMENT = `
 `;
 
 // warnings：在庫切れ・在庫不足のとき、Shopify はエラーにせず、行を外す／数を減らして warnings で知らせる
-const CART_PAYLOAD = `cart { ...CartFields } userErrors { field message } warnings { code message }`;
+const CART_PAYLOAD = `cart { ...CartFields } userErrors { field message code } warnings { code message }`;
 
 export const CART_QUERY = `${CART_PRODUCT_FRAGMENT} ${CART_FRAGMENT}
   query Cart($id: ID!) @inContext(country: JP, language: JA) { cart(id: $id) { ...CartFields } }`;

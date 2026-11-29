@@ -204,6 +204,14 @@ describe('Webhook：形の崩れた値でも止まらない（公開トークン
     }
   });
 
+  it('オブジェクトの既定の項目名（constructor など）をハンドルに書いても、取り扱いのあるフレーバーとは見なさない', () => {
+    for (const h of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+      const plan = planOrderCreated(base(JSON.stringify([{ handle: h, quantity: 6 }])), cat);
+      expect(plan.tags, h).toContain('bundle-check');
+      expect(plan.notes.join(' '), h).toContain('取り扱いのないフレーバー');
+    }
+  });
+
   it('delivery_date が日付の形でないとき、例外にせず delivery-check を付け、出荷予定日はいちばん早い日にする', () => {
     for (const bad of ['2027/02/10', 'abc', '2027-13-45', '2027-02-10T00:00:00Z', '2027-02-30']) {
       const plan = planOrderCreated(base('[{"handle":"milk","quantity":6}]', bad), cat);

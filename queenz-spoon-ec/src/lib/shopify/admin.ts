@@ -54,7 +54,8 @@ function assertOk(errors: { message: string }[]) {
   if (errors.length) throw new Error(errors.map((e) => e.message).join(' / '));
 }
 
-const itemId: Record<string, string> = {};
+// ハンドル → 在庫 ID（Map：'constructor' などの名前が既定の項目に当たらない）
+const itemId = new Map<string, string>();
 
 export const adminActions: AdminActions = {
   async getOrderRecord(orderGid) {
@@ -99,15 +100,15 @@ export const adminActions: AdminActions = {
     const locationId = process.env.SHOPIFY_LOCATION_ID;
     if (!locationId) throw new Error('SHOPIFY_LOCATION_ID がありません（在庫を減らすロケーション）');
     // フレーバーの在庫 ID は変わらないので覚えておく（注文のたびに商品を引き直さない）
-    const unknown = changes.filter((c) => !itemId[c.handle]);
+    const unknown = changes.filter((c) => !itemId.has(c.handle));
     if (unknown.length) {
       const d = await admin<{ products: { nodes: { handle: string; variants: { nodes: { inventoryItem: { id: string } }[] } }[] } }>(
         `query($q: String!) { products(first: 100, query: $q) { nodes { handle variants(first: 1) { nodes { inventoryItem { id } } } } } }`,
         { q: unknown.map((c) => `handle:${c.handle}`).join(' OR ') },
       );
-      for (const p of d.products.nodes) if (p.variants.nodes[0]) itemId[p.handle] = p.variants.nodes[0].inventoryItem.id;
+      for (const p of d.products.nodes) if (p.variants.nodes[0]) itemId.set(p.handle, p.variants.nodes[0].inventoryItem.id);
     }
-    const missing = changes.filter((c) => !itemId[c.handle]).map((c) => c.handle);
+    const missing = changes.filter((c) => !itemId.has(c.handle)).map((c) => c.handle);
     if (missing.length) throw new Error(`在庫を減らす商品が見つかりません: ${missing.join(', ')}`);
     // 2026-04 以降の版では、冪等キー（@idempotent）が必須。同じ注文・同じ向きの調整は同じキーになるので、Webhook が再送されても二重には減らない。
     // changeFromQuantity は必ず渡す項目（null なら、いまの在庫数との照合をしない）
@@ -115,7 +116,7 @@ export const adminActions: AdminActions = {
     const r = await admin<{ inventoryAdjustQuantities: { userErrors: { message: string }[] } }>(
       `mutation($input: InventoryAdjustQuantitiesInput!, $idempotencyKey: String!) { inventoryAdjustQuantities(input: $input) @idempotent(key: $idempotencyKey) { userErrors { message } } }`,
       {
-        input: { name: 'available', reason: 'correction', referenceDocumentUri: `gid://queenz-spoon-ec/Webhook/${encodeURIComponent(reason)}`, changes: changes.map((c) => ({ inventoryItemId: itemId[c.handle], locationId, delta: c.delta, changeFromQuantity: null })) },
+        input: { name: 'available', reason: 'correction', referenceDocumentUri: `gid://queenz-spoon-ec/Webhook/${encodeURIComponent(reason)}`, changes: changes.map((c) => ({ inventoryItemId: itemId.get(c.handle), locationId, delta: c.delta, changeFromQuantity: null })) },
         idempotencyKey,
       },
     );
