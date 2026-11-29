@@ -279,3 +279,11 @@ test('カートに入れても、ほかの人に配る作り置きのページ�
   await expect(page.getByTestId('subtotal')).toHaveText('¥9,600');
   for (const p of paths) expect((await request.get(p)).headers()['x-nextjs-cache'], p).toBe('HIT');
 });
+
+test('ないページは 404 を返す（商品・コレクション・ポリシー。constructor のような名前でもエラーにしない）', async ({ request }) => {
+  for (const p of ['/products/nope', '/collections/nope', '/policies/nope', '/policies/constructor', '/policies/__proto__', '/policies/toString', '/nope']) {
+    expect((await request.get(p)).status(), p).toBe(404);
+  }
+  expect((await request.get('/products/omakase-6')).status()).toBe(200);
+  expect((await request.get('/policies/refund-policy')).status()).toBe(200);
+});

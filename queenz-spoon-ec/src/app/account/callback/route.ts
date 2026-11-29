@@ -1,10 +1,11 @@
+import { siteOrigin } from '@/lib/site';
 import { NextResponse, type NextRequest } from 'next/server';
 import { ID_TOKEN_COOKIE, PKCE_COOKIE, SESSION_COOKIE, exchangeCode, nonceMatches, sealSession, sealText } from '@/lib/customer';
 
 const cookie = { httpOnly: true, secure: true, sameSite: 'lax' as const, path: '/' };
 
 export async function GET(req: NextRequest) {
-  const origin = process.env.NEXT_PUBLIC_SITE_URL || req.nextUrl.origin;
+  const origin = siteOrigin(req.nextUrl.origin);
   const fail = () => {
     const r = NextResponse.redirect(new URL('/account?error=login', origin));
     r.cookies.set(PKCE_COOKIE, '', { path: '/account', maxAge: 0 });

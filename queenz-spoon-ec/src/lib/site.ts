@@ -8,3 +8,12 @@ export const site = {
   instagramUrl: process.env.NEXT_PUBLIC_INSTAGRAM_URL || '',
   contactEmail: process.env.NEXT_PUBLIC_CONTACT_EMAIL || '',
 };
+
+/**
+ * ログインの戻り先などに使う、このサイトのオリジン（末尾のスラッシュなし）。
+ * NEXT_PUBLIC_SITE_URL に「https://shop.example/」のように末尾のスラッシュが付いていても、
+ * 戻り先が「//account/callback」になって登録した URL と食い違わないようにそろえる
+ */
+export function siteOrigin(fallback: string): string {
+  return (process.env.NEXT_PUBLIC_SITE_URL || fallback).replace(/\/+$/, '');
+}

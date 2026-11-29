@@ -1,8 +1,9 @@
+import { siteOrigin } from '@/lib/site';
 import { NextResponse, type NextRequest } from 'next/server';
 import { ID_TOKEN_COOKIE, SESSION_COOKIE, accountMode, logoutUrl, openText } from '@/lib/customer';
 
 export async function POST(req: NextRequest) {
-  const origin = process.env.NEXT_PUBLIC_SITE_URL || req.nextUrl.origin;
+  const origin = siteOrigin(req.nextUrl.origin);
   // ほかのサイトに置かれたフォームからのログアウト（いやがらせ）を受け付けない
   const from = req.headers.get('origin');
   if (from && from !== req.nextUrl.origin && from !== origin) return NextResponse.json({ error: 'forbidden' }, { status: 403 });

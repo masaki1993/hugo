@@ -37,7 +37,7 @@ Customer Account API のコールバック URL・ログアウト後の URL・Jav
 
 **はじめに（ここを忘れると、ストアに何も出ない）**
 - フレーバー・セット・ギフト包装の**すべての商品を、販売チャネル「Headless」に公開する**（商品 → 販売チャネルとアプリ → Headless にチェック）。公開していない商品は Storefront API から見えない
-- Headless チャネルの Storefront API の権限：`unauthenticated_read_product_listings`（商品）、`unauthenticated_read_product_inventory`（在庫数）、`unauthenticated_write_checkouts`・`unauthenticated_read_checkouts`（カートとチェックアウト）、`unauthenticated_read_metaobjects`（お知らせ）、`unauthenticated_read_content`（ポリシー）［権限の名前は Phase 0 で画面と照らす］
+- Headless チャネルの Storefront API の権限：`unauthenticated_read_product_listings`（商品）、`unauthenticated_read_product_tags`（商品タグ。フレーバー・セットの見分けと一覧の取得に使うので必須）、`unauthenticated_read_product_inventory`（在庫数）、`unauthenticated_write_checkouts`・`unauthenticated_read_checkouts`（カートとチェックアウト）、`unauthenticated_read_metaobjects`（お知らせ）、`unauthenticated_read_content`（ポリシー）［権限の名前は Phase 0 で画面と照らす］
 - メタオブジェクト `news_article` の定義で、「Storefront API でのアクセス」を有効にする
 
 ### フレーバー（在庫管理の単位）
@@ -61,6 +61,7 @@ Customer Account API のコールバック URL・ログアウト後の URL・Jav
 ### セット（バンドル）
 - タグ：`set`
 - **セットの商品そのものは「在庫を追跡する」を外す**（または「在庫切れでも販売を続ける」にする）。在庫はフレーバーで管理する。セットの在庫が 0 だと、フレーバーに在庫があっても「Sold out」になる（Shopify Bundles・Cart Transform で構成品の在庫に連動させる場合は、その設定に従う）
+- **セットのメタフィールドも、各定義で「Storefront API でのアクセス」を「読み取り」にする**（`set_type`・`set_size`・`fixed_flavors`・`sort_order`・`tone`）。読めないと、すべてのセットが「Sold out」と表示される（困ったとき：全部のセットが Sold out → まずここを確認。サーバーのログに「セット「…」のメタフィールドを確認してください」と出る）
 - 商品メタフィールド：`sort_order`（整数。「おすすめ順」とトップでの並び。小さいほど先。空なら後ろ）、`set_type`（`choose` / `omakase`）、`set_size`（6・12 など）、`fixed_flavors`（おまかせの中身。JSON：`[{"handle":"milk","quantity":2}]`）
 - 分類用のタグ：`6cups` / `12cups` / `18cups` / `omakase` / `choose` / `classic` / `gift` / `limited`（`content/collections.json` と対応）
 - **選べるセット**：カートの行属性 `_bundle_flavors` を Cart Transform（`extensions/cart-transform/`・下書き）で構成品に展開し、フレーバー単位で在庫を引き当てる［要検証：プランと Functions の可否］

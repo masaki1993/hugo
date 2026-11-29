@@ -109,6 +109,8 @@ export interface WebhookOrder {
   id: number;
   admin_graphql_api_id: string;
   created_at: string;
+  /** 作成の通知が、キャンセルのあとに届くことがある。入っていれば、在庫と出荷件数は動かさない */
+  cancelled_at?: string | null;
   note_attributes?: { name: string; value: string }[];
   /** province は言語設定で "Tōkyō" などになるため使わない。province_code（"JP-13"）で判定する */
   shipping_address?: { province?: string; province_code?: string; zip?: string } | null;
@@ -257,7 +259,8 @@ export function planOrderCreated(order: WebhookOrder, catalog: Catalog = { sets:
   if (plan.shipped.length) plan.metafields.push({ namespace: 'custom', key: 'shipped_flavors', type: 'json', value: JSON.stringify(plan.shipped) });
   const totals = new Map<string, number>();
   for (const s of plan.shipped) if (!s.skipInventory) for (const f of s.flavors) totals.set(f.handle, (totals.get(f.handle) ?? 0) + f.quantity);
-  plan.inventory = [...totals.entries()].map(([handle, q]) => ({ handle, delta: -q }));
+  // すでにキャンセルされた注文（通知の順番が前後した）では、在庫を減らさない（キャンセルの通知は、減らした印がなければ戻さないので、減ったままになるのを防ぐ）
+  plan.inventory = order.cancelled_at ? [] : [...totals.entries()].map(([handle, q]) => ({ handle, delta: -q }));
 
   // 配送指定の再確認（チェックアウトで住所を変えた場合など）
   const pref = attrs[CART_ATTR.deliveryPrefecture];

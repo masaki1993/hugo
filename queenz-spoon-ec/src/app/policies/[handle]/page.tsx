@@ -20,7 +20,8 @@ const POLICIES: Record<string, { title: string; field?: string; adminType?: 'LEG
 };
 
 export async function generateMetadata({ params }: { params: Promise<{ handle: string }> }): Promise<Metadata> {
-  const p = POLICIES[(await params).handle];
+  const { handle } = await params;
+  const p = Object.hasOwn(POLICIES, handle) ? POLICIES[handle] : undefined;
   return p ? { title: p.title } : {};
 }
 
@@ -38,7 +39,8 @@ const DRAFT: Record<string, string[]> = {
 
 export default async function Policy({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
-  const p = POLICIES[handle];
+  // 一覧にあるハンドルだけ（'constructor' などの既定の項目名を、ポリシーとして扱わない）
+  const p = Object.hasOwn(POLICIES, handle) ? POLICIES[handle] : undefined;
   if (!p) notFound();
   let body: string | null = null;
   try {
@@ -62,7 +64,7 @@ export default async function Policy({ params }: { params: Promise<{ handle: str
       ) : (
         <div className="mt-8 text-sm">
           <p className="tag tag-rose">下書き：Shopify の管理画面（設定 → ポリシー）で本文を登録すると、ここに表示されます</p>
-          <ul className="mt-6 list-disc space-y-1 pl-5">{DRAFT[handle].map((d) => <li key={d}>{d}</li>)}</ul>
+          <ul className="mt-6 list-disc space-y-1 pl-5">{(DRAFT[handle] ?? []).map((d) => <li key={d}>{d}</li>)}</ul>
         </div>
       )}
     </div>

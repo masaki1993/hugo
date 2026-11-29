@@ -56,7 +56,7 @@ npm run typecheck
 | 5 コンテンツ管理（お知らせをメタオブジェクトで） | ✅ お知らせは実装済み（登録がなければリポジトリの内容）。よくある質問・スライド・休業日は定義と移行の順番を文書化 | `src/lib/content.ts`, docs/shopify-setup.md 8章 |
 | 7 セキュリティ：応答ヘッダー（CSP・HSTS・フレーム禁止など）、Server Actions の引数の検査、操作の回数制限、プライベートトークン＋買い物客の IP | ✅ | `next.config.ts`, `src/app/actions.ts`, `src/lib/request.ts`, `src/lib/shopify/storefront.ts` |
 | 7 表示速度・SEO：トップ・商品・案内ページは作り置きして配信（商品は60秒／Webhook で更新）、画像は CDN で幅ごとに縮小、サイトマップ・robots・商品の構造化データ、エラー画面 | ✅ | `src/components/HeaderLive.tsx`, `src/components/Media.tsx`, `src/app/sitemap.ts`, `src/app/error.tsx` |
-| 9 自動テスト | ✅ ユニット113件・E2E 86件（定期便を除く）＋開発ストア用の2件（ふだんはスキップ） | `tests/` |
+| 9 自動テスト | ✅ ユニット115件・E2E 88件（定期便を除く）＋開発ストア用の2件（ふだんはスキップ） | `tests/` |
 
 ## 自動テスト（仕様 9章）
 
@@ -74,6 +74,8 @@ npm run typecheck
 | 在庫切れのフレーバーを買えない | E2E「選べるセット」・ユニット |
 | スマホで表示が崩れない | E2E `layout.spec.ts`（16画面＋商品の入ったカート・チェックアウトへの引き渡し・マイページ・注文の詳細 × スマホ・PC：横はみ出し・axe・JS エラー。`SHOTS_DIR` を指定するとスクリーンショットを保存）と `visual.spec.ts`（トップ・商品・選べるセット・コレクション・ご利用ガイド・商品の入ったカートのスクリーンショットを、スマホと PC で基準の画像と比較。許す差は 0.5%） |
 | 開発ストア＋テスト決済での確認 | `tests/e2e/store.spec.ts`（`E2E_STORE=1` のときだけ実行。手順は docs/shopify-setup.md 7章。注文の中身は `tools/verify-order.mjs` で確認） |
+| ロット単位の賞味期限の管理（仕様 5章・任意） | アイスクリーム類は期限表示を省略できるため、ストアでは持たない。製造ロットは出荷側の記録で管理する |
+| スタッフの操作履歴（仕様 5章） | Shopify の注文タイムラインとスタッフのアクティビティログを使う（自前では持たない）。Webhook が付けた確認事項は `custom.staff_notes` に残る |
 | 定期便・月別構成 | 対象外 |
 
 ## フォルダ

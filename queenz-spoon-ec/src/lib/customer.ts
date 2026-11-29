@@ -3,6 +3,7 @@
 // - デモモード：サンプルの会員2人から選んでログインする
 // 注文は「ログインしている本人のトークン」でしか取得しないので、他の人の注文や住所は見られない。
 
+import { siteOrigin } from './site';
 import { parseBundleFlavors } from './bundle';
 import { apiVersion } from './shopify/version';
 import crypto from 'node:crypto';
@@ -169,7 +170,7 @@ interface TokenResponse {
 
 async function tokenRequest(params: Record<string, string>): Promise<TokenResponse> {
   const d = await discovery();
-  const origin = process.env.NEXT_PUBLIC_SITE_URL || '';
+  const origin = siteOrigin('');
   const res = await fetch(d.token_endpoint, {
     method: 'POST',
     // 公開クライアント（PKCE）。Shopify はトークンの要求に Origin と User-Agent を求めることがある

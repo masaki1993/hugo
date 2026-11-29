@@ -96,7 +96,7 @@ export async function POST(req: Request) {
       const plan = planOrderCreatedSafe(order, catalog, lines?.length ? lines : undefined, booked);
       await applyPlan(order.admin_graphql_api_id, plan, adminActions);
       // 繁忙期の出荷上限のために、出荷日ごとの件数を数える（Supabase があるときだけ）
-      await recordShipment(order.admin_graphql_api_id, plan.shipDate).catch((e) => console.error('recordShipment failed', e));
+      if (!order.cancelled_at) await recordShipment(order.admin_graphql_api_id, plan.shipDate).catch((e) => console.error('recordShipment failed', e));
       await store.done(eventKey);
       return NextResponse.json({ ok: true, tags: plan.tags, shipDate: plan.shipDate });
     } catch (e) {

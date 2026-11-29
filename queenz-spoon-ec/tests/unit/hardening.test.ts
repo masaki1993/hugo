@@ -296,3 +296,31 @@ describe('並び順・お知らせのリンク・再注文の待ち', () => {
     expect(o.recordPending).toBe(true);
   });
 });
+
+describe('サイトの URL と通知の順番', () => {
+  it('NEXT_PUBLIC_SITE_URL の末尾にスラッシュが付いていても、ログインの戻り先は登録した URL と同じ形になる', async () => {
+    const { GET } = await import('@/app/account/login/route');
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () => new Response(JSON.stringify({ authorization_endpoint: 'https://shopify.com/authentication/1/oauth/authorize', token_endpoint: 'https://t', end_session_endpoint: 'https://e' }))) as typeof fetch;
+    Object.assign(process.env, { SHOPIFY_STORE_DOMAIN: 'x.myshopify.com', SHOPIFY_STOREFRONT_TOKEN: 'public', SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID: 'cid', SHOPIFY_SHOP_ID: '1', NEXT_PUBLIC_SITE_URL: 'https://shop.example/' });
+    try {
+      const res = await GET(new Request('https://internal.example/account/login'));
+      const to = new URL(res.headers.get('location')!);
+      expect(to.searchParams.get('redirect_uri')).toBe('https://shop.example/account/callback');
+    } finally {
+      globalThis.fetch = realFetch;
+      for (const k of ['SHOPIFY_STORE_DOMAIN', 'SHOPIFY_STOREFRONT_TOKEN', 'SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID', 'SHOPIFY_SHOP_ID', 'NEXT_PUBLIC_SITE_URL']) delete process.env[k];
+    }
+  });
+
+  it('キャンセルのあとに届いた注文作成の通知では、在庫を減らさない', async () => {
+    const { planOrderCreated } = await import('@/lib/webhook');
+    const order = {
+      id: 3, admin_graphql_api_id: 'gid://shopify/Order/3', created_at: '2027-02-01T10:00:00+09:00', note_attributes: [], shipping_address: null,
+      line_items: [{ title: '選べる6個セット', quantity: 1, variant_id: 8101, properties: [{ name: '_bundle_flavors', value: '[{"handle":"milk","quantity":6}]' }] }],
+    };
+    const cat = { sets: { 'gid://shopify/ProductVariant/8101': { size: 6 } }, flavorTitles: { milk: 'クイーンズミルク' } };
+    expect(planOrderCreated(order, cat).inventory).toEqual([{ handle: 'milk', delta: -6 }]);
+    expect(planOrderCreated({ ...order, cancelled_at: '2027-02-01T10:05:00+09:00' }, cat).inventory).toEqual([]);
+  });
+});
