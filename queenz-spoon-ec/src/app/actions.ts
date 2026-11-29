@@ -4,7 +4,6 @@
 
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { revalidatePath } from 'next/cache';
 import { commerce } from '@/lib/commerce';
 import { CART_ATTR, LINE_ATTR } from '@/lib/attributes';
 import { normalizePicks, omakaseAvailable, validatePicks, type Pick } from '@/lib/bundle';
@@ -52,7 +51,8 @@ async function liveToken(): Promise<string | undefined> {
 
 async function save(t: string) {
   (await cookies()).set(CART_COOKIE, t, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 60 * 24 * 14 });
-  revalidatePath('/', 'layout');
+  // ここで revalidatePath はしない。カートの操作のたびに全ページの作り置き（キャッシュ）を捨てることになるため。
+  // カートのページは毎回サーバーで作り、ヘッダーの点数は /api/cart から読むので、キャッシュを捨てる必要がない
 }
 
 /**
@@ -200,10 +200,18 @@ export async function saveDelivery(input: DeliveryInput): Promise<ActionResult> 
 }
 
 /** ギフト包装は有料オプション商品（税率10%）。セットの数だけカートに入れる */
+class WrappingUnavailable extends Error {}
+const WRAP_ERROR: ActionResult = { ok: false, error: 'ただいまギフト包装を承れません。包装を「なし」にしてお進みいただくか、お問い合わせください' };
+
 async function syncWrappingCart(t: string, cart: Cart): Promise<{ token: string; cart: Cart }> {
   const c = commerce();
   const option = (await c.getOptions()).find((o) => o.handle === 'gift-wrapping');
-  if (!option) return { token: t, cart };
+  const requested = cart.attributes[CART_ATTR.gift] === 'true' && cart.attributes[CART_ATTR.giftWrapping] === 'standard';
+  if (!option) {
+    // 包装を頼まれているのに、包装の商品が見つからない（未登録・非公開）。無料で通さず、設定の不備として止める
+    if (requested) throw new WrappingUnavailable();
+    return { token: t, cart };
+  }
   const want = cart.attributes[CART_ATTR.gift] === 'true' && cart.attributes[CART_ATTR.giftWrapping] === 'standard' ? cart.totalQuantity : 0;
   const line = cart.lines.find((l) => l.merchandiseId === option.variantId);
   if (!line && want > 0) return c.addLines(t, [{ merchandiseId: option.variantId, quantity: want }]);
@@ -212,8 +220,15 @@ async function syncWrappingCart(t: string, cart: Cart): Promise<{ token: string;
   return { token: t, cart };
 }
 
+/** 商品の追加・数量の変更のあとに使う。包装の商品が見つからなくても、その操作自体は止めない（ギフトの保存と購入手続きで止める） */
 async function syncWrapping(t: string, cart: Cart): Promise<string> {
-  return (await syncWrappingCart(t, cart)).token;
+  try {
+    return (await syncWrappingCart(t, cart)).token;
+  } catch (e) {
+    if (!(e instanceof WrappingUnavailable)) throw e;
+    console.error('ギフト包装の商品（ハンドル gift-wrapping、タグ option）が見つかりません。Shopify の商品と販売チャネルを確認してください');
+    return t;
+  }
 }
 
 export async function saveGift(sel: GiftSelection): Promise<ActionResult> {
@@ -223,7 +238,14 @@ export async function saveGift(sel: GiftSelection): Promise<ActionResult> {
   const err = validateGift(sel);
   if (err) return { ok: false, error: err };
   const res = await commerce().setAttributes(t, giftAttributes(sel));
-  await save(await syncWrapping(res.token, res.cart));
+  try {
+    await save((await syncWrappingCart(res.token, res.cart)).token);
+  } catch (e) {
+    if (!(e instanceof WrappingUnavailable)) throw e;
+    console.error('ギフト包装の商品（ハンドル gift-wrapping、タグ option）が見つかりません');
+    await save(res.token);
+    return WRAP_ERROR;
+  }
   return { ok: true };
 }
 
@@ -265,7 +287,14 @@ export async function checkout(input: { delivery: DeliveryInput; gift: GiftSelec
   if (stock) return { ok: false, error: stock };
   // ここからは、各操作が返すカートを引き継いで使う（操作のたびにカートを読み直さない。Shopify への往復を減らす）
   let cur = await commerce().setAttributes(t, { ...deliveryAttributes(input.delivery), ...giftAttributes(input.gift) });
-  cur = await syncWrappingCart(cur.token, cur.cart);
+  try {
+    cur = await syncWrappingCart(cur.token, cur.cart);
+  } catch (e) {
+    if (!(e instanceof WrappingUnavailable)) throw e;
+    console.error('ギフト包装の商品（ハンドル gift-wrapping、タグ option）が見つかりません');
+    await save(cur.token);
+    return WRAP_ERROR;
+  }
   // ログインしていれば会員とカートを結び付ける（チェックアウトで住所帳が使え、ログインし直さずに済む）。国は日本に固定
   const jar = await cookies();
   let session = openSession(jar.get(SESSION_COOKIE)?.value, { allowExpired: true });

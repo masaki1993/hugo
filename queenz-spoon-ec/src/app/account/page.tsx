@@ -71,7 +71,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
                     <span className="font-bold">{o.name}</span>
                     <span className="note">{new Date(o.processedAt).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' })}</span>
                   </div>
-                  <p className="mt-1 text-sm">{o.lines.filter((l) => l.flavors.length).map((l) => l.title).join('、')}</p>
+                  <p className="mt-1 text-sm">{(o.lines.some((l) => l.flavors.length) ? o.lines.filter((l) => l.flavors.length) : o.lines).map((l) => l.title).join('、')}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <span className="tag">{o.fulfillmentStatus}</span>
                     {o.isGift && <span className="tag tag-rose">ギフト</span>}

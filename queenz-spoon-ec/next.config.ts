@@ -2,6 +2,8 @@ import type { NextConfig } from 'next';
 
 // セキュリティヘッダー。チェックアウトと会員ログインは Shopify の画面へ移るので、フォームの送り先と画像の読み込み元だけ外部を許す。
 const shop = process.env.SHOPIFY_STORE_DOMAIN;
+// 顧客アカウントやチェックアウトに独自ドメインを使う場合は、ここに足す（空白区切り。例：https://account.example.com）
+const extraFormHosts = (process.env.CSP_FORM_ACTION_HOSTS || '').split(/\s+/).filter((h) => /^https:\/\/[a-z0-9.-]+$/i.test(h));
 const dev = process.env.NODE_ENV !== 'production';
 const csp = [
   "default-src 'self'",
@@ -14,7 +16,7 @@ const csp = [
   "object-src 'none'",
   "base-uri 'self'",
   "frame-ancestors 'none'",
-  `form-action 'self' https://shopify.com https://*.shopify.com https://*.myshopify.com${shop ? ` https://${shop}` : ''}`,
+  `form-action 'self' https://shopify.com https://*.shopify.com https://*.myshopify.com${shop ? ` https://${shop}` : ''}${extraFormHosts.map((h) => ` ${h}`).join('')}`,
 ].join('; ');
 
 const securityHeaders = [

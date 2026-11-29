@@ -265,3 +265,17 @@ test('ギフト包装：選んだ時点で合計に入り、手続きに進ん�
   await expect(page.getByTestId('wrap-pending')).toHaveCount(0);
   expect(await yenOf('total')).toBe(before + 330);
 });
+
+test('カートに入れても、ほかの人に配る作り置きのページ（トップ・商品・ガイド）は捨てない', async ({ page, request }) => {
+  const paths = ['/', '/products/omakase-6', '/guide'];
+  // 1回読んで、作り置きから配られる状態にする
+  for (const p of paths) await request.get(p);
+  for (const p of paths) expect((await request.get(p)).headers()['x-nextjs-cache'], p).toBe('HIT');
+  await page.goto('/products/omakase-6');
+  await page.getByRole('button', { name: 'カートに追加する' }).click();
+  await expect(page).toHaveURL(/\/cart$/);
+  await expect(page.getByTestId('cart-line')).toHaveCount(1);
+  await page.getByLabel('数量').selectOption('2');
+  await expect(page.getByTestId('subtotal')).toHaveText('¥9,600');
+  for (const p of paths) expect((await request.get(p)).headers()['x-nextjs-cache'], p).toBe('HIT');
+});

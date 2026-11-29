@@ -9,9 +9,9 @@ import { earliestShipDate, isDateString, shipDateFor, validateDeliverySelection 
 import { parseBundleFlavors } from './bundle';
 import { prefectureFromCode } from './jp-prefectures';
 
-export function verifyShopifyHmac(rawBody: string, hmacHeader: string | null, secret: string | undefined): boolean {
+export function verifyShopifyHmac(rawBody: string | Uint8Array, hmacHeader: string | null, secret: string | undefined): boolean {
   if (!hmacHeader || !secret) return false;
-  const digest = crypto.createHmac('sha256', secret).update(rawBody, 'utf8').digest('base64');
+  const digest = crypto.createHmac('sha256', secret).update(typeof rawBody === 'string' ? Buffer.from(rawBody, 'utf8') : rawBody).digest('base64');
   const a = Buffer.from(digest);
   const b = Buffer.from(hmacHeader);
   return a.length === b.length && crypto.timingSafeEqual(a, b);

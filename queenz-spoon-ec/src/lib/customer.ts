@@ -3,6 +3,7 @@
 // - デモモード：サンプルの会員2人から選んでログインする
 // 注文は「ログインしている本人のトークン」でしか取得しないので、他の人の注文や住所は見られない。
 
+import { parseBundleFlavors } from './bundle';
 import { apiVersion } from './shopify/version';
 import crypto from 'node:crypto';
 import demo from '@content/demo-customers.json';
@@ -306,7 +307,14 @@ export function mapCustomerOrder(o: SfOrder): OrderSummary {
           .filter((l) => !setVariantIds.has(l.variantId) && !l.group && !shipped.some((r) => r.line === l.title))
           .map((l) => ({ title: l.title, quantity: l.quantity, merchandiseId: l.variantId, attributes: l.customAttributes, flavors: [] })),
       ]
-    : o.lineItems.nodes.map((l) => ({ title: l.title, quantity: l.quantity, merchandiseId: l.variantId, attributes: l.customAttributes, flavors: [] }));
+    : // 記録がまだない（Webhook の処理中・失敗）ときは、明細の属性（選べるセットで選んだ味）から出す。再注文もこの値でできる
+      o.lineItems.nodes.map((l) => ({
+        title: l.title,
+        quantity: l.quantity,
+        merchandiseId: l.variantId,
+        attributes: l.customAttributes,
+        flavors: (parseBundleFlavors(l.customAttributes.find((a) => a.key === '_bundle_flavors')?.value) ?? []).map((f) => ({ handle: f.handle, title: f.handle, quantity: f.quantity * l.quantity })),
+      }));
   return {
     id: o.id,
     name: o.name,

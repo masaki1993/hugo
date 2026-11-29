@@ -98,6 +98,22 @@ describe('売り切れ・古い指定', () => {
   });
 });
 
+describe('ギフト包装の商品が見つからないとき', () => {
+  it('包装つきの指定は保存も購入手続きも止める（無料で通さない）。包装なしなら進める', async () => {
+    const { demoAdapter } = await import('@/lib/commerce/demo');
+    const { checkout } = await import('@/app/actions');
+    await addSetToCart({ handle: 'gift-6', quantity: 1, purpose: 'gift' });
+    const spy = vi.spyOn(demoAdapter, 'getOptions').mockResolvedValue([]);
+    try {
+      expect(await saveGift({ isGift: true, noshi: 'none', wrapping: 'standard' })).toMatchObject({ ok: false, error: expect.stringContaining('ギフト包装を承れません') });
+      expect(await checkout({ delivery: { prefecture: '東京都', date: '', timeSlot: '' }, gift: { isGift: true, noshi: 'none', wrapping: 'standard' } })).toMatchObject({ ok: false, error: expect.stringContaining('ギフト包装を承れません') });
+      expect(await saveGift({ isGift: true, noshi: 'none', wrapping: 'none' })).toEqual({ ok: true });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
 describe('金額の割り当て', () => {
   it('割引を行に分けても、合計は必ず割引額と同じ', () => {
     expect(splitProportional(1000, [3300, 3300, 3300])).toEqual([333, 333, 334]);

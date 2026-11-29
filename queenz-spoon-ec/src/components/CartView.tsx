@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import type { Cart } from '@/lib/types';
 import { applyCoupon, checkout, removeLine, saveDelivery, saveGift, updateLineQuantity, type ActionResult } from '@/app/actions';
 import { CART_ATTR } from '@/lib/attributes';
@@ -12,6 +13,7 @@ import { splitProportional, taxBreakdown, yen } from '@/lib/money';
 import { notifyCartChanged } from './HeaderLive';
 
 function useAction() {
+  const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -22,6 +24,8 @@ function useAction() {
       try {
         const r = await fn();
         notifyCartChanged();
+        // カートのページを読み直す（サーバー側では、ほかのページのキャッシュを捨てない）
+        router.refresh();
         if (r && !r.ok) setError(r.error);
         else if (okMessage) setDone(okMessage);
       } catch (e) {
@@ -34,7 +38,7 @@ function useAction() {
   return { pending, error, done, run };
 }
 
-export function CartView({ cart, booked, now }: { cart: Cart; booked: Record<string, number>; /** サーバーの時刻（端末の時計がずれていても、選べる日がサーバーの判定と合うように） */ now: number }) {
+export function CartView({ cart, booked, now, wrapPrice: wrapUnit }: { cart: Cart; booked: Record<string, number>; /** サーバーの時刻（端末の時計がずれていても、選べる日がサーバーの判定と合うように） */ now: number; /** ギフト包装の1セットあたりの料金（Shopify の商品の価格。見つからなければ null） */ wrapPrice: number | null }) {
   const a = cart.attributes;
   const lines = useAction();
   const delivery = useAction();
@@ -56,7 +60,7 @@ export function CartView({ cart, booked, now }: { cart: Cart; booked: Record<str
   const shippingFee = prefecture ? estimateShipping(prefecture, cart.totalCups, cart.subtotal) : null;
   // ギフト包装は、保存（または購入手続き）のときにカートへ入る。画面で選んだだけの状態でも、合計と税の内訳には入れて見せる
   // （手続きに進んだあとで金額が増えた、とならないように）
-  const wrapPrice = giftOptions.wrapping.find((x) => x.id === 'standard')?.price ?? 0;
+  const wrapPrice = wrapUnit ?? 0;
   const wrapInCart = cart.lines.filter((l) => l.kind === 'option').reduce((sum, l) => sum + l.totalPrice, 0);
   const wrapWanted = g.isGift && g.wrapping === 'standard' ? wrapPrice * cart.totalQuantity : 0;
   const wrapPending = wrapWanted - wrapInCart;
@@ -176,7 +180,7 @@ export function CartView({ cart, booked, now }: { cart: Cart; booked: Record<str
               <div className="field">
                 <label htmlFor="wrapping">包装</label>
                 <select id="wrapping" className="input" value={g.wrapping} onChange={(e) => setG({ ...g, wrapping: e.target.value })}>
-                  {giftOptions.wrapping.map((w) => <option key={w.id} value={w.id}>{w.label}{w.price ? `（1セット ${yen(w.price)}）` : ''}</option>)}
+                  {giftOptions.wrapping.map((w) => <option key={w.id} value={w.id}>{w.label}{w.id === 'standard' && wrapUnit ? `（1セット ${yen(wrapUnit)}）` : ''}</option>)}
                 </select>
               </div>
               <div className="field sm:col-span-2">
@@ -206,8 +210,9 @@ export function CartView({ cart, booked, now }: { cart: Cart; booked: Record<str
         <div className="card space-y-4 p-5">
           <h2 id="summary-title" className="text-xl">ご注文金額</h2>
           <dl className="space-y-2 text-sm">
-            <div className="flex justify-between"><dt>商品小計</dt><dd data-testid="subtotal">{yen(cart.subtotal)}</dd></div>
-            {wrapPending !== 0 && <div className="flex justify-between" data-testid="wrap-pending"><dt>ギフト包装（{wrapPending > 0 ? '手続きのときに追加' : '手続きのときに外します'}）</dt><dd>{wrapPending > 0 ? yen(wrapPending) : `−${yen(-wrapPending)}`}</dd></div>}
+            <div className="flex justify-between"><dt>商品小計</dt><dd data-testid="subtotal">{yen(cart.subtotal - wrapInCart)}</dd></div>
+            {wrapInCart > 0 && wrapPending === 0 && <div className="flex justify-between" data-testid="wrap-line"><dt>ギフト包装</dt><dd>{yen(wrapInCart)}</dd></div>}
+            {wrapPending !== 0 && <div className="flex justify-between" data-testid="wrap-pending"><dt>ギフト包装（{wrapWanted > 0 ? '手続きのときに追加・変更' : '手続きのときに外します'}）</dt><dd>{yen(wrapWanted)}</dd></div>}
             {cart.discount > 0 && <div className="flex justify-between text-rose"><dt>クーポン割引</dt><dd>−{yen(cart.discount)}</dd></div>}
             <div className="flex justify-between">
               <dt>送料（冷凍便）</dt>

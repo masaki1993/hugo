@@ -20,8 +20,10 @@ function eventStore(): EventStore {
 }
 
 export async function POST(req: Request) {
-  const raw = await req.text();
-  if (!verifyShopifyHmac(raw, req.headers.get('x-shopify-hmac-sha256'), process.env.SHOPIFY_WEBHOOK_SECRET)) {
+  // 署名は、届いたバイト列そのもので確かめる（文字列に直してからだと、不正なバイトが置き換わって別物になる）
+  const bytes = new Uint8Array(await req.arrayBuffer());
+  const raw = new TextDecoder().decode(bytes);
+  if (!verifyShopifyHmac(bytes, req.headers.get('x-shopify-hmac-sha256'), process.env.SHOPIFY_WEBHOOK_SECRET)) {
     return NextResponse.json({ error: 'invalid signature' }, { status: 401 });
   }
   const eventId = req.headers.get('x-shopify-event-id') || req.headers.get('x-shopify-webhook-id');

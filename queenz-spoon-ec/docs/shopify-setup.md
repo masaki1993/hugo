@@ -29,6 +29,11 @@
 
 ## 2. 商品とメタフィールド
 
+**はじめに（ここを忘れると、ストアに何も出ない）**
+- フレーバー・セット・ギフト包装の**すべての商品を、販売チャネル「Headless」に公開する**（商品 → 販売チャネルとアプリ → Headless にチェック）。公開していない商品は Storefront API から見えない
+- Headless チャネルの Storefront API の権限：`unauthenticated_read_product_listings`（商品）、`unauthenticated_read_product_inventory`（在庫数）、`unauthenticated_write_checkouts`・`unauthenticated_read_checkouts`（カートとチェックアウト）、`unauthenticated_read_metaobjects`（お知らせ）、`unauthenticated_read_content`（ポリシー）［権限の名前は Phase 0 で画面と照らす］
+- メタオブジェクト `news_article` の定義で、「Storefront API でのアクセス」を有効にする
+
 ### フレーバー（在庫管理の単位）
 - タグ：`flavor`
 - 在庫を追跡する。Storefront API の `quantityAvailable` を使うため、Headless チャネルの Storefront API 権限で `unauthenticated_read_product_inventory` を許可する
@@ -49,6 +54,7 @@
 
 ### セット（バンドル）
 - タグ：`set`
+- **セットの商品そのものは「在庫を追跡する」を外す**（または「在庫切れでも販売を続ける」にする）。在庫はフレーバーで管理する。セットの在庫が 0 だと、フレーバーに在庫があっても「Sold out」になる（Shopify Bundles・Cart Transform で構成品の在庫に連動させる場合は、その設定に従う）
 - 商品メタフィールド：`set_type`（`choose` / `omakase`）、`set_size`（6・12 など）、`fixed_flavors`（おまかせの中身。JSON：`[{"handle":"milk","quantity":2}]`）
 - 分類用のタグ：`6cups` / `12cups` / `18cups` / `omakase` / `choose` / `classic` / `gift` / `limited`（`content/collections.json` と対応）
 - **選べるセット**：カートの行属性 `_bundle_flavors` を Cart Transform（`extensions/cart-transform/`・下書き）で構成品に展開し、フレーバー単位で在庫を引き当てる［要検証：プランと Functions の可否］
@@ -62,7 +68,7 @@
 - `custom.shipped_flavors` は**「顧客アカウント API でのアクセス」を「読み取り」**にする（マイページの注文履歴に発送フレーバーを出すため）
 
 ### オプション
-- タグ：`option`、ハンドル `gift-wrapping`（ギフト包装・税率10%の商品として登録）
+- ギフト包装：ハンドル `gift-wrapping`、タグ `option`、価格は税込（税率10%）。**この商品が見つからないと、包装つきの注文は受け付けない**（無料で通さない）。カートに出す包装料は、この商品の価格
 
 ## 3. 税・配送
 - 商品（フレーバー・セット）は軽減税率8%、送料・ギフト包装は10%（税の上書き設定）。価格は税込で登録
@@ -216,7 +222,7 @@ delete from shipments where ship_date < current_date - 30;
 - [ ] Headless チャネルのプライベートアクセストークン（`SHOPIFY_STOREFRONT_PRIVATE_TOKEN`）を設定し、`Shopify-Storefront-Buyer-IP` を添えた呼び出しが通るか。続けて操作しても 430（ボット対策）が返らないか
 - [ ] `inventoryAdjustQuantities`（`INVENTORY_MODE=webhook` のときだけ）：2026-04 以降の版で必須の冪等キー（`@idempotent`）と `changeFromQuantity` を渡している（公式ドキュメント 2026-10 版で確認済み）。同じ注文の Webhook を2回送って、在庫が1回だけ減ることを確かめる
 - [ ] Cart Transform：全部のフレーバーが2個以上で価格が割り切れないとき、同じ商品が2行（端数の1個）になる。この形が受け付けられるか
-- [ ] 応答ヘッダー（CSP の `form-action`）で、チェックアウトとログインの画面へ移れるか。ブラウザのコンソールに CSP の違反が出ないか
+- [ ] 応答ヘッダー（CSP の `form-action`）で、チェックアウト・ログイン・**ログアウト**の画面へ移れるか（顧客アカウントに独自ドメインを使う場合は `CSP_FORM_ACTION_HOSTS` に足す）。ブラウザのコンソールに CSP の違反が出ないか
 - [ ] Vercel の Firewall でレート制限を設定する（`/cart` への POST、`/api/webhooks/` 以外の POST 全般）。アプリ内の制限（`src/lib/request.ts`）は1台ごとの歯止め
 - [ ] `NEXT_PUBLIC_SITE_URL` を本番の URL にし、`/sitemap.xml` と `/robots.txt` を Search Console に登録する
 - [ ] Webhook を処理の途中で止めた場合（関数の時間切れを想定）に、2分後の再送で処理し直されるか（`webhook_events.status` が `processing` → `done`）

@@ -53,6 +53,15 @@ describe('Storefront API の応答の変換', () => {
     expect(cart.attributes.gift).toBe('true');
     expect(cart.totalQuantity).toBe(1);
   });
+  it('会員の注文：発送フレーバーの記録がまだないときは、明細の属性（選んだ味）から出す', () => {
+    const o = mapCustomerOrder({
+      id: 'gid://shopify/Order/7', name: '#1007', processedAt: '2027-01-01T00:00:00Z', financialStatus: 'PAID', totalPrice: { amount: '10400.0' },
+      fulfillments: { nodes: [] }, shippingAddress: null, customAttributes: [], metafield: null,
+      lineItems: { nodes: [{ title: '選べる6個セット', quantity: 2, variantId: 'v1', customAttributes: [{ key: '_bundle_flavors', value: '[{"handle":"milk","quantity":4},{"handle":"pistachio","quantity":2}]' }], group: null }] },
+    } as Parameters<typeof mapCustomerOrder>[0]);
+    expect(o.lines[0].flavors).toEqual([{ handle: 'milk', title: 'milk', quantity: 8 }, { handle: 'pistachio', title: 'pistachio', quantity: 4 }]);
+  });
+
   it('会員の注文：発送フレーバーの記録の形が崩れていても落ちず、Shopify の明細を出す', () => {
     for (const bad of ['{"a":1}', '[{"line":"x"}]', '[null]', '"str"', 'not json', '[{"line":"x","flavors":[null,{"handle":"milk","quantity":"6"}]}]']) {
       const o = mapCustomerOrder({
