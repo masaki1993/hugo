@@ -87,9 +87,9 @@ export async function POST(req: Request) {
         c.getFlavors(),
         bookedShipmentsExcluding(order.admin_graphql_api_id),
         inventoryMode() === 'bundle' ? adminActions.getOrderLines(order.admin_graphql_api_id) : Promise.resolve(undefined),
-        // 在庫を Webhook で減らすモードでは、いまの注文の状態も読む。通知の中身は作成時点のものなので、
-        // キャンセルのあとに届いた（再送された）作成の通知で在庫を減らさないよう、いまキャンセル済みかを確かめる
-        inventoryMode() === 'webhook' && adminActions.isCancelled ? adminActions.isCancelled(order.admin_graphql_api_id) : Promise.resolve(false),
+        // いまの注文の状態も読む。通知の中身は作成時点のものなので、キャンセルのあとに届いた（再送された）作成の通知で、
+        // 在庫を減らしたり、出荷件数に数えたりしないよう、いまキャンセル済みかを確かめる（どちらの在庫モードでも）
+        adminActions.isCancelled ? adminActions.isCancelled(order.admin_graphql_api_id) : Promise.resolve(false),
       ]);
       if (cancelledNow && !order.cancelled_at) order.cancelled_at = new Date().toISOString();
       const catalog: Catalog = {

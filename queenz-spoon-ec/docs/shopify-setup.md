@@ -153,7 +153,7 @@ delete from shipments where ship_date < current_date - 30;
 ### 開発ストアでの E2E（テスト決済）
 1. 開発ストアを作り、決済を「テストモード（Bogus Gateway または Shopify Payments のテストモード）」にする
 2. この文書の 1〜5章を設定し、`.env.local` に開発ストアの値を入れる
-3. `npm run build && npm run start` のあと、`E2E_STORE=1 npx playwright test store.spec.ts`（商品の表示と、チェックアウトへの引き渡しまで）
+3. `npm run build` のあと、`E2E_STORE=1 npx playwright test store.spec.ts`（Playwright が自分でポート 3100 にサーバーを立てるので、`npm run start` は不要）（商品の表示と、チェックアウトへの引き渡しまで）
 4. チェックアウトから先は手で進め、テスト用のカード番号で注文する。管理画面の注文で、注文属性（[attribute-keys.md](attribute-keys.md)）、タグ、`custom.shipped_flavors`・`custom.ship_date`・`custom.hide_prices` を確かめる
 5. 本番ストアでは実行しない
 
