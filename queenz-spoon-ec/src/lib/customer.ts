@@ -307,7 +307,8 @@ export function mapCustomerOrder(o: SfOrder): OrderSummary {
           .filter((l) => !setVariantIds.has(l.variantId) && !l.group && !shipped.some((r) => r.line === l.title))
           .map((l) => ({ title: l.title, quantity: l.quantity, merchandiseId: l.variantId, attributes: l.customAttributes, flavors: [] })),
       ]
-    : // 記録がまだない（Webhook の処理中・失敗）ときは、明細の属性（選べるセットで選んだ味）から出す。再注文もこの値でできる
+    : // 記録がまだない（Webhook の処理中・失敗）ときは、明細の属性（選べるセットで選んだ味）から出す。
+      // 明細がセットの単位のままなら、再注文もこの値でできる。バンドルを展開した注文（明細がフレーバー単位）は、記録ができるまで再注文できない
       o.lineItems.nodes.map((l) => ({
         title: l.title,
         quantity: l.quantity,
@@ -317,6 +318,7 @@ export function mapCustomerOrder(o: SfOrder): OrderSummary {
       }));
   return {
     id: o.id,
+    ...(!shipped.length && o.lineItems.nodes.some((l) => l.group) ? { recordPending: true } : {}),
     name: o.name,
     processedAt: o.processedAt,
     total: Number(o.totalPrice.amount),

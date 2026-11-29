@@ -18,7 +18,8 @@ const METAFIELDS = `
     { namespace: "custom", key: "seasonal" },
     { namespace: "custom", key: "set_type" },
     { namespace: "custom", key: "set_size" },
-    { namespace: "custom", key: "fixed_flavors" }
+    { namespace: "custom", key: "fixed_flavors" },
+    { namespace: "custom", key: "sort_order" }
   ]) { key value }
 `;
 

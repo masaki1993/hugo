@@ -5,6 +5,7 @@ import * as Q from '../shopify/queries';
 import { mapCart, mapFlavor, mapOption, mapSet, type SfCart, type SfProduct } from '../shopify/map';
 import type { CartResult, CommerceAdapter, LineInput } from './types';
 import type { Flavor, SetProduct } from '../types';
+import { sortSets } from '../collections';
 
 export const CATALOG_TAG = 'catalog';
 const CATALOG = { revalidate: 60, tags: [CATALOG_TAG] };
@@ -60,7 +61,8 @@ export const shopifyAdapter: CommerceAdapter = {
   async getSets() {
     const [sets, flavors] = await Promise.all([productsByTag('set'), productsByTag('flavor')]);
     const fl = flavors.map(mapFlavor);
-    return sets.map((p) => withFlavorStock(mapSet(p), fl));
+    // 並びは、お店が決めた順（custom.sort_order）。トップと一覧の「おすすめ順」に使う
+    return sortSets(sets.map((p) => withFlavorStock(mapSet(p), fl)), 'recommended');
   },
   async getSet(handle) {
     const [data, flavors] = await Promise.all([storefront<{ product: SfProduct | null }>(Q.PRODUCT_BY_HANDLE, { handle }, CATALOG), productsByTag('flavor')]);

@@ -35,3 +35,10 @@ export async function getNews(): Promise<NewsItem[]> {
   }
   return local.items;
 }
+
+/** お知らせのページ内リンク用の ID。同じ日のお知らせが複数あっても重ならないように、その日の何件目かを付ける */
+export function newsAnchor(items: NewsItem[], index: number): string {
+  const n = items[index];
+  const nth = items.slice(0, index).filter((x) => x.date === n.date).length;
+  return nth ? `n-${n.date}-${nth + 1}` : `n-${n.date}`;
+}

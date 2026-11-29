@@ -8,7 +8,7 @@ import { MemoryEventStore, SupabaseEventStore, applyCancel, applyPlan, inventory
 import { adminActions } from '@/lib/shopify/admin';
 import { commerce } from '@/lib/commerce';
 import { CATALOG_TAG } from '@/lib/commerce/shopify';
-import { bookedShipments, recordShipment, removeShipment } from '@/lib/booked';
+import { bookedShipmentsExcluding, recordShipment, removeShipment } from '@/lib/booked';
 
 export const runtime = 'nodejs';
 
@@ -85,7 +85,7 @@ export async function POST(req: Request) {
       const [sets, flavors, booked, lines] = await Promise.all([
         c.getSets(),
         c.getFlavors(),
-        bookedShipments(),
+        bookedShipmentsExcluding(order.admin_graphql_api_id),
         inventoryMode() === 'bundle' ? adminActions.getOrderLines(order.admin_graphql_api_id) : Promise.resolve(undefined),
       ]);
       const catalog: Catalog = {

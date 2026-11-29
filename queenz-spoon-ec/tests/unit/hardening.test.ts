@@ -272,3 +272,27 @@ describe('ログイン・ログアウトと問い合わせの重さ', () => {
     expect(CART_DISCOUNT_CODES_UPDATE).toContain('$discountCodes: [String!]!');
   });
 });
+
+describe('並び順・お知らせのリンク・再注文の待ち', () => {
+  it('おすすめ順は、お店が決めた番号（custom.sort_order）の小さい順。番号のない商品は、もとの順で後ろ', async () => {
+    const { sortSets } = await import('@/lib/collections');
+    const s = (handle: string, sortOrder?: number) => ({ handle, sortOrder, title: handle, price: 1 }) as never;
+    expect(sortSets([s('c'), s('b', 20), s('d'), s('a', 10)], 'recommended').map((x: { handle: string }) => x.handle)).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('同じ日のお知らせが複数あっても、ページ内リンクの ID が重ならない', async () => {
+    const { newsAnchor } = await import('@/lib/content');
+    const items = [{ date: '2026-11-28', title: 'A', body: '' }, { date: '2026-11-28', title: 'B', body: '' }, { date: '2026-11-20', title: 'C', body: '' }];
+    expect(items.map((_, i) => newsAnchor(items, i))).toEqual(['n-2026-11-28', 'n-2026-11-28-2', 'n-2026-11-20']);
+  });
+
+  it('バンドルを展開した注文で、発送フレーバーの記録がまだないときは「処理中」の印を付ける（再注文を待ってもらう）', async () => {
+    const { mapCustomerOrder } = await import('@/lib/customer');
+    const o = mapCustomerOrder({
+      id: 'gid://shopify/Order/6', name: '#1006', processedAt: '2027-01-01T00:00:00Z', financialStatus: 'PAID', totalPrice: { amount: '5200.0' },
+      fulfillments: { nodes: [] }, shippingAddress: null, customAttributes: [], metafield: null,
+      lineItems: { nodes: [{ title: 'クイーンズミルク', quantity: 6, variantId: 'f1', customAttributes: [], group: { id: 'g1' } }] },
+    } as Parameters<typeof mapCustomerOrder>[0]);
+    expect(o.recordPending).toBe(true);
+  });
+});

@@ -14,6 +14,12 @@
 | Admin API を呼ぶアプリを用意（下の「Admin API のアプリ」） | 管理画面または Dev Dashboard | `SHOPIFY_ADMIN_TOKEN` または `SHOPIFY_CLIENT_ID`＋`SHOPIFY_CLIENT_SECRET` |
 | Webhook を `{サイトURL}/api/webhooks/shopify` に登録：`orders/create`、`orders/cancelled`、`products/create`、`products/update`、`products/delete`、`inventory_levels/update`、`metaobjects/create`、`metaobjects/update`、`metaobjects/delete`（`extensions/shopify.app.toml.example` と同じ） | アプリの設定（`shopify.app.toml` の `[webhooks]`、または Admin API の `webhookSubscriptionCreate`） | `SHOPIFY_WEBHOOK_SECRET` |
 
+### ログインを試すときの URL（HTTPS が必要）
+Customer Account API のコールバック URL・ログアウト後の URL・JavaScript オリジンは **HTTPS** でないと登録できない。`http://localhost:3000` ではログインを試せない（商品・カートまでは localhost で動く）。
+- Vercel のプレビュー URL、または HTTPS のトンネル（`cloudflared tunnel --url http://localhost:3000`、`ngrok http 3000` など）の URL を使う
+- その URL を `NEXT_PUBLIC_SITE_URL` に入れ、同じ URL でコールバック（`/account/callback`）・ログアウト後（`/account`）・JavaScript オリジンを登録する
+- トンネルの URL が変わったら、登録と `NEXT_PUBLIC_SITE_URL` の両方を直す
+
 ### Admin API のアプリ［要検証：Phase 0 で最新の公式ドキュメントを確認］
 - **管理画面で作るカスタムアプリ**（設定 → アプリと販売チャネル → アプリを開発）：固定のトークン（`shpat_…`）を `SHOPIFY_ADMIN_TOKEN` に入れる。新規作成ができないストアでは次の方法を使う
 - **Dev Dashboard のアプリ**：クライアント ID とシークレットを `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` に入れる。`src/lib/shopify/admin.ts` がクライアント資格情報でトークン（24時間有効）を取り、期限前に取り直す
@@ -55,7 +61,7 @@
 ### セット（バンドル）
 - タグ：`set`
 - **セットの商品そのものは「在庫を追跡する」を外す**（または「在庫切れでも販売を続ける」にする）。在庫はフレーバーで管理する。セットの在庫が 0 だと、フレーバーに在庫があっても「Sold out」になる（Shopify Bundles・Cart Transform で構成品の在庫に連動させる場合は、その設定に従う）
-- 商品メタフィールド：`set_type`（`choose` / `omakase`）、`set_size`（6・12 など）、`fixed_flavors`（おまかせの中身。JSON：`[{"handle":"milk","quantity":2}]`）
+- 商品メタフィールド：`sort_order`（整数。「おすすめ順」とトップでの並び。小さいほど先。空なら後ろ）、`set_type`（`choose` / `omakase`）、`set_size`（6・12 など）、`fixed_flavors`（おまかせの中身。JSON：`[{"handle":"milk","quantity":2}]`）
 - 分類用のタグ：`6cups` / `12cups` / `18cups` / `omakase` / `choose` / `classic` / `gift` / `limited`（`content/collections.json` と対応）
 - **選べるセット**：カートの行属性 `_bundle_flavors` を Cart Transform（`extensions/cart-transform/`・下書き）で構成品に展開し、フレーバー単位で在庫を引き当てる［要検証：プランと Functions の可否］
 - **おまかせセット**：固定バンドル（Shopify Bundles などで構成品を登録）。`fixed_flavors` は表示と発送フレーバーの記録に使う
@@ -217,7 +223,7 @@ delete from shipments where ship_date < current_date - 30;
 - [ ] API のバージョン（`src/lib/shopify/version.ts`、`extensions/` の `api_version`）が、いまサポートされている版か。四半期に一度上げて、この一覧をやり直す
 - [ ] Cart Transform の target（`cart.transform.run`）と操作名（`lineExpand`）が、Shopify CLI の雛形と同じか
 - [ ] `cartDeliveryAddressesReplace` で、チェックアウトの配送先に都道府県と郵便番号が先に入るか。チェックアウトで別の県に変えた注文に `delivery-check` が付くか
-- [ ] テスト注文のあと `node tools/verify-order.mjs '#1001'` を実行し、「要確認 0 件」になるか（注文属性・タグ・メタフィールド・明細を読むだけで、何も書き換えない）
+- [ ] テスト注文のあと `node tools/verify-order.mjs '#1001'` を実行し、「要確認 0 件」になるか（注文属性・タグ・メタフィールド・明細を読むだけで、何も書き換えない）（固定のトークン `SHOPIFY_ADMIN_TOKEN` がなければ、`SHOPIFY_CLIENT_ID`・`SHOPIFY_CLIENT_SECRET` でトークンを取る）
 - [ ] Webhook の応答が5秒以内か（Vercel のログで確認。超えるなら、受け取りだけ先に返してキューで処理する）
 - [ ] Headless チャネルのプライベートアクセストークン（`SHOPIFY_STOREFRONT_PRIVATE_TOKEN`）を設定し、`Shopify-Storefront-Buyer-IP` を添えた呼び出しが通るか。続けて操作しても 430（ボット対策）が返らないか
 - [ ] `inventoryAdjustQuantities`（`INVENTORY_MODE=webhook` のときだけ）：2026-04 以降の版で必須の冪等キー（`@idempotent`）と `changeFromQuantity` を渡している（公式ドキュメント 2026-10 版で確認済み）。同じ注文の Webhook を2回送って、在庫が1回だけ減ることを確かめる
@@ -237,3 +243,4 @@ delete from shipments where ship_date < current_date - 30;
 - [ ] クーポンの変数の型（`cartDiscountCodesUpdate` の `$discountCodes: [String!]!`）が、使う版のスキーマと合っているか
 - [ ] ログアウトすると、カートを手放す（Cookie を消す）。共用の端末で、次の人のチェックアウトに前の会員の情報が出ないこと
 - [ ] `cartTransformCreate` の引数（`functionId` か `functionHandle` か）を、使う版のドキュメントで確かめる
+- [ ] 会員ログイン：HTTPS の URL（Vercel のプレビューかトンネル）で、ログイン → マイページ → ログアウトまで通るか（localhost では試せない。1章）

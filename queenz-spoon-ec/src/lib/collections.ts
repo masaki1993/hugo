@@ -31,6 +31,8 @@ export function sortSets(sets: SetProduct[], key: SortKey): SetProduct[] {
   if (key === 'price-asc') s.sort((a, b) => a.price - b.price);
   else if (key === 'price-desc') s.sort((a, b) => b.price - a.price);
   else if (key === 'title') s.sort((a, b) => a.title.localeCompare(b.title, 'ja'));
+  // おすすめ順：お店が決めた並び（custom.sort_order の小さい順）。番号のない商品は、もとの順のまま後ろに置く
+  else s.sort((a, b) => (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER));
   return s;
 }
 

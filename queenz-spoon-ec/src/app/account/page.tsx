@@ -66,7 +66,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
           <ul className="mt-4 space-y-3" role="list">
             {orders.map((o) => (
               <li key={o.id}>
-                <Link href={orderPath(o.id)} className="card block p-4 no-underline hover:border-rose" data-testid="order-row">
+                <Link href={orderPath(o.id)} prefetch={false} className="card block p-4 no-underline hover:border-rose" data-testid="order-row">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-bold">{o.name}</span>
                     <span className="note">{new Date(o.processedAt).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' })}</span>

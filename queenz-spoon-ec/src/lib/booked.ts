@@ -19,6 +19,23 @@ function cfg() {
   return url && key ? { url, key } : null;
 }
 
+/**
+ * この注文を除いた出荷件数（Webhook をやり直すとき用）。すでに記録済みの自分の1件を、上限の判定に数えない
+ */
+export async function bookedShipmentsExcluding(orderId: string): Promise<Record<string, number>> {
+  const c = cfg();
+  const booked = await bookedShipments();
+  if (!c || !Object.keys(booked).length) return booked;
+  try {
+    const res = await fetch(`${c.url}/rest/v1/shipments?select=ship_date&order_id=eq.${encodeURIComponent(orderId)}`, { headers: { apikey: c.key, Authorization: `Bearer ${c.key}` }, cache: 'no-store', signal: AbortSignal.timeout(3000) });
+    const own = res.ok ? ((await res.json()) as { ship_date: string }[])[0]?.ship_date : undefined;
+    if (own && booked[own]) booked[own] -= 1;
+  } catch {
+    /* 読めなければ、そのままの件数で判定する */
+  }
+  return booked;
+}
+
 /** 出荷日 → 件数。繁忙期の期間だけ読めば足りる */
 export async function bookedShipments(): Promise<Record<string, number>> {
   const c = cfg();

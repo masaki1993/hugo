@@ -101,6 +101,7 @@ export function mapSet(p: SfProduct): SetProduct {
     title: p.title,
     type: m.set_type === 'omakase' ? 'omakase' : 'choose',
     size: sizeOk ? size : 6,
+    ...(m.sort_order && Number.isFinite(Number(m.sort_order)) ? { sortOrder: Number(m.sort_order) } : {}),
     price: Number(v?.price.amount ?? 0),
     description: p.description,
     tone: (TONES.includes(m.tone as Tone) ? m.tone : 'caramel') as Tone,

@@ -328,6 +328,7 @@ export async function reorder(orderId: string): Promise<ActionResult> {
   const session = openSession((await cookies()).get(SESSION_COOKIE)?.value);
   const order = await getOrder(session, orderId);
   if (!order) return { ok: false, error: '注文が見つかりません' };
+  if (order.recordPending) return { ok: false, error: 'ご注文の内容を確認しています。少し時間をおいてから、もう一度お試しください' };
   const c = commerce();
   const sets = await c.getSets();
   let added = 0;

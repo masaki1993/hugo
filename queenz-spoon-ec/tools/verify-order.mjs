@@ -1,14 +1,31 @@
 // 開発ストアでテスト注文をしたあと、注文に入った値を一覧で確かめる（Phase 0 用）。
 //   SHOPIFY_STORE_DOMAIN=… SHOPIFY_ADMIN_TOKEN=… node tools/verify-order.mjs '#1001'
+//   （固定のトークンがないストアでは SHOPIFY_CLIENT_ID=… SHOPIFY_CLIENT_SECRET=… を渡す）
 // 注文属性（docs/attribute-keys.md）、タグ、Webhook が書いたメタフィールド、明細（バンドルの親つき）を出し、
 // 期待どおりでない点を「要確認」として並べる。読むだけで、何も書き換えない。
 
 const [name] = process.argv.slice(2);
 const domain = process.env.SHOPIFY_STORE_DOMAIN;
-const token = process.env.SHOPIFY_ADMIN_TOKEN;
+// 固定のトークンがなければ、クライアント資格情報でトークンを取る（Dev Dashboard のアプリ。src/lib/shopify/admin.ts と同じ手順）
+async function adminToken() {
+  if (process.env.SHOPIFY_ADMIN_TOKEN) return process.env.SHOPIFY_ADMIN_TOKEN;
+  const { SHOPIFY_CLIENT_ID: id, SHOPIFY_CLIENT_SECRET: secret } = process.env;
+  if (!domain || !id || !secret) return undefined;
+  const res = await fetch(`https://${domain}/admin/oauth/access_token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: id, client_secret: secret }),
+  });
+  if (!res.ok) {
+    console.error(`Admin API のトークンを取得できません（${res.status}）`);
+    process.exit(1);
+  }
+  return (await res.json()).access_token;
+}
+const token = await adminToken();
 const version = process.env.SHOPIFY_API_VERSION || '2026-10';
 if (!name || !domain || !token) {
-  console.error("使い方: SHOPIFY_STORE_DOMAIN=… SHOPIFY_ADMIN_TOKEN=… node tools/verify-order.mjs '#1001'");
+  console.error("使い方: SHOPIFY_STORE_DOMAIN=… SHOPIFY_ADMIN_TOKEN=…（または SHOPIFY_CLIENT_ID=… SHOPIFY_CLIENT_SECRET=…） node tools/verify-order.mjs '#1001'");
   process.exit(1);
 }
 
