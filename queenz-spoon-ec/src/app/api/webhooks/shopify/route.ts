@@ -82,12 +82,16 @@ export async function POST(req: Request) {
       // Shopify は Webhook の応答を5秒待つ。商品一覧は60秒キャッシュ、明細の読み直しと出荷件数は同時に取りにいく。
       // バンドルを展開するモードでは、注文の明細がフレーバーになっているので、親のセットつきで読み直す。
       // 読み直しに失敗したら、そのまま失敗にして Shopify に再送してもらう（Webhook の明細だけで進めると、発送フレーバーが空のまま確定してしまう）
-      const [sets, flavors, booked, lines] = await Promise.all([
+      const [sets, flavors, booked, lines, cancelledNow] = await Promise.all([
         c.getSets(),
         c.getFlavors(),
         bookedShipmentsExcluding(order.admin_graphql_api_id),
         inventoryMode() === 'bundle' ? adminActions.getOrderLines(order.admin_graphql_api_id) : Promise.resolve(undefined),
+        // 在庫を Webhook で減らすモードでは、いまの注文の状態も読む。通知の中身は作成時点のものなので、
+        // キャンセルのあとに届いた（再送された）作成の通知で在庫を減らさないよう、いまキャンセル済みかを確かめる
+        inventoryMode() === 'webhook' && adminActions.isCancelled ? adminActions.isCancelled(order.admin_graphql_api_id) : Promise.resolve(false),
       ]);
+      if (cancelledNow && !order.cancelled_at) order.cancelled_at = new Date().toISOString();
       const catalog: Catalog = {
         // セットはバリアント ID で引く（商品名では突き合わせない）
         sets: Object.fromEntries(sets.map((s) => [variantGid(s.variantId), { size: s.size, fixedFlavors: s.type === 'omakase' ? s.fixedFlavors : undefined }])),

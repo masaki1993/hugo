@@ -169,7 +169,7 @@ export function CartView({ cart, booked, now, wrapPrice: wrapUnit }: { cart: Car
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="field">
                 <label htmlFor="noshi">熨斗</label>
-                <select id="noshi" className="input" value={g.noshi} onChange={(e) => setG({ ...g, noshi: e.target.value })}>
+                <select id="noshi" className="input" value={g.noshi} onChange={(e) => setG({ ...g, noshi: e.target.value, noshiName: e.target.value === 'none' ? '' : g.noshiName })}>
                   {giftOptions.noshi.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
                 </select>
               </div>

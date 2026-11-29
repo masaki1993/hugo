@@ -99,7 +99,10 @@ describe('ギフト', () => {
   it('文字数・選択肢・名入れの条件を確かめる', () => {
     expect(validateGift({ isGift: true, message: 'あ'.repeat(121) })).toMatch(/120文字/);
     expect(validateGift({ isGift: true, noshi: 'xxx' })).toMatch(/熨斗/);
-    expect(validateGift({ isGift: true, noshi: 'none', noshiName: '山田' })).toMatch(/名入れ/);
+    // 熨斗を「なし」に戻したあとに名前が残っていても、止めない（名前は書き込まない）
+    expect(validateGift({ isGift: true, noshi: 'none', noshiName: '山田' })).toBeNull();
+    expect(giftAttributes({ isGift: true, noshi: 'none', noshiName: '山田' }).gift_noshi_name).toBe('');
+    expect(giftAttributes({ isGift: true, noshi: 'oseibo', noshiName: ' 山田 ' }).gift_noshi_name).toBe('山田');
     expect(validateGift({ isGift: true, noshi: 'oseibo', noshiName: '山田', wrapping: 'standard', message: 'ありがとう' })).toBeNull();
   });
 });

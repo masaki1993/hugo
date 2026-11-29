@@ -7,7 +7,8 @@ import { deliveryRules } from '@/lib/delivery';
 // ポリシーは Shopify の管理画面（設定 → ポリシー）が正本。
 // - プライバシーポリシー・利用規約・配送ポリシー：Storefront API の shop から読む
 // - 特定商取引法に基づく表記：Storefront API に項目がないため、サーバー側で Admin API（shopPolicies の LEGAL_NOTICE）から読む
-// 読めなかったときはログに出し、下書きの見出しを出す（デモモードも同じ）。1時間ごとに取り直す。
+// 1時間ごとに取り直す。Shopify につないでいて読めなかったときは、ログに出して失敗にする（作り置きの前の版を配り続け、下書きを本番に出さない）。
+// 下書きの見出しを出すのは、デモモードと、Shopify 側に本文がまだ登録されていないときだけ。
 
 export const revalidate = 3600;
 

@@ -15,6 +15,7 @@ const product = (handle: string, tags: string[], metafields: { key: string; valu
 let adminBodies: { query: string; variables: Record<string, unknown> }[] = [];
 let failLines = false;
 let adjusted = true;
+let cancelledNow = false;
 
 function request(topic: string, payload: unknown, eventId: string, secret = SECRET) {
   const body = JSON.stringify(payload);
@@ -33,6 +34,7 @@ beforeEach(() => {
   adminBodies = [];
   failLines = false;
   adjusted = true;
+  cancelledNow = false;
   revalidateTag.mockClear();
   Object.assign(process.env, { SHOPIFY_STORE_DOMAIN: 't.myshopify.com', SHOPIFY_STOREFRONT_TOKEN: 'pub', SHOPIFY_ADMIN_TOKEN: 'shpat_x', SHOPIFY_WEBHOOK_SECRET: SECRET });
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
@@ -43,6 +45,7 @@ beforeEach(() => {
         if (failLines) return new Response(JSON.stringify({ errors: [{ message: 'throttled' }] }), { status: 200 });
         return new Response(JSON.stringify({ data: { order: { lineItems: { nodes: [{ title: 'クイーンズミルク', quantity: 6, variant: { id: 'gid://shopify/ProductVariant/milk', product: { handle: 'milk' } }, customAttributes: [], lineItemGroup: { id: 'g1', title: '選べる6個セット', variantId: 'gid://shopify/ProductVariant/8101', quantity: 1 } }] } } } }));
       }
+      if (body.query.includes('cancelledAt')) return new Response(JSON.stringify({ data: { order: { cancelledAt: cancelledNow ? '2027-02-01T10:05:00+09:00' : null } } }));
       if (body.query.includes('shipped_flavors')) return new Response(JSON.stringify({ data: { order: { shipped: { value: JSON.stringify([{ line: '選べる6個セット', variantId: 'v', quantity: 1, flavors: [{ handle: 'milk', title: 'クイーンズミルク', quantity: 6 }] }]) }, shipDate: { value: '2027-02-09' }, adjusted: adjusted ? { value: 'true' } : null } } }));
       if (body.query.includes('products(')) return new Response(JSON.stringify({ data: { products: { nodes: [{ handle: 'milk', variants: { nodes: [{ inventoryItem: { id: 'gid://shopify/InventoryItem/1' } }] } }] } } }));
       const key = ['tagsAdd', 'metafieldsSet', 'inventoryAdjustQuantities'].find((k) => body.query.includes(k))!;
@@ -128,6 +131,17 @@ describe('Webhook の受け口（/api/webhooks/shopify）', () => {
     const marker = adminBodies.findIndex((b) => b.query.includes('metafieldsSet') && JSON.stringify(b.variables).includes('inventory_adjusted'));
     expect(i).toBeGreaterThan(-1);
     expect(marker).toBeGreaterThan(i);
+  });
+
+  it('注文作成の通知が、キャンセルの処理のあとに届いた（再送された）とき：いまの状態を読み、在庫を減らさない', async () => {
+    process.env.INVENTORY_MODE = 'webhook';
+    process.env.SHOPIFY_LOCATION_ID = 'gid://shopify/Location/1';
+    cancelledNow = true;
+    const { POST } = await import('@/app/api/webhooks/shopify/route');
+    const res = await POST(request('orders/create', { ...order, line_items: [{ title: '選べる6個セット', quantity: 1, variant_id: 8101, properties: [{ name: '_bundle_flavors', value: '[{"handle":"milk","quantity":6}]' }] }] }, 'evt-late-create'));
+    expect(res.status).toBe(200);
+    expect(adminBodies.some((b) => b.query.includes('cancelledAt'))).toBe(true);
+    expect(adminBodies.some((b) => b.query.includes('inventoryAdjustQuantities'))).toBe(false);
   });
 
   it('最初の処理が終わる前に同じ Webhook が届いたら、503 で再送を頼む（200 で止めると、最初が失敗したときに取りこぼす）', async () => {

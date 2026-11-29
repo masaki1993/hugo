@@ -287,3 +287,23 @@ test('ないページは 404 を返す（商品・コレクション・ポリシ
   expect((await request.get('/products/omakase-6')).status()).toBe(200);
   expect((await request.get('/policies/refund-policy')).status()).toBe(200);
 });
+
+test('ギフト：熨斗を選んで名前を入れたあと「なし」に戻しても、保存と購入手続きに進める', async ({ page }) => {
+  await page.goto('/products/gift-6');
+  await page.getByRole('button', { name: 'カートに追加する' }).click();
+  await expect(page).toHaveURL(/\/cart$/);
+  await page.getByLabel('お届け先の都道府県').selectOption('東京都');
+  await page.getByLabel('熨斗').selectOption('uchiiwai');
+  await page.getByLabel(/名入れ/).fill('山田');
+  await page.getByLabel('熨斗').selectOption('none');
+  // 名入れの欄は使えなくなり、入れた名前も消える
+  await expect(page.getByLabel(/名入れ/)).toBeDisabled();
+  await expect(page.getByLabel(/名入れ/)).toHaveValue('');
+  await page.getByRole('button', { name: 'ギフトの指定を保存' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'ギフトの指定を保存しました' })).toBeVisible();
+  await page.getByRole('button', { name: 'ご購入手続きへ' }).click();
+  await expect(page).toHaveURL(/\/demo-checkout/);
+  // 注文に渡る名入れは空（前に入れた名前が残らない）
+  expect((await page.locator('[data-key="gift_noshi_name"]').allInnerTexts()).join('')).not.toContain('山田');
+  await expect(page.locator('[data-key="gift_noshi"]')).toHaveText('none');
+});

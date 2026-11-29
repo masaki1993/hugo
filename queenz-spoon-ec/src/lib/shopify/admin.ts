@@ -58,6 +58,11 @@ function assertOk(errors: { message: string }[]) {
 const itemId = new Map<string, string>();
 
 export const adminActions: AdminActions = {
+  /** 注文が、いまキャンセル済みか（作成の通知がキャンセルのあとに届いたときの見分けに使う） */
+  async isCancelled(orderGid) {
+    const d = await admin<{ order: { cancelledAt: string | null } | null }>(`query($id: ID!) { order(id: $id) { cancelledAt } }`, { id: orderGid });
+    return !!d.order?.cancelledAt;
+  },
   async getOrderRecord(orderGid) {
     const d = await admin<{ order: { shipped: { value: string } | null; shipDate: { value: string } | null; adjusted: { value: string } | null } | null }>(
       `query($id: ID!) { order(id: $id) { shipped: metafield(namespace: "custom", key: "shipped_flavors") { value } shipDate: metafield(namespace: "custom", key: "ship_date") { value } adjusted: metafield(namespace: "custom", key: "inventory_adjusted") { value } } }`,

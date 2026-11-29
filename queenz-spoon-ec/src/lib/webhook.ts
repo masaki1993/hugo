@@ -151,6 +151,7 @@ export interface AdminActions {
   /** バンドルを展開した注文の明細を、親のセットつきで読む（INVENTORY_MODE=bundle のとき） */
   getOrderLines(orderGid: string): Promise<OrderLine[]>;
   /** 注文に保存した記録（発送フレーバーと出荷予定日）を読む。キャンセルのときに、注文時点の中身で戻すため */
+  isCancelled?(orderGid: string): Promise<boolean>;
   getOrderRecord(orderGid: string): Promise<{ shipped: ShippedSet[]; shipDate: string; inventoryAdjusted?: boolean } | null>;
 }
 

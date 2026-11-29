@@ -21,7 +21,6 @@ export function validateGift(sel: GiftSelection): string | null {
   if (sel.wrapping && !gift.wrapping.some((w) => w.id === sel.wrapping)) return '包装の指定が正しくありません';
   if ((sel.message ?? '').length > gift.messageMaxLength) return `メッセージは${gift.messageMaxLength}文字までです`;
   if ((sel.noshiName ?? '').length > gift.noshiNameMaxLength) return `名入れは${gift.noshiNameMaxLength}文字までです`;
-  if (sel.noshiName && (!sel.noshi || sel.noshi === 'none')) return '名入れをするときは熨斗の種類を選んでください';
   return null;
 }
 
@@ -40,7 +39,8 @@ export function giftAttributes(sel: GiftSelection): Record<string, string> {
   return {
     [CART_ATTR.gift]: 'true',
     [CART_ATTR.giftNoshi]: sel.noshi ?? 'none',
-    [CART_ATTR.giftNoshiName]: (sel.noshiName ?? '').trim(),
+    // 熨斗なしのときは、名入れは使わない（熨斗を「なし」に戻したあとに、前に入れた名前が残っていても書き込まない）
+    [CART_ATTR.giftNoshiName]: !sel.noshi || sel.noshi === 'none' ? '' : (sel.noshiName ?? '').trim(),
     [CART_ATTR.giftWrapping]: sel.wrapping ?? 'none',
     [CART_ATTR.giftMessage]: (sel.message ?? '').trim(),
     // ギフトには金額がわかる明細を同梱しない
