@@ -123,6 +123,12 @@ describe('Shopify アダプター', () => {
     n = 0;
     await expect(storefront(CART_LINES_ADD, {})).rejects.toThrow(/503/);
     expect(n).toBe(1);
+    // 最初が 5xx、やり直しが時間切れでも、3回目は試さない
+    n = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => { if (++n === 1) return new Response('busy', { status: 503 }); throw new Error('timeout'); }));
+    await expect(storefront('query { shop { name } }')).rejects.toThrow(/接続できません/);
+    expect(n).toBe(2);
+    vi.stubGlobal('fetch', vi.fn(async () => (++n === 1 ? new Response('busy', { status: first }) : new Response(JSON.stringify({ data: { ok: true } })))));
     n = 0;
     first = 430;
     await expect(storefront('query { shop { name } }')).rejects.toThrow(/430/);

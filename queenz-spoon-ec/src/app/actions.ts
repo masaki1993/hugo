@@ -249,6 +249,9 @@ export async function checkout(input: { delivery: DeliveryInput; gift: GiftSelec
   if (dErr) return { ok: false, error: dErr };
   const gErr = validateGift(input.gift);
   if (gErr) return { ok: false, error: gErr };
+  // 選べるセットは、フレーバーの数がセットの個数と合っているものだけ手続きに進める（画面を通さずにカートを書き換えた場合の歯止め）
+  const broken = cart.lines.find((l) => l.set?.type === 'choose' && l.flavors.reduce((s, f) => s + f.quantity, 0) !== l.set.size);
+  if (broken) return { ok: false, error: `「${broken.title}」のフレーバーの指定を読み取れませんでした。お手数ですが、いったん削除して入れ直してください` };
   const stock = await stockError(null, cart.lines.flatMap((l) => l.flavors.map((f) => ({ handle: f.handle, quantity: f.quantity * l.quantity }))));
   if (stock) return { ok: false, error: stock };
   const res = await commerce().setAttributes(t, { ...deliveryAttributes(input.delivery), ...giftAttributes(input.gift) });

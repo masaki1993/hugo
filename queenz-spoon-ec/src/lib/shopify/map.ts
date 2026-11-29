@@ -1,5 +1,6 @@
 // Storefront API の応答を、画面で使う型に変換する（テストは tests/unit/shopify-map.test.ts）
 
+import { parseBundleFlavors } from '../bundle';
 import type { Attribute, Cart, CartLine, Flavor, OptionProduct, SetProduct, Tone } from '../types';
 import { LINE_ATTR } from '../attributes';
 import { TAX_RATE_FOOD, TAX_RATE_STANDARD } from '../money';
@@ -127,11 +128,7 @@ export function mapCart(c: SfCart, flavorTitles: Record<string, string> = {}): C
     let flavors: CartLine['flavors'] = [];
     if (set?.type === 'choose') {
       const raw = n.attributes.find((a) => a.key === LINE_ATTR.bundleFlavors)?.value;
-      try {
-        flavors = (raw ? JSON.parse(raw) : []).map((f: { handle: string; quantity: number }) => ({ ...f, title: flavorTitles[f.handle] ?? f.handle }));
-      } catch {
-        flavors = [];
-      }
+      flavors = (parseBundleFlavors(raw) ?? []).map((f) => ({ ...f, title: flavorTitles[f.handle] ?? f.handle }));
     } else if (set?.fixedFlavors) {
       flavors = set.fixedFlavors.map((f) => ({ ...f, title: flavorTitles[f.handle] ?? f.handle }));
     }

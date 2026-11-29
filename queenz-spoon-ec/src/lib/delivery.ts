@@ -28,6 +28,13 @@ export function tokyoNow(now: Date): { date: string; hour: number } {
   return { date: t.toISOString().slice(0, 10), hour: t.getUTCHours() };
 }
 
+/** YYYY-MM-DD の形で、実在する日付か */
+export function isDateString(v: string | undefined | null): v is string {
+  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+
 export function addDays(date: string, n: number): string {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
@@ -97,7 +104,7 @@ export function deliveryDateOptions(
 /** 出荷予定日：お届け希望日があれば「希望日 − 配達日数」、なければいちばん早い出荷日 */
 export function shipDateFor(deliveryDate: string | undefined, prefecture: string | undefined, orderedAt: Date, cfg: DeliveryConfig = deliveryRulesDefault(), booked: Record<string, number> = {}): string {
   const region = prefecture ? regionOf(prefecture) : null;
-  if (deliveryDate && region) return addDays(deliveryDate, -cfg.transitDaysByRegion[region]);
+  if (isDateString(deliveryDate) && region) return addDays(deliveryDate, -cfg.transitDaysByRegion[region]);
   return earliestShipDate(orderedAt, cfg, booked);
 }
 

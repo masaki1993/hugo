@@ -5,7 +5,8 @@
 
 import crypto from 'node:crypto';
 import { CART_ATTR, LINE_ATTR } from './attributes';
-import { shipDateFor, validateDeliverySelection } from './delivery';
+import { earliestShipDate, isDateString, shipDateFor, validateDeliverySelection } from './delivery';
+import { parseBundleFlavors } from './bundle';
 import { prefectureFromCode } from './jp-prefectures';
 
 export function verifyShopifyHmac(rawBody: string, hmacHeader: string | null, secret: string | undefined): boolean {
@@ -211,11 +212,9 @@ export function shippedSets(lines: OrderLine[], catalog: Catalog, notes: string[
     const set = catalog.sets[l.variantId];
     let flavors: { handle: string; quantity: number }[] | undefined;
     if (l.bundleFlavors) {
-      try {
-        flavors = JSON.parse(l.bundleFlavors);
-      } catch {
-        notes.push(`「${l.title}」のフレーバー指定を読めませんでした`);
-      }
+      // 行の属性は公開トークンから書けるので、形の合うものだけ使う（配列でない・数が整数でない値で、処理を止めない）
+      flavors = parseBundleFlavors(l.bundleFlavors) ?? undefined;
+      if (!flavors) notes.push(`「${l.title}」のフレーバー指定を読めませんでした`);
       // 行の属性は公開トークンから書けるので、個数がセットの大きさと合っているかを確かめる
       const cups = (flavors ?? []).reduce((n, f) => n + (Number.isInteger(f.quantity) && f.quantity > 0 ? f.quantity : NaN), 0);
       const unknown = (flavors ?? []).filter((f) => !(f.handle in catalog.flavorTitles)).map((f) => f.handle);
@@ -268,11 +267,41 @@ export function planOrderCreated(order: WebhookOrder, catalog: Catalog = { sets:
 
   // 出荷予定日を注文に残す（出荷指示・伝票の連携に使う）
   // 日付の指定がない注文は、繁忙期の出荷上限に達した日を避けて、いちばん早い出荷日にする
-  plan.shipDate = shipDateFor(attrs[CART_ATTR.deliveryDate] || undefined, actual || pref, orderedAt, undefined, booked);
+  // 日付の形でない値（配送日時アプリが別の書式で書いた、書き換えられた）は使わず、いちばん早い出荷日にする（上の確認で delivery-check が付く）
+  plan.shipDate = shipDateFor(isDateString(attrs[CART_ATTR.deliveryDate]) ? attrs[CART_ATTR.deliveryDate] : undefined, actual || pref, orderedAt, undefined, booked);
   plan.metafields.push({ namespace: 'custom', key: 'ship_date', type: 'date', value: plan.shipDate });
 
   if (plan.notes.length) plan.metafields.push({ namespace: 'custom', key: 'staff_notes', type: 'multi_line_text_field', value: plan.notes.join('\n') });
   return plan;
+}
+
+/**
+ * planOrderCreated が想定外の値で失敗しても、Webhook を失敗させ続けない。
+ * 最低限の印（確認用のタグ、ギフトなら金額非表示）だけを付けた計画を返し、スタッフが注文を確認できるようにする
+ */
+export function planOrderCreatedSafe(...args: Parameters<typeof planOrderCreated>): OrderPlan {
+  try {
+    return planOrderCreated(...args);
+  } catch (e) {
+    console.error('planOrderCreated failed', e);
+    const [order, , , booked] = args;
+    const attrs = Object.fromEntries((order.note_attributes ?? []).map((a) => [a.name, a.value]));
+    const gift = attrs[CART_ATTR.gift] === 'true';
+    const shipDate = earliestShipDate(new Date(order.created_at), undefined, booked ?? {});
+    const note = '注文の内容を自動で読み取れませんでした。フレーバーの指定とお届け日時を確認してください';
+    return {
+      tags: [...(gift ? ['gift', 'hide-prices'] : []), 'bundle-check', 'delivery-check'],
+      metafields: [
+        ...(gift ? [{ namespace: 'custom', key: 'hide_prices', type: 'boolean', value: 'true' }] : []),
+        { namespace: 'custom', key: 'ship_date', type: 'date', value: shipDate },
+        { namespace: 'custom', key: 'staff_notes', type: 'multi_line_text_field', value: note },
+      ],
+      notes: [note],
+      inventory: [],
+      shipped: [],
+      shipDate,
+    };
+  }
 }
 
 /**

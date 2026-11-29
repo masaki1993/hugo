@@ -4,7 +4,7 @@
 // 登録するトピック（extensions/shopify.app.toml.example と同じ）：orders/create、orders/cancelled、products/create・update・delete、inventory_levels/update、metaobjects/create・update・delete
 import { NextResponse } from 'next/server';
 import { revalidateTag } from 'next/cache';
-import { MemoryEventStore, SupabaseEventStore, applyCancel, applyPlan, inventoryMode, planOrderCreated, variantGid, verifyShopifyHmac, type Catalog, type EventStore, type WebhookOrder } from '@/lib/webhook';
+import { MemoryEventStore, SupabaseEventStore, applyCancel, applyPlan, inventoryMode, planOrderCreatedSafe, variantGid, verifyShopifyHmac, type Catalog, type EventStore, type WebhookOrder } from '@/lib/webhook';
 import { adminActions } from '@/lib/shopify/admin';
 import { commerce } from '@/lib/commerce';
 import { CATALOG_TAG } from '@/lib/commerce/shopify';
@@ -91,7 +91,7 @@ export async function POST(req: Request) {
         sets: Object.fromEntries(sets.map((s) => [variantGid(s.variantId), { size: s.size, fixedFlavors: s.type === 'omakase' ? s.fixedFlavors : undefined }])),
         flavorTitles: Object.fromEntries(flavors.map((f) => [f.handle, f.title])),
       };
-      const plan = planOrderCreated(order, catalog, lines?.length ? lines : undefined, booked);
+      const plan = planOrderCreatedSafe(order, catalog, lines?.length ? lines : undefined, booked);
       await applyPlan(order.admin_graphql_api_id, plan, adminActions);
       // 繁忙期の出荷上限のために、出荷日ごとの件数を数える（Supabase があるときだけ）
       await recordShipment(order.admin_graphql_api_id, plan.shipDate).catch((e) => console.error('recordShipment failed', e));

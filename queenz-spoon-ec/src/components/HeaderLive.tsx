@@ -45,7 +45,7 @@ export function EarliestBar({ initial }: { initial: string | null }) {
   if (!label) return null;
   return (
     <p className="bg-rose-soft px-4 py-1.5 text-center text-xs text-rose-deep" data-testid="earliest-bar">
-      本日のご注文の最短お届け日 <strong className="font-bold">{label}</strong>
+      本日のご注文の最短お届け日（目安） <strong className="font-bold">{label}</strong>
     </p>
   );
 }

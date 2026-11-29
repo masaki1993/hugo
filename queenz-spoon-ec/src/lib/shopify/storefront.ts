@@ -41,18 +41,20 @@ export async function storefront<T>(query: string, variables: Record<string, unk
     ...(opts.revalidate ? { next: { revalidate: opts.revalidate, tags: opts.tags ?? [] } } : { cache: 'no-store' as RequestCache }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  let res: Response;
-  try {
-    res = await call();
-    // 430（ボット対策）はすぐにやり直しても通らないので、やり直さない
-    if (retryable && res.status >= 500) {
-      await new Promise((r) => setTimeout(r, 300));
+  // 試すのは最大2回（最初の1回＋やり直し1回）
+  let res: Response | null = null;
+  for (let attempt = 0; attempt < (retryable ? 2 : 1); attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 300));
+    try {
       res = await call();
+    } catch (e) {
+      if (attempt === (retryable ? 1 : 0)) throw new ShopifyError('Storefront API に接続できません', e);
+      continue;
     }
-  } catch (e) {
-    if (!retryable) throw new ShopifyError('Storefront API に接続できません', e);
-    res = await call().catch((e2) => { throw new ShopifyError('Storefront API に接続できません', e2); });
+    // 430（ボット対策）はすぐにやり直しても通らないので、やり直さない
+    if (res.status < 500) break;
   }
+  if (!res) throw new ShopifyError('Storefront API に接続できません');
   if (!res.ok) throw new ShopifyError(`Storefront API ${res.status}`);
   const json = (await res.json()) as { data?: T; errors?: unknown };
   if (json.errors) throw new ShopifyError('Storefront API error', json.errors);

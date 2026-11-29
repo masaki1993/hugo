@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { MemoryEventStore, applyCancel, applyPlan, planOrderCreated, restockFrom, verifyShopifyHmac, type Catalog, type OrderLine, type OrderPlan, type WebhookOrder } from '@/lib/webhook';
+import { MemoryEventStore, applyCancel, applyPlan, planOrderCreated, planOrderCreatedSafe, restockFrom, verifyShopifyHmac, type Catalog, type OrderLine, type OrderPlan, type WebhookOrder } from '@/lib/webhook';
 import { codeFromPrefecture, prefectureFromCode } from '@/lib/jp-prefectures';
 
 const SECRET = 'test-secret';
@@ -184,5 +184,39 @@ describe('注文作成時の処理', () => {
     const o = order({ created_at: '2026-12-07T10:00:00+09:00', note_attributes: [{ name: 'delivery_prefecture', value: '東京都' }] });
     expect(planOrderCreated(o, catalog).shipDate).toBe('2026-12-09');
     expect(planOrderCreated(o, catalog, undefined, { '2026-12-09': 40 }).shipDate).toBe('2026-12-10');
+  });
+});
+
+describe('Webhook：形の崩れた値でも止まらない（公開トークンから書ける属性・別のアプリが書いた書式）', () => {
+  const cat: Catalog = { sets: { 'gid://shopify/ProductVariant/8101': { size: 6 } }, flavorTitles: { milk: 'クイーンズミルク' } };
+  const base = (flavorsValue: string, date = '2027-02-10'): WebhookOrder => ({
+    id: 9, admin_graphql_api_id: 'gid://shopify/Order/9', created_at: '2027-02-01T10:00:00+09:00',
+    note_attributes: [{ name: 'gift', value: 'true' }, { name: 'delivery_prefecture', value: '東京都' }, { name: 'delivery_date', value: date }],
+    shipping_address: { province_code: 'JP-13', zip: '150-0001' },
+    line_items: [{ title: '選べる6個セット', quantity: 1, variant_id: 8101, properties: [{ name: '_bundle_flavors', value: flavorsValue }] }],
+  });
+
+  it('_bundle_flavors が配列でない・中身が null・数が整数でないとき、例外にせず bundle-check を付ける', () => {
+    for (const bad of ['{"a":1}', '5', '[null]', '[{"handle":"milk"}]', '[{"handle":"milk","quantity":1.5}]', '[{"handle":5,"quantity":6}]', 'not json', '[]']) {
+      const plan = planOrderCreated(base(bad), cat);
+      expect(plan.tags, bad).toEqual(expect.arrayContaining(['gift', 'hide-prices', 'bundle-check']));
+      expect(plan.shipDate, bad).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+
+  it('delivery_date が日付の形でないとき、例外にせず delivery-check を付け、出荷予定日はいちばん早い日にする', () => {
+    for (const bad of ['2027/02/10', 'abc', '2027-13-45', '2027-02-10T00:00:00Z', '2027-02-30']) {
+      const plan = planOrderCreated(base('[{"handle":"milk","quantity":6}]', bad), cat);
+      expect(plan.tags, bad).toContain('delivery-check');
+      expect(plan.shipDate, bad).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(plan.metafields.find((m) => m.key === 'ship_date')?.value, bad).toBe(plan.shipDate);
+    }
+  });
+
+  it('想定外の失敗でも、確認用のタグとギフトの印だけは付ける（Webhook を失敗させ続けない）', () => {
+    const broken = { ...base('[{"handle":"milk","quantity":6}]'), line_items: null } as unknown as WebhookOrder;
+    const plan = planOrderCreatedSafe(broken, cat);
+    expect(plan.tags).toEqual(['gift', 'hide-prices', 'bundle-check', 'delivery-check']);
+    expect(plan.metafields.map((m) => m.key)).toEqual(['hide_prices', 'ship_date', 'staff_notes']);
   });
 });
