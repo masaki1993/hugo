@@ -230,3 +230,4 @@ delete from shipments where ship_date < current_date - 30;
 - [ ] 問い合わせの重さ：商品一覧（50件ずつ）・カート（最大100行、軽い商品項目）・注文履歴（10件ずつ、軽い項目）が、Storefront API／Customer Account API の上限（複雑さ・コスト）に収まるか。エラーになる場合は件数を下げる（`src/lib/shopify/queries.ts`、`src/lib/customer.ts` の `ORDER_LIST_FIELDS`）
 - [ ] クーポンの変数の型（`cartDiscountCodesUpdate` の `$discountCodes: [String!]!`）が、使う版のスキーマと合っているか
 - [ ] ログアウトすると、カートを手放す（Cookie を消す）。共用の端末で、次の人のチェックアウトに前の会員の情報が出ないこと
+- [ ] `cartTransformCreate` の引数（`functionId` か `functionHandle` か）を、使う版のドキュメントで確かめる

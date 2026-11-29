@@ -153,6 +153,8 @@ export interface AdminActions {
 }
 
 export interface ShippedSet {
+  /** 中身を確かめられなかったセット。在庫の調整（減らす・戻す）には使わない */
+  skipInventory?: true;
   line: string;
   variantId: string;
   /** セットの数 */
@@ -213,6 +215,8 @@ export function shippedSets(lines: OrderLine[], catalog: Catalog, notes: string[
     if (l.group) continue;
     const set = catalog.sets[l.variantId];
     let flavors: { handle: string; quantity: number }[] | undefined;
+    // 中身を確かめられたセットだけ、在庫の調整に使う（買い手が書ける値で、在庫を好きな数だけ動かせないように）
+    let verified = true;
     if (l.bundleFlavors) {
       // 行の属性は公開トークンから書けるので、形の合うものだけ使う（配列でない・数が整数でない値で、処理を止めない）
       flavors = parseBundleFlavors(l.bundleFlavors) ?? undefined;
@@ -221,11 +225,13 @@ export function shippedSets(lines: OrderLine[], catalog: Catalog, notes: string[
       const cups = (flavors ?? []).reduce((n, f) => n + (Number.isInteger(f.quantity) && f.quantity > 0 ? f.quantity : NaN), 0);
       const unknown = (flavors ?? []).filter((f) => !known(f.handle)).map((f) => f.handle);
       if (flavors && set && cups !== set.size) notes.push(`「${l.title}」のフレーバーの数（${Number.isNaN(cups) ? '不正' : cups}個）が、セットの個数（${set.size}個）と合いません`);
-      if (unknown.length && Object.keys(catalog.flavorTitles).length) notes.push(`「${l.title}」に、取り扱いのないフレーバーが入っています（${unknown.join('、')}）`);
+      const hasCatalog = Object.keys(catalog.flavorTitles).length > 0;
+      if (unknown.length && hasCatalog) notes.push(`「${l.title}」に、取り扱いのないフレーバーが入っています（${unknown.join('、')}）`);
+      verified = !!flavors && !!set && cups === set.size && (!hasCatalog || unknown.length === 0);
     } else if (set?.fixedFlavors) {
       flavors = set.fixedFlavors;
     }
-    if (flavors) out.push({ line: l.title, variantId: l.variantId, quantity: l.quantity, flavors: flavors.map((f) => ({ handle: f.handle, title: title(f.handle), quantity: (Number(f.quantity) || 0) * l.quantity })) });
+    if (flavors) out.push({ line: l.title, variantId: l.variantId, quantity: l.quantity, ...(verified ? {} : { skipInventory: true as const }), flavors: flavors.map((f) => ({ handle: f.handle, title: title(f.handle), quantity: (Number(f.quantity) || 0) * l.quantity })) });
   }
   return out;
 }
@@ -250,7 +256,7 @@ export function planOrderCreated(order: WebhookOrder, catalog: Catalog = { sets:
   if (plan.notes.length > before) check.push('bundle-check');
   if (plan.shipped.length) plan.metafields.push({ namespace: 'custom', key: 'shipped_flavors', type: 'json', value: JSON.stringify(plan.shipped) });
   const totals = new Map<string, number>();
-  for (const s of plan.shipped) for (const f of s.flavors) totals.set(f.handle, (totals.get(f.handle) ?? 0) + f.quantity);
+  for (const s of plan.shipped) if (!s.skipInventory) for (const f of s.flavors) totals.set(f.handle, (totals.get(f.handle) ?? 0) + f.quantity);
   plan.inventory = [...totals.entries()].map(([handle, q]) => ({ handle, delta: -q }));
 
   // 配送指定の再確認（チェックアウトで住所を変えた場合など）
@@ -262,6 +268,9 @@ export function planOrderCreated(order: WebhookOrder, catalog: Catalog = { sets:
   const err = validateDeliverySelection(
     { prefecture: actual || pref, date: attrs[CART_ATTR.deliveryDate] || undefined, timeSlot: attrs[CART_ATTR.deliveryTime] || undefined, postalCode: order.shipping_address?.zip },
     orderedAt,
+    undefined,
+    // 繁忙期の出荷上限も確かめ直す（カートで日付を選んでから注文までの間に、その日の枠が埋まることがある）
+    booked,
   );
   if (err) plan.notes.push(err);
   if (plan.notes.length > before2) check.push('delivery-check');
@@ -329,7 +338,8 @@ export async function applyPlan(orderGid: string, plan: OrderPlan, admin: AdminA
 /** 発送フレーバーの記録から、戻す在庫（フレーバーごとの合計）を求める */
 export function restockFrom(shipped: ShippedSet[]): { handle: string; delta: number }[] {
   const totals = new Map<string, number>();
-  for (const s of shipped) for (const f of s.flavors) totals.set(f.handle, (totals.get(f.handle) ?? 0) + f.quantity);
+  // 注文のときに在庫を減らさなかったセット（中身を確かめられなかったもの）は、戻すときも数えない
+  for (const s of shipped) if (!s.skipInventory) for (const f of s.flavors) totals.set(f.handle, (totals.get(f.handle) ?? 0) + f.quantity);
   return [...totals.entries()].map(([handle, q]) => ({ handle, delta: q }));
 }
 

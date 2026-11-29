@@ -212,6 +212,28 @@ describe('Webhook：形の崩れた値でも止まらない（公開トークン
     }
   });
 
+  it('中身を確かめられなかったセット（知らないハンドル・個数が合わない）は、在庫の調整に使わない。戻すときも数えない', () => {
+    const two: WebhookOrder = { ...base('[{"handle":"milk","quantity":6}]'), line_items: [
+      { title: '正しいセット', quantity: 1, variant_id: 8101, properties: [{ name: '_bundle_flavors', value: '[{"handle":"milk","quantity":6}]' }] },
+      { title: '知らない味', quantity: 1, variant_id: 8101, properties: [{ name: '_bundle_flavors', value: '[{"handle":"milk","quantity":5},{"handle":"zzz OR tag:set","quantity":1}]' }] },
+      { title: '数が多い', quantity: 1, variant_id: 8101, properties: [{ name: '_bundle_flavors', value: '[{"handle":"milk","quantity":100}]' }] },
+    ] };
+    const plan = planOrderCreated(two, cat);
+    expect(plan.tags).toContain('bundle-check');
+    expect(plan.inventory).toEqual([{ handle: 'milk', delta: -6 }]);
+    expect(plan.shipped.map((x) => !!x.skipInventory)).toEqual([false, true, true]);
+    expect(restockFrom(plan.shipped)).toEqual([{ handle: 'milk', delta: 6 }]);
+  });
+
+  it('繁忙期の出荷上限を、注文のあとにも確かめ直す（枠が埋まった日の注文に delivery-check）', () => {
+    const order = base('[{"handle":"milk","quantity":6}]', '2026-12-05');
+    order.created_at = '2026-12-01T10:00:00+09:00';
+    const free = planOrderCreated(order, cat, undefined, {});
+    expect(free.tags).not.toContain('delivery-check');
+    const full = planOrderCreated(order, cat, undefined, { [free.shipDate]: 9999 });
+    expect(full.tags).toContain('delivery-check');
+  });
+
   it('delivery_date が日付の形でないとき、例外にせず delivery-check を付け、出荷予定日はいちばん早い日にする', () => {
     for (const bad of ['2027/02/10', 'abc', '2027-13-45', '2027-02-10T00:00:00Z', '2027-02-30']) {
       const plan = planOrderCreated(base('[{"handle":"milk","quantity":6}]', bad), cat);

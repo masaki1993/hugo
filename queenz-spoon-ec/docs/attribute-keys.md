@@ -36,7 +36,7 @@
 | 注文タグ | `bundle-check` | 選べるセットの中身が、セットの個数と合わない・取り扱いのないフレーバーが入っている（スタッフが確認） |
 | 注文タグ | `delivery-check` | カートの都道府県と配送先（`province_code`）が違う、選べない日が指定されている、お届けできない郵便番号（スタッフが確認） |
 | 注文メタフィールド | `custom.hide_prices` | 納品書で金額を出さない |
-| 注文メタフィールド | `custom.shipped_flavors` | 発送したフレーバー（JSON：`[{"line":"商品名","variantId":"…","quantity":セットの数,"flavors":[{"handle":"milk","title":"注文時点の名前","quantity":合計}]}]`）。マイページの注文履歴と再注文に使う |
+| 注文メタフィールド | `custom.shipped_flavors` | 発送したフレーバー（JSON：`[{"line":"商品名","variantId":"…","quantity":セットの数,"flavors":[{"handle":"milk","title":"注文時点の名前","quantity":合計}]}]`）。マイページの注文履歴と再注文に使う。中身を確かめられなかったセット（`bundle-check` の対象）には `"skipInventory":true` が付き、在庫の調整には使わない |
 | 在庫 | フレーバーの在庫 | `INVENTORY_MODE=webhook` のときだけ、発送フレーバーの数ぶん減らす。`orders/cancelled` で戻す |
 | 注文メタフィールド | `custom.inventory_adjusted` | `INVENTORY_MODE=webhook` で在庫を減らし終えた印（真偽値）。キャンセルのとき、この印がある注文だけ在庫を戻す |
 | 注文メタフィールド | `custom.ship_date` | 出荷予定日（お届け希望日 − 配達日数。指定がなければいちばん早い出荷日） |

@@ -154,6 +154,21 @@ describe('Shopify アダプター', () => {
     expect(Object.fromEntries(sets.map((x) => [x.handle, x.available]))).toEqual({ 'ok-6': true, 'short-6': false, 'choose-6': true, 'typo-6': false });
   });
 
+  it('セットのメタフィールドの入力ミス（配列でない fixed_flavors、数字でない set_size、合計の合わない中身）でも一覧は落ちず、そのセットだけ売らない', async () => {
+    const { shopifyAdapter } = await import('@/lib/commerce/shopify');
+    const m = (type: string, size: string, fixed: string) => [{ key: 'set_type', value: type }, { key: 'set_size', value: size }, { key: 'fixed_flavors', value: fixed }];
+    respond = (b) => ({
+      products: {
+        nodes: String(b.variables.query) === 'tag:flavor'
+          ? [product('milk', ['flavor'], 50)]
+          : [product('good-6', ['set'], null, m('omakase', '6', '[{"handle":"milk","quantity":6}]')), product('obj-6', ['set'], null, m('omakase', '6', '{"milk":6}')), product('nan-6', ['set'], null, m('choose', 'six', '[]')), product('sum-6', ['set'], null, m('omakase', '6', '[{"handle":"milk","quantity":5}]'))],
+      },
+    });
+    const sets = await shopifyAdapter.getSets();
+    expect(Object.fromEntries(sets.map((x) => [x.handle, x.available]))).toEqual({ 'good-6': true, 'obj-6': false, 'nan-6': false, 'sum-6': false });
+    expect(sets.every((x) => Number.isInteger(x.size))).toBe(true);
+  });
+
   it('在庫切れ・在庫不足の warnings（Shopify が行を外した／数を減らした）を、呼び出し元に伝える', async () => {
     const { shopifyAdapter } = await import('@/lib/commerce/shopify');
     const { CART_LINES_ADD } = await import('@/lib/shopify/queries');

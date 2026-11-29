@@ -99,6 +99,9 @@ export const adminActions: AdminActions = {
   async adjustInventory(changes, reason) {
     const locationId = process.env.SHOPIFY_LOCATION_ID;
     if (!locationId) throw new Error('SHOPIFY_LOCATION_ID がありません（在庫を減らすロケーション）');
+    // ハンドルは検索の式に入れるので、ハンドルの形（英小文字・数字・ハイフン）のものだけ扱う（式を書き換えさせない）
+    const odd = changes.filter((c) => !/^[a-z0-9][a-z0-9-]{0,254}$/.test(c.handle)).map((c) => c.handle);
+    if (odd.length) throw new Error(`在庫を調整するハンドルの形が正しくありません: ${odd.join(', ')}`);
     // フレーバーの在庫 ID は変わらないので覚えておく（注文のたびに商品を引き直さない）
     const unknown = changes.filter((c) => !itemId.has(c.handle));
     if (unknown.length) {
