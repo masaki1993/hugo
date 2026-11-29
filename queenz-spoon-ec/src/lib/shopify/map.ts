@@ -1,5 +1,6 @@
 // Storefront API の応答を、画面で使う型に変換する（テストは tests/unit/shopify-map.test.ts）
 
+import { parseBundleFlavors } from '../bundle';
 import type { Attribute, Cart, CartLine, Flavor, OptionProduct, SetProduct, Tone } from '../types';
 import { LINE_ATTR } from '../attributes';
 import { TAX_RATE_FOOD, TAX_RATE_STANDARD } from '../money';
@@ -30,6 +31,7 @@ export interface SfCart {
       id: string;
       quantity: number;
       attributes: Attribute[];
+      discountAllocations?: { discountedAmount: { amount: string } }[];
       cost: { amountPerQuantity: { amount: string }; totalAmount: { amount: string } };
       merchandise: { id: string; product: SfProduct };
     }[];
@@ -64,7 +66,7 @@ export function mapFlavor(p: SfProduct): Flavor {
     handle: p.handle,
     title: p.title,
     titleEn: m.title_en,
-    description: p.description,
+    description: p.description ?? '',
     tone: (TONES.includes(m.tone as Tone) ? m.tone : 'milk') as Tone,
     color: m.color || '#E9DFCF',
     kind: m.kind || '',
@@ -86,27 +88,27 @@ export function mapFlavor(p: SfProduct): Flavor {
 export function mapSet(p: SfProduct): SetProduct {
   const m = mf(p);
   const v = p.variants.nodes[0];
-  let fixed: SetProduct['fixedFlavors'];
-  if (m.fixed_flavors) {
-    try {
-      fixed = JSON.parse(m.fixed_flavors);
-    } catch {
-      fixed = undefined;
-    }
-  }
+  // メタフィールドの入力ミス（配列でない・数が整数でない）で、一覧のページごと落とさない。形の合う値だけ使い、合わなければ売らない
+  const fixed: SetProduct['fixedFlavors'] = parseBundleFlavors(m.fixed_flavors) ?? undefined;
+  const size = Number(m.set_size);
+  const sizeOk = Number.isInteger(size) && size > 0;
+  const configured = sizeOk && (m.set_type === 'choose' || (m.set_type === 'omakase' && !!fixed && fixed.reduce((s, f) => s + f.quantity, 0) === size));
+  if (!configured) console.error(`セット「${p.handle}」のメタフィールド（set_type / set_size / fixed_flavors）を確認してください`);
   return {
     id: p.id,
     variantId: v?.id ?? '',
     handle: p.handle,
     title: p.title,
     type: m.set_type === 'omakase' ? 'omakase' : 'choose',
-    size: Number(m.set_size || 6),
+    size: sizeOk ? size : 6,
+    ...(m.sort_order && Number.isFinite(Number(m.sort_order)) ? { sortOrder: Number(m.sort_order) } : {}),
     price: Number(v?.price.amount ?? 0),
     description: p.description,
     tone: (TONES.includes(m.tone as Tone) ? m.tone : 'caramel') as Tone,
     fixedFlavors: fixed,
-    available: !!v?.availableForSale,
-    image: p.featuredImage,
+    // set_type の入れ忘れ・書き間違いは、選べるセットとして売らずに「在庫なし」にして気づけるようにする
+    available: !!v?.availableForSale && configured,
+    image: p.featuredImage ?? null,
     images: p.images?.nodes ?? [],
     tags: p.tags,
   };
@@ -125,36 +127,39 @@ export function mapCart(c: SfCart, flavorTitles: Record<string, string> = {}): C
     let flavors: CartLine['flavors'] = [];
     if (set?.type === 'choose') {
       const raw = n.attributes.find((a) => a.key === LINE_ATTR.bundleFlavors)?.value;
-      try {
-        flavors = (raw ? JSON.parse(raw) : []).map((f: { handle: string; quantity: number }) => ({ ...f, title: flavorTitles[f.handle] ?? f.handle }));
-      } catch {
-        flavors = [];
-      }
+      flavors = (parseBundleFlavors(raw) ?? []).map((f) => ({ ...f, title: Object.hasOwn(flavorTitles, f.handle) ? flavorTitles[f.handle] : f.handle }));
     } else if (set?.fixedFlavors) {
-      flavors = set.fixedFlavors.map((f) => ({ ...f, title: flavorTitles[f.handle] ?? f.handle }));
+      flavors = set.fixedFlavors.map((f) => ({ ...f, title: Object.hasOwn(flavorTitles, f.handle) ? flavorTitles[f.handle] : f.handle }));
     }
     return {
       id: n.id,
+      discount: Math.round((n.discountAllocations ?? []).reduce((s, x) => s + Number(x.discountedAmount.amount), 0)),
       merchandiseId: n.merchandise.id,
       quantity: n.quantity,
       title: p.title,
       kind: isSet ? 'set' : 'option',
       set,
       unitPrice: Number(n.cost.amountPerQuantity.amount),
-      totalPrice: Number(n.cost.totalAmount.amount),
+      // 行の金額は割引前（単価 × 数量）にそろえる。割引はカート全体の discount で持つ
+      totalPrice: Number(n.cost.amountPerQuantity.amount) * n.quantity,
       taxRate: isSet ? TAX_RATE_FOOD : TAX_RATE_STANDARD,
       attributes: n.attributes,
       flavors,
     };
   });
-  const subtotal = Number(c.cost.subtotalAmount.amount);
-  const discount = c.discountAllocations.reduce((s, d) => s + Number(d.discountedAmount.amount), 0);
+  // 小計は割引前（単価 × 数量）。割引は、Shopify が返す「割引の割り当て」の合計で求める
+  // （行に割り当てられた分＋カート全体に割り当てられた分。合計金額からの引き算にすると、税や送料が合計に含まれる設定で狂う）。
+  // 送料無料のクーポンは商品の割引ではないので、ここには入らない（送料はチェックアウトで確定）。
+  const subtotal = lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0);
+  const allocated = (list: { discountedAmount: { amount: string } }[] | undefined) => (list ?? []).reduce((s, a) => s + Number(a.discountedAmount.amount), 0);
+  const discount = Math.min(subtotal, Math.round(allocated(c.discountAllocations) + c.lines.nodes.reduce((s, n) => s + allocated(n.discountAllocations), 0)));
   return {
     id: c.id,
     lines,
     attributes: Object.fromEntries(c.attributes.map((a) => [a.key, a.value])),
     discountCodes: c.discountCodes,
     totalQuantity: lines.filter((l) => l.kind === 'set').reduce((s, l) => s + l.quantity, 0),
+    totalCups: lines.reduce((s, l) => s + (l.set?.size ?? 0) * l.quantity, 0),
     subtotal,
     discount,
     checkoutUrl: c.checkoutUrl,

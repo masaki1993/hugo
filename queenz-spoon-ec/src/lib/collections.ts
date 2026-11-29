@@ -21,11 +21,18 @@ export function inCollection(set: SetProduct, c: Collection): boolean {
 
 export type SortKey = 'recommended' | 'price-asc' | 'price-desc' | 'title';
 
+/** 在庫と価格で絞り込む */
+export function filterSets(sets: SetProduct[], f: { inStock?: boolean; min?: number; max?: number }): SetProduct[] {
+  return sets.filter((s) => (!f.inStock || s.available) && (f.min === undefined || s.price >= f.min) && (f.max === undefined || s.price <= f.max));
+}
+
 export function sortSets(sets: SetProduct[], key: SortKey): SetProduct[] {
   const s = [...sets];
   if (key === 'price-asc') s.sort((a, b) => a.price - b.price);
   else if (key === 'price-desc') s.sort((a, b) => b.price - a.price);
   else if (key === 'title') s.sort((a, b) => a.title.localeCompare(b.title, 'ja'));
+  // おすすめ順：お店が決めた並び（custom.sort_order の小さい順）。番号のない商品は、もとの順のまま後ろに置く
+  else s.sort((a, b) => (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER));
   return s;
 }
 

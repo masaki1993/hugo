@@ -38,6 +38,12 @@
       "tag": "choose"
     },
     {
+      "handle": "limited",
+      "title": "数量限定",
+      "en": "Limited",
+      "tag": "limited"
+    },
+    {
       "handle": "gift",
       "title": "内祝ギフト",
       "en": "Gift",

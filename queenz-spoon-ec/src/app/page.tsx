@@ -3,8 +3,9 @@ import { commerce } from '@/lib/commerce';
 import { SetCard } from '@/components/SetCard';
 import { Media } from '@/components/Media';
 import { HeroSlider, type Slide } from '@/components/HeroSlider';
-import { inCollection, sizeCollections } from '@/lib/collections';
-import news from '@content/news.json';
+import { Newsletter } from '@/components/Newsletter';
+import { getCollection, inCollection, sizeCollections } from '@/lib/collections';
+import { getNews, newsAnchor } from '@/lib/content';
 import { site } from '@/lib/site';
 
 const SLIDES: Slide[] = [
@@ -14,10 +15,30 @@ const SLIDES: Slide[] = [
 ];
 
 export default async function Home() {
-  const sets = await commerce().getSets();
+  const [sets, news] = await Promise.all([commerce().getSets(), getNews()]);
   return (
     <>
       <HeroSlider slides={SLIDES} />
+
+      {(() => {
+        const c = getCollection('limited');
+        const items = c ? sets.filter((s) => inCollection(s, c)).slice(0, 6) : [];
+        if (!c || !items.length) return null;
+        return (
+          <section className="bg-rose-soft/50 py-14" aria-labelledby="sec-limited">
+            <div className="wrap">
+              <h2 id="sec-limited" className="text-center">
+                <span className="block font-[family-name:var(--font-latin)] text-3xl font-medium tracking-[0.14em]" lang="en">Seasonal</span>
+                <span className="note mt-1 block font-[family-name:var(--font-sans)] font-normal">季節のフレーバーが入った、数量限定のセット</span>
+              </h2>
+              <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3" role="list">
+                {items.map((s) => <li key={s.id}><SetCard set={s} /></li>)}
+              </ul>
+              <p className="mt-8 text-center"><Link href="/collections/limited" className="btn btn-ghost btn-sm">商品をもっとみる</Link></p>
+            </div>
+          </section>
+        );
+      })()}
 
       {sizeCollections.map((c, n) => {
         const items = sets.filter((s) => inCollection(s, c)).slice(0, 5);
@@ -41,9 +62,9 @@ export default async function Home() {
       <section className="wrap py-14" aria-labelledby="news-title">
         <h2 id="news-title" className="text-center font-[family-name:var(--font-latin)] text-3xl font-medium tracking-[0.14em]" lang="en">News</h2>
         <ul className="mx-auto mt-6 max-w-2xl divide-y divide-line border-y border-line" role="list">
-          {news.items.slice(0, 5).map((n) => (
+          {news.slice(0, 5).map((n, i) => (
             <li key={n.date + n.title}>
-              <Link href={`/news#n-${n.date}`} className="grid gap-1 py-4 no-underline hover:text-rose sm:grid-cols-[7em_1fr]">
+              <Link href={`/news#${newsAnchor(news, i)}`} className="grid gap-1 py-4 no-underline hover:text-rose sm:grid-cols-[7em_1fr]">
                 <time dateTime={n.date} className="note">{n.date.replace(/-/g, '.')}</time>
                 <span>{n.title}</span>
               </Link>
@@ -66,6 +87,11 @@ export default async function Home() {
             </p>
           </div>
         </div>
+      </section>
+
+      <section className="wrap max-w-xl py-14" aria-labelledby="nl-title">
+        <h2 id="nl-title" className="text-center font-[family-name:var(--font-latin)] text-3xl font-medium tracking-[0.14em]" lang="en">Newsletter</h2>
+        <div className="mt-6"><Newsletter id="home-nl" /></div>
       </section>
     </>
   );

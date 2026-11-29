@@ -14,7 +14,7 @@ async function login(formData: FormData) {
 }
 
 export default function DemoLogin() {
-  if (accountMode() !== 'demo') notFound();
+  if (accountMode() !== 'demo') notFound(); // 実ストアにつないでいるときは出さない
   return (
     <div className="wrap max-w-md py-12">
       <p className="tag tag-rose">デモ</p>

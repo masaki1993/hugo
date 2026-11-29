@@ -1,5 +1,5 @@
 {
-  "_note": "デモモード用の商品データ。Shopify 接続時は使わず、Shopify の商品・メタフィールドから読み込む。フレーバー・価格・種類別・原材料・アレルゲンはすべて仮（店で確定後に Shopify 側へ登録）。 セットの tags は Shopify の商品タグと同じ（6cups / 12cups / 18cups / omakase / choose / classic / gift）。",
+  "_note": "デモモード用の商品データ。Shopify 接続時は使わず、Shopify の商品・メタフィールドから読み込む。フレーバー・価格・種類別・原材料・アレルゲンはすべて仮（店で確定後に Shopify 側へ登録）。 セットの tags は Shopify の商品タグと同じ（6cups / 12cups / 18cups / omakase / choose / classic / gift / limited）。",
   "flavors": [
     {
       "id": "gid://shopify/Product/9001",
@@ -137,7 +137,8 @@
       "description": "定番の人気フレーバーと、季節のフレーバーをお店が詰め合わせます。はじめての方や、贈りものにも。",
       "tags": [
         "6cups",
-        "omakase"
+        "omakase",
+        "limited"
       ],
       "fixedFlavors": [
         {
@@ -268,7 +269,8 @@
       "description": "定番と季節の味を、お店がバランスよく12個詰め合わせます。",
       "tags": [
         "12cups",
-        "omakase"
+        "omakase",
+        "limited"
       ],
       "fixedFlavors": [
         {
@@ -378,7 +380,8 @@
       "description": "定番と季節の味を、たっぷり18個。集まりや、まとめ買いに。",
       "tags": [
         "18cups",
-        "omakase"
+        "omakase",
+        "limited"
       ],
       "fixedFlavors": [
         {

@@ -83,7 +83,10 @@ function parseFlavors(attrs: Attribute[]): { handle: string; quantity: number }[
   const raw = attrs.find((a) => a.key === LINE_ATTR.bundleFlavors)?.value;
   if (!raw) return [];
   try {
-    return JSON.parse(raw);
+    const v: unknown = JSON.parse(raw);
+    // 書き換えられた値でも落ちないように、形の合うものだけ使う
+    if (!Array.isArray(v)) return [];
+    return v.filter((x): x is { handle: string; quantity: number } => !!x && typeof x.handle === 'string' && Number.isInteger(x.quantity) && x.quantity > 0).map((x) => ({ handle: x.handle, quantity: x.quantity }));
   } catch {
     return [];
   }
@@ -127,6 +130,7 @@ export function buildDemoCart(state: DemoState): Cart {
     attributes: state.attributes,
     discountCodes,
     totalQuantity: lines.filter((l) => l.kind === 'set').reduce((s, l) => s + l.quantity, 0),
+    totalCups: lines.reduce((s, l) => s + (l.set?.size ?? 0) * l.quantity, 0),
     subtotal,
     discount,
     checkoutUrl: `/demo-checkout?cart=${encodeURIComponent(encode(state))}`,
@@ -183,8 +187,14 @@ export const demoAdapter: CommerceAdapter = {
   },
   async setAttributes(token, attrs) {
     const s = decode(token) ?? newState();
-    s.attributes = { ...s.attributes, ...attrs };
+    s.attributes = Object.fromEntries(Object.entries({ ...s.attributes, ...attrs }).filter(([, v]) => v !== ''));
     return result(s);
+  },
+  async setBuyer(token) {
+    return result(decode(token) ?? newState());
+  },
+  async setDeliveryAddress(token) {
+    return result(decode(token) ?? newState());
   },
   async setDiscountCodes(token, codes) {
     const s = decode(token) ?? newState();

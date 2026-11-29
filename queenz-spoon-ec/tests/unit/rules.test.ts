@@ -4,7 +4,11 @@ import { includedTax, taxBreakdown, yen } from '@/lib/money';
 import { maxPickable, normalizePicks, omakaseAvailable, validatePicks } from '@/lib/bundle';
 import { giftAttributes, readGift, validateGift } from '@/lib/gift';
 import { ALL_CART_ATTR_KEYS, CART_ATTR, LINE_ATTR } from '@/lib/attributes';
-import { demoFlavors, demoSets } from '@/lib/commerce/demo';
+import { demoAdapter, demoFlavors, demoSets } from '@/lib/commerce/demo';
+import fs from 'node:fs';
+import path from 'node:path';
+import { deliveryRules } from '@/lib/delivery';
+import { giftOptions } from '@/lib/gift';
 
 describe('送料（冷凍便）', () => {
   it('地域と個数で箱の大きさと送料が決まる', () => {
@@ -16,6 +20,19 @@ describe('送料（冷凍便）', () => {
   });
   it('大きい箱に入らない数は箱を分ける', () => {
     expect(estimateShipping('東京都', 30)).toBe(2300 + 1600);
+  });
+  it('箱の大きさはセットの数ではなく、カップの数で決まる（18個セット1つは100サイズ）', async () => {
+    const add = async (variant: number, qty = 1) => (await demoAdapter.addLines(undefined, [{ merchandiseId: `gid://shopify/ProductVariant/${variant}`, quantity: qty }])).cart;
+    const six = await add(8103);
+    const twelve = await add(8104);
+    const eighteen = await add(8110);
+    const twoSixes = await add(8103, 2);
+    expect([six.totalCups, twelve.totalCups, eighteen.totalCups, twoSixes.totalCups]).toEqual([6, 12, 18, 12]);
+    expect(eighteen.totalQuantity).toBe(1);
+    expect(estimateShipping('東京都', six.totalCups)).toBe(1600);
+    expect(estimateShipping('東京都', twelve.totalCups)).toBe(1900);
+    expect(estimateShipping('東京都', eighteen.totalCups)).toBe(2300);
+    expect(estimateShipping('東京都', twoSixes.totalCups)).toBe(1900);
   });
   it('都道府県がわからないとき・0個のときは出さない', () => {
     expect(estimateShipping('', 6)).toBeNull();
@@ -82,14 +99,29 @@ describe('ギフト', () => {
   it('文字数・選択肢・名入れの条件を確かめる', () => {
     expect(validateGift({ isGift: true, message: 'あ'.repeat(121) })).toMatch(/120文字/);
     expect(validateGift({ isGift: true, noshi: 'xxx' })).toMatch(/熨斗/);
-    expect(validateGift({ isGift: true, noshi: 'none', noshiName: '山田' })).toMatch(/名入れ/);
+    // 熨斗を「なし」に戻したあとに名前が残っていても、止めない（名前は書き込まない）
+    expect(validateGift({ isGift: true, noshi: 'none', noshiName: '山田' })).toBeNull();
+    expect(giftAttributes({ isGift: true, noshi: 'none', noshiName: '山田' }).gift_noshi_name).toBe('');
+    expect(giftAttributes({ isGift: true, noshi: 'oseibo', noshiName: ' 山田 ' }).gift_noshi_name).toBe('山田');
     expect(validateGift({ isGift: true, noshi: 'oseibo', noshiName: '山田', wrapping: 'standard', message: 'ありがとう' })).toBeNull();
+  });
+});
+
+describe('文書と設定の一致（物流・アプリ連携の基準になる一覧）', () => {
+  const doc = fs.readFileSync(path.resolve(__dirname, '../../docs/attribute-keys.md'), 'utf8');
+  it('属性キー一覧に、すべてのキーが載っている', () => {
+    for (const k of [...ALL_CART_ATTR_KEYS, ...Object.values(LINE_ATTR)]) expect(doc, k).toContain(`\`${k}\``);
+  });
+  it('熨斗・包装・時間帯の ID が、設定ファイルと一致している', () => {
+    for (const n of giftOptions.noshi) expect(doc, n.id).toContain(`\`${n.id}\``);
+    for (const w of giftOptions.wrapping) expect(doc, w.id).toContain(`\`${w.id}\``);
+    for (const t of deliveryRules.timeSlots) expect(doc, t.id).toContain(`\`${t.id}\``);
   });
 });
 
 describe('属性キー（変えない約束）', () => {
   it('配送・ギフトの注文属性キーは決めた名前のまま', () => {
-    expect(ALL_CART_ATTR_KEYS).toEqual(['delivery_date', 'delivery_time', 'delivery_prefecture', 'gift', 'gift_noshi', 'gift_noshi_name', 'gift_wrapping', 'gift_message', 'hide_prices']);
+    expect(ALL_CART_ATTR_KEYS).toEqual(['delivery_date', 'delivery_time', 'delivery_prefecture', 'delivery_postal_code', 'gift', 'gift_noshi', 'gift_noshi_name', 'gift_wrapping', 'gift_message', 'hide_prices']);
     expect(LINE_ATTR.bundleFlavors.startsWith('_')).toBe(true); // チェックアウトで顧客に見せない
   });
 });

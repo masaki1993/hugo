@@ -9,6 +9,8 @@ export const CART_ATTR = {
   deliveryTime: 'delivery_time',
   /** 配送先の都道府県（カートで選んだもの。配達日数と送料の計算に使う） */
   deliveryPrefecture: 'delivery_prefecture',
+  /** カートで入れた郵便番号（任意。お届けできる地域かの確認用） */
+  deliveryPostalCode: 'delivery_postal_code',
   /** ギフト注文か（"true" / "false"） */
   gift: 'gift',
   /** 熨斗の種類 ID */
@@ -25,7 +27,7 @@ export const CART_ATTR = {
 
 /** 行（ライン）の属性。先頭が "_" のキーはチェックアウトで顧客に表示されない */
 export const LINE_ATTR = {
-  /** 選べるセットで選んだフレーバー（JSON: [{handle, quantity}]）。Cart Transform で構成品に展開する */
+  /** 選べるセットで選んだフレーバー（JSON: [{handle, variantId, quantity}]）。Cart Transform で構成品に展開する */
   bundleFlavors: '_bundle_flavors',
   /** 用途（home / gift） */
   purpose: '_purpose',

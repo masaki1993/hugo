@@ -4,12 +4,14 @@ import './globals.css';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
 import { isDemo } from '@/lib/commerce';
+import { site } from '@/lib/site';
 
 const shippori = Shippori_Mincho({ weight: ['500', '600'], subsets: ['latin'], variable: '--font-shippori', display: 'swap', preload: false });
 const zen = Zen_Kaku_Gothic_New({ weight: ['400', '500', '700'], subsets: ['latin'], variable: '--font-zen', display: 'swap', preload: false });
 const cormorant = Cormorant_Garamond({ weight: ['500', '600'], style: ['normal', 'italic'], subsets: ['latin'], variable: '--font-cormorant', display: 'swap' });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(site.url),
   title: { default: "Queen'z Spoon オンラインショップ", template: "%s｜Queen'z Spoon オンラインショップ" },
   description: '産地から届く素材を手間ひまかけて仕込んだジェラートを、冷凍便でご自宅へ。選べるセット、季節のおまかせセット、ギフトにも。',
   robots: isDemo() ? { index: false, follow: false } : undefined,

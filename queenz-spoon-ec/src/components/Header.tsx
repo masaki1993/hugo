@@ -1,29 +1,13 @@
 import Link from 'next/link';
 import { LogoMark, Wordmark } from './Logo';
 import { Drawer, type DrawerGroup } from './Drawer';
-import { getCart } from '@/app/actions';
+import { CartLink, EarliestBar } from './HeaderLive';
 import { collections, sizeCollections } from '@/lib/collections';
-import { PREFECTURES, deliveryDateOptions } from '@/lib/delivery';
+import { earliestDeliveryLabel } from '@/lib/delivery';
 import { site } from '@/lib/site';
 
-/** きょう注文した場合の、いちばん早いお届け日（配達日数がいちばん短い地域） */
-function earliestDelivery(): string | null {
-  const now = new Date();
-  let best: { date: string; label: string } | null = null;
-  const seen = new Set<string>();
-  for (const p of PREFECTURES) {
-    if (seen.has(p.region)) continue;
-    seen.add(p.region);
-    const o = deliveryDateOptions(now, p.name)[0];
-    if (o && (!best || o.date < best.date)) best = o;
-  }
-  return best?.label ?? null;
-}
-
-export async function Header() {
-  const cart = await getCart();
-  const count = cart?.totalQuantity ?? 0;
-  const earliest = earliestDelivery();
+export function Header() {
+  const earliest = earliestDeliveryLabel(new Date());
   const groups: DrawerGroup[] = [
     { title: 'Products', links: collections.map((c) => ({ href: `/collections/${c.handle}`, label: c.title })) },
     {
@@ -46,12 +30,10 @@ export async function Header() {
     },
   ];
   return (
-    <header className="sticky top-0 z-40">
-      {earliest && (
-        <p className="bg-rose-soft px-4 py-1.5 text-center text-xs text-rose-deep" data-testid="earliest-bar">
-          本日のご注文の最短お届け日 <strong className="font-bold">{earliest}</strong>
-        </p>
-      )}
+    <>
+      <EarliestBar initial={earliest} />
+      {/* スマホでは、黒いヘッダーだけを上に固定する（味を選ぶ画面を広く使う）。PC では大きさのナビも固定 */}
+      <header className="sticky top-0 z-40">
       <div className="bg-ink text-cream">
         <div className="wrap grid h-16 grid-cols-[1fr_auto_1fr] items-center">
           <div className="flex items-center"><Drawer groups={groups} /></div>
@@ -63,14 +45,12 @@ export async function Header() {
             <Link href="/account" className="flex min-h-11 min-w-11 items-center justify-center no-underline hover:opacity-70" aria-label="マイページ">
               <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>
             </Link>
-            <Link href="/cart" className="relative flex min-h-11 min-w-11 items-center justify-center no-underline hover:opacity-70" aria-label={`カート（${count}点）`}>
-              <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /><path d="M9 8V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>
-              {count > 0 && <span className="absolute right-0 top-0 grid h-5 min-w-5 place-items-center rounded-full bg-rose px-1 text-[0.6875rem] font-bold text-white" aria-hidden="true" data-testid="cart-count">{count}</span>}
-            </Link>
+            <CartLink />
           </div>
         </div>
       </div>
-      <nav aria-label="セットの大きさ" className="border-b border-line bg-white">
+      </header>
+      <nav aria-label="セットの大きさ" className="z-30 border-b border-line bg-white md:sticky md:top-16">
         <ul className="wrap grid grid-cols-3 text-center text-sm">
           {sizeCollections.map((c) => (
             <li key={c.handle}>
@@ -83,6 +63,6 @@ export async function Header() {
           ))}
         </ul>
       </nav>
-    </header>
+    </>
   );
 }

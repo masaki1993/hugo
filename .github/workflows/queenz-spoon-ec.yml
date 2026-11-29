@@ -20,9 +20,12 @@ jobs:
           cache-dependency-path: queenz-spoon-ec/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
         env:
           CI: true
+          # 見た目の比較は、この環境で基準の画像を作り直してから 1 にする（queenz-spoon-ec/README.md）
+          VISUAL: '0'

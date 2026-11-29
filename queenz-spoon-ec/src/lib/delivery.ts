@@ -28,6 +28,13 @@ export function tokyoNow(now: Date): { date: string; hour: number } {
   return { date: t.toISOString().slice(0, 10), hour: t.getUTCHours() };
 }
 
+/** YYYY-MM-DD の形で、実在する日付か */
+export function isDateString(v: string | undefined | null): v is string {
+  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+
 export function addDays(date: string, n: number): string {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
@@ -94,6 +101,13 @@ export function deliveryDateOptions(
   return out;
 }
 
+/** 出荷予定日：お届け希望日があれば「希望日 − 配達日数」、なければいちばん早い出荷日 */
+export function shipDateFor(deliveryDate: string | undefined, prefecture: string | undefined, orderedAt: Date, cfg: DeliveryConfig = deliveryRulesDefault(), booked: Record<string, number> = {}): string {
+  const region = prefecture ? regionOf(prefecture) : null;
+  if (isDateString(deliveryDate) && region) return addDays(deliveryDate, -cfg.transitDaysByRegion[region]);
+  return earliestShipDate(orderedAt, cfg, booked);
+}
+
 /** 離島など、冷凍便でお届けできない郵便番号か */
 export function isExcludedPostalCode(postalCode: string, cfg: DeliveryConfig = deliveryRulesDefault()): boolean {
   const digits = postalCode.replace(/[^0-9]/g, '');
@@ -125,3 +139,22 @@ export function validateDeliverySelection(
 }
 
 export const deliveryRules: DeliveryConfig = deliveryConfig as DeliveryConfig;
+
+/** きょう注文した場合の、いちばん早いお届け日（配達日数がいちばん短い地域） */
+export function earliestDeliveryLabel(now: Date): string | null {
+  let best: DeliveryDateOption | null = null;
+  const seen = new Set<string>();
+  for (const p of PREFECTURES) {
+    if (seen.has(p.region)) continue;
+    seen.add(p.region);
+    const o = deliveryDateOptions(now, p.name)[0];
+    if (o && (!best || o.date < best.date)) best = o;
+  }
+  return best?.label ?? null;
+}
+
+/** 前に保存したお届け日が、いまの選択肢にあればそのまま、なければ「指定なし」（空）に戻す。expired は、戻したことを知らせるための印 */
+export function reconcileDeliveryDate(picked: string, options: DeliveryDateOption[]): { date: string; expired: boolean } {
+  const ok = !!picked && options.some((o) => o.date === picked);
+  return { date: ok ? picked : '', expired: !!picked && !ok && options.length > 0 };
+}

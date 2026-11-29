@@ -44,6 +44,14 @@ test('アクセス制御：他の会員の注文は、番号を指定しても�
   await expect(page.getByText('大阪府')).toHaveCount(0);
 });
 
+test('メールマガジン：メールアドレスの形を確かめて登録する', async ({ page }) => {
+  await page.goto('/');
+  const form = page.locator('section', { has: page.getByRole('heading', { name: 'Newsletter' }) });
+  await form.getByPlaceholder('メールアドレス').fill('hanako@example.com');
+  await form.getByRole('button', { name: '登録' }).click();
+  await expect(form.getByRole('status')).toHaveText('登録しました。ありがとうございます。');
+});
+
 test('改ざんしたセッションでは、ログインできない', async ({ page, context }) => {
   const forged = Buffer.from(JSON.stringify({ kind: 'demo', customerId: 'gid://shopify/Customer/5002' })).toString('base64url');
   await context.addCookies([{ name: 'qs_session', value: `${forged}.invalid`, url: 'http://127.0.0.1:3100' }]);
@@ -51,7 +59,7 @@ test('改ざんしたセッションでは、ログインできない', async ({
   await expect(page.getByRole('link', { name: 'ログイン・会員登録' })).toBeVisible();
 });
 
-test('Webhook：署名が不正なら拒否し、同じイベントの2回目は何もしない', async ({ request }) => {
+test('Webhook：署名が不正なら拒否し、扱わないトピックは何もしない', async ({ request }) => {
   const body = JSON.stringify({ id: 1 });
   const bad = await request.post('/api/webhooks/shopify', { data: body, headers: { 'content-type': 'application/json', 'x-shopify-hmac-sha256': 'bogus', 'x-shopify-topic': 'app/uninstalled', 'x-shopify-event-id': 'e2e-1' } });
   expect(bad.status()).toBe(401);
@@ -60,5 +68,9 @@ test('Webhook：署名が不正なら拒否し、同じイベントの2回目は
   const first = await request.post('/api/webhooks/shopify', { data: body, headers });
   expect(await first.json()).toMatchObject({ ok: true, ignored: 'app/uninstalled' });
   const second = await request.post('/api/webhooks/shopify', { data: body, headers });
-  expect(await second.json()).toMatchObject({ ok: true, duplicate: true });
+  // 扱わないトピックは記録しない（同じ出来事の別のトピックを、重複として捨てないため）。重複の判定はユニットテストで確かめている
+  expect(await second.json()).toMatchObject({ ok: true, ignored: 'app/uninstalled' });
+  // 商品・在庫が変わった知らせでは、商品一覧のキャッシュを捨てる
+  const upd = await request.post('/api/webhooks/shopify', { data: body, headers: { ...headers, 'x-shopify-topic': 'products/update', 'x-shopify-event-id': `e2e-p-${Date.now()}` } });
+  expect(await upd.json()).toMatchObject({ ok: true, revalidated: 'catalog' });
 });

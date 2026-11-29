@@ -2,15 +2,18 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import type { Cart } from '@/lib/types';
 import { applyCoupon, checkout, removeLine, saveDelivery, saveGift, updateLineQuantity, type ActionResult } from '@/app/actions';
 import { CART_ATTR } from '@/lib/attributes';
-import { PREFECTURES, deliveryDateOptions, deliveryRules, isExcludedPostalCode } from '@/lib/delivery';
+import { PREFECTURES, deliveryDateOptions, deliveryRules, isExcludedPostalCode, reconcileDeliveryDate } from '@/lib/delivery';
 import { estimateShipping } from '@/lib/shipping';
 import { giftOptions, readGift } from '@/lib/gift';
-import { taxBreakdown, yen } from '@/lib/money';
+import { splitProportional, taxBreakdown, yen } from '@/lib/money';
+import { notifyCartChanged } from './HeaderLive';
 
 function useAction() {
+  const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -18,15 +21,24 @@ function useAction() {
     setError(null);
     setDone(null);
     start(async () => {
-      const r = await fn();
-      if (r && !r.ok) setError(r.error);
-      else if (okMessage) setDone(okMessage);
+      try {
+        const r = await fn();
+        notifyCartChanged();
+        // カートのページを読み直す（サーバー側では、ほかのページのキャッシュを捨てない）
+        router.refresh();
+        if (r && !r.ok) setError(r.error);
+        else if (okMessage) setDone(okMessage);
+      } catch (e) {
+        // チェックアウトへ移るとき（redirect）は Next.js が処理する。それ以外は、つながらなかったことを伝える
+        if (e && typeof e === 'object' && 'digest' in e && String((e as { digest: unknown }).digest).startsWith('NEXT_REDIRECT')) throw e;
+        setError('ただいま操作できません。時間をおいて、もう一度お試しください');
+      }
     });
   };
   return { pending, error, done, run };
 }
 
-export function CartView({ cart }: { cart: Cart }) {
+export function CartView({ cart, booked, now, wrapPrice: wrapUnit }: { cart: Cart; booked: Record<string, number>; /** サーバーの時刻（端末の時計がずれていても、選べる日がサーバーの判定と合うように） */ now: number; /** ギフト包装の1セットあたりの料金（Shopify の商品の価格。見つからなければ null） */ wrapPrice: number | null }) {
   const a = cart.attributes;
   const lines = useAction();
   const delivery = useAction();
@@ -35,18 +47,32 @@ export function CartView({ cart }: { cart: Cart }) {
   const pay = useAction();
 
   const [prefecture, setPrefecture] = useState(a[CART_ATTR.deliveryPrefecture] ?? '');
-  const [date, setDate] = useState(a[CART_ATTR.deliveryDate] ?? '');
+  const [pickedDate, setDate] = useState(a[CART_ATTR.deliveryDate] ?? '');
   const [slot, setSlot] = useState(a[CART_ATTR.deliveryTime] ?? '');
-  const [postal, setPostal] = useState('');
-  const dateOptions = useMemo(() => (prefecture ? deliveryDateOptions(new Date(), prefecture) : []), [prefecture]);
+  const [postal, setPostal] = useState(a[CART_ATTR.deliveryPostalCode] ?? '');
+  const dateOptions = useMemo(() => (prefecture ? deliveryDateOptions(new Date(now), prefecture, undefined, booked) : []), [prefecture, booked, now]);
+  // 前に保存した日が、もう選べなくなっていることがある（日がたった、休業日になった、など）。そのときは「指定なし」に戻して知らせる
+  const { date, expired: dateExpired } = reconcileDeliveryDate(pickedDate, dateOptions);
   const g0 = readGift(a);
   const [g, setG] = useState(g0);
   const [code, setCode] = useState(cart.discountCodes[0]?.code ?? '');
 
-  const shippingFee = prefecture ? estimateShipping(prefecture, cart.totalQuantity, cart.subtotal) : null;
-  const total = cart.subtotal - cart.discount + (shippingFee ?? 0);
+  const shippingFee = prefecture ? estimateShipping(prefecture, cart.totalCups, cart.subtotal) : null;
+  // ギフト包装は、保存（または購入手続き）のときにカートへ入る。画面で選んだだけの状態でも、合計と税の内訳には入れて見せる
+  // （手続きに進んだあとで金額が増えた、とならないように）
+  const wrapPrice = wrapUnit ?? 0;
+  const wrapInCart = cart.lines.filter((l) => l.kind === 'option').reduce((sum, l) => sum + l.totalPrice, 0);
+  const wrapWanted = g.isGift && g.wrapping === 'standard' ? wrapPrice * cart.totalQuantity : 0;
+  const wrapPending = wrapWanted - wrapInCart;
+  const total = cart.subtotal + wrapPending - cart.discount + (shippingFee ?? 0);
+  // 税率ごとの内訳：行ごとの割引は、Shopify が割り当てたその行から引く。残り（カート全体の割引）は、セットの行に金額の比で割り当てる
+  // （端数は最後の行に寄せ、合計が割引額と必ず同じになるようにする）
+  const setLines = cart.lines.filter((l) => l.kind === 'set');
+  const lineDiscounts = cart.lines.reduce((s, l) => s + (l.discount ?? 0), 0);
+  const shares = splitProportional(Math.max(0, cart.discount - lineDiscounts), setLines.map((l) => l.totalPrice - (l.discount ?? 0)));
   const taxes = taxBreakdown([
-    ...cart.lines.map((l) => ({ amount: l.totalPrice - (l.kind === 'set' && cart.subtotal ? Math.round((cart.discount * l.totalPrice) / Math.max(1, cart.lines.filter((x) => x.kind === 'set').reduce((s, x) => s + x.totalPrice, 0))) : 0), rate: l.taxRate })),
+    ...cart.lines.map((l) => ({ amount: l.totalPrice - (l.discount ?? 0) - (l.kind === 'set' ? shares[setLines.indexOf(l)] : 0), rate: l.taxRate })),
+    ...(wrapPending ? [{ amount: wrapPending, rate: 0.1 }] : []),
     ...(shippingFee ? [{ amount: shippingFee, rate: 0.1 }] : []),
   ]);
   const savedDelivery = a[CART_ATTR.deliveryPrefecture] === prefecture && (a[CART_ATTR.deliveryDate] ?? '') === date && (a[CART_ATTR.deliveryTime] ?? '') === slot && !!prefecture;
@@ -64,7 +90,7 @@ export function CartView({ cart }: { cart: Cart }) {
                   <div className="min-w-0">
                     <p className="font-bold">{l.title}</p>
                     {l.kind === 'set' && (
-                      <p className="note">{l.attributes.find((x) => x.key === '_purpose')?.value === 'gift' ? 'ギフト用' : '自宅用'}・{yen(l.unitPrice)}（税込8%）</p>
+                      <p className="note">{yen(l.unitPrice)}（税込8%）</p>
                     )}
                     {l.kind === 'option' && <p className="note">{yen(l.unitPrice)}（税込10%）・ギフト包装の数はセットの数に合わせています</p>}
                     {l.flavors.length > 0 && (
@@ -78,7 +104,7 @@ export function CartView({ cart }: { cart: Cart }) {
                 {l.kind === 'set' && (
                   <div className="mt-3 flex items-center gap-3">
                     <label className="note" htmlFor={`q-${l.id}`}>数量</label>
-                    <select id={`q-${l.id}`} className="input !min-h-10 !w-20 !py-1" defaultValue={l.quantity} disabled={lines.pending} onChange={(e) => lines.run(() => updateLineQuantity(l.id, Number(e.target.value)))}>
+                    <select id={`q-${l.id}`} key={`${l.quantity}-${lines.error ?? ''}`} className="input !min-h-10 !w-20 !py-1" defaultValue={l.quantity} disabled={lines.pending} onChange={(e) => lines.run(() => updateLineQuantity(l.id, Number(e.target.value)))}>
                       {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <option key={n}>{n}</option>)}
                     </select>
                     <button type="button" className="text-sm text-rose underline" disabled={lines.pending} onClick={() => lines.run(() => removeLine(l.id))}>削除</button>
@@ -112,6 +138,7 @@ export function CartView({ cart }: { cart: Cart }) {
                 <option value="">指定なし（いちばん早い日）</option>
                 {dateOptions.map((o) => <option key={o.date} value={o.date}>{o.label}</option>)}
               </select>
+              {dateExpired && <p role="status" className="text-xs font-bold text-rose-deep" data-testid="date-expired">前に選んだお届け日は選べなくなりました。もう一度お選びください。</p>}
               {prefecture && dateOptions[0] && <p className="note">いちばん早いお届け：{dateOptions[0].label}</p>}
             </div>
             <div className="field">
@@ -123,7 +150,7 @@ export function CartView({ cart }: { cart: Cart }) {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" className="btn btn-ghost btn-sm" disabled={!prefecture || delivery.pending || postalBlocked} onClick={() => delivery.run(() => saveDelivery({ prefecture, date, timeSlot: slot }), 'お届け日時を保存しました')}>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={!prefecture || delivery.pending || postalBlocked} onClick={() => delivery.run(() => saveDelivery({ prefecture, date, timeSlot: slot, postalCode: postal }), 'お届け日時を保存しました')}>
               {savedDelivery ? '保存済み' : 'お届け日時を保存'}
             </button>
             <span role="status" className="text-sm text-ok">{delivery.done}</span>
@@ -142,7 +169,7 @@ export function CartView({ cart }: { cart: Cart }) {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="field">
                 <label htmlFor="noshi">熨斗</label>
-                <select id="noshi" className="input" value={g.noshi} onChange={(e) => setG({ ...g, noshi: e.target.value })}>
+                <select id="noshi" className="input" value={g.noshi} onChange={(e) => setG({ ...g, noshi: e.target.value, noshiName: e.target.value === 'none' ? '' : g.noshiName })}>
                   {giftOptions.noshi.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
                 </select>
               </div>
@@ -153,7 +180,7 @@ export function CartView({ cart }: { cart: Cart }) {
               <div className="field">
                 <label htmlFor="wrapping">包装</label>
                 <select id="wrapping" className="input" value={g.wrapping} onChange={(e) => setG({ ...g, wrapping: e.target.value })}>
-                  {giftOptions.wrapping.map((w) => <option key={w.id} value={w.id}>{w.label}{w.price ? `（1セット ${yen(w.price)}）` : ''}</option>)}
+                  {giftOptions.wrapping.map((w) => <option key={w.id} value={w.id}>{w.label}{w.id === 'standard' && wrapUnit ? `（1セット ${yen(wrapUnit)}）` : ''}</option>)}
                 </select>
               </div>
               <div className="field sm:col-span-2">
@@ -183,7 +210,9 @@ export function CartView({ cart }: { cart: Cart }) {
         <div className="card space-y-4 p-5">
           <h2 id="summary-title" className="text-xl">ご注文金額</h2>
           <dl className="space-y-2 text-sm">
-            <div className="flex justify-between"><dt>商品小計</dt><dd data-testid="subtotal">{yen(cart.subtotal)}</dd></div>
+            <div className="flex justify-between"><dt>商品小計</dt><dd data-testid="subtotal">{yen(cart.subtotal - wrapInCart)}</dd></div>
+            {wrapInCart > 0 && wrapPending === 0 && <div className="flex justify-between" data-testid="wrap-line"><dt>ギフト包装</dt><dd>{yen(wrapInCart)}</dd></div>}
+            {wrapPending !== 0 && <div className="flex justify-between" data-testid="wrap-pending"><dt>ギフト包装（{wrapWanted > 0 ? '手続きのときに追加・変更' : '手続きのときに外します'}）</dt><dd>{yen(wrapWanted)}</dd></div>}
             {cart.discount > 0 && <div className="flex justify-between text-rose"><dt>クーポン割引</dt><dd>−{yen(cart.discount)}</dd></div>}
             <div className="flex justify-between">
               <dt>送料（冷凍便）</dt>
@@ -204,10 +233,11 @@ export function CartView({ cart }: { cart: Cart }) {
             <span role="status" className="text-sm text-ok">{coupon.done}</span>
           </div>
           {pay.error && <p role="alert" className="text-sm font-bold text-error">{pay.error}</p>}
-          <button type="button" className="btn w-full" disabled={pay.pending || !savedDelivery} onClick={() => pay.run(() => checkout())}>
+          <button type="button" className="btn w-full" disabled={pay.pending || !prefecture || postalBlocked} onClick={() => pay.run(() => checkout({ delivery: { prefecture, date, timeSlot: slot, postalCode: postal }, gift: g }))}>
             {pay.pending ? '移動しています…' : 'ご購入手続きへ'}
           </button>
-          {!savedDelivery && <p className="note text-center">お届け先の都道府県を選んで「お届け日時を保存」を押すと、手続きに進めます</p>}
+          {!prefecture && <p className="note text-center">お届け先の都道府県を選ぶと、手続きに進めます</p>}
+          <p className="note text-center">入力中のお届け日時とギフトの指定は、このボタンで保存されます。</p>
           <p className="note">お支払い（クレジットカード・Apple Pay・Google Pay・Shop Pay）は、次の Shopify の画面で行います。送料は最終的にチェックアウトで確定します。</p>
           <p className="rounded-md bg-rose-soft p-3 text-sm text-rose-deep">冷凍便でお届けします。届いたら、すぐに冷凍庫へ入れてください。</p>
         </div>

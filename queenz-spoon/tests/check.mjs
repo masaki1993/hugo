@@ -70,7 +70,8 @@ for (const vp of viewports) {
     await page.goto(BASE + p, { waitUntil: 'networkidle' }).catch(() => page.goto(BASE + p, { waitUntil: 'load' }));
     await page.waitForTimeout(150);
     errors.forEach((e) => fail(`${p} [${vp.name}]`, e));
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    // スマホの模擬では、はみ出すと innerWidth も一緒に広がるので、設定した画面幅と比べる
+    const overflow = (await page.evaluate(() => document.documentElement.scrollWidth)) - vp.width;
     if (overflow > 1) fail(`${p} [${vp.name}]`, `横に ${overflow}px はみ出しています`);
     if (vp.name === 'pc') {
       // 内部リンクの存在確認

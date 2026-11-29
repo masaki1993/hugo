@@ -41,6 +41,8 @@ export interface FixedFlavor {
 /** セット商品（バンドル）。choose＝カスタマイズバンドル、omakase＝固定バンドル */
 export interface SetProduct {
   id: string;
+  /** 「おすすめ順」の並び（小さいほど先）。Shopify では商品メタフィールド custom.sort_order。なければ後ろ */
+  sortOrder?: number;
   variantId: string;
   handle: string;
   title: string;
@@ -74,6 +76,8 @@ export interface Attribute {
 
 export interface CartLine {
   id: string;
+  /** この行に Shopify が割り当てた割引（行ごとの割引）。カート全体の割引は Cart.discount に含まれる */
+  discount?: number;
   merchandiseId: string;
   quantity: number;
   title: string;
@@ -92,7 +96,10 @@ export interface Cart {
   lines: CartLine[];
   attributes: Record<string, string>;
   discountCodes: { code: string; applicable: boolean }[];
+  /** セットの数 */
   totalQuantity: number;
+  /** カップの数（Σ セットの個数 × 数量）。送料の箱の大きさはこれで決める */
+  totalCups: number;
   subtotal: number;
   discount: number;
   checkoutUrl: string;
@@ -100,6 +107,8 @@ export interface Cart {
 
 export interface OrderSummary {
   id: string;
+  /** 発送フレーバーの記録がまだなく、明細がセットの単位になっていない（注文の処理中）。再注文はまだできない */
+  recordPending?: boolean;
   name: string; // #1001
   processedAt: string;
   total: number;

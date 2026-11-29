@@ -50,7 +50,7 @@
   .btn-ghost { background: transparent; color: var(--color-rose); }
   .btn-ghost:hover { background: var(--color-rose); color: var(--color-white); }
   .btn-sm { min-height: 40px; padding: 0.3em 1.1em; font-size: 0.875rem; }
-  .field { display: grid; gap: 6px; }
+  .field { display: grid; gap: 6px; align-content: start; }
   .field label, .field legend { font-weight: 500; font-size: 0.9rem; }
   .input {
     width: 100%; min-height: 48px; padding: 10px 14px; font-size: 16px;

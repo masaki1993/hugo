@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
-import { SESSION_COOKIE, getOrders, openSession } from '@/lib/customer';
+import { SESSION_COOKIE, getOrder, openSession, shopifyAccountUrl } from '@/lib/customer';
 import { formatJaDate, deliveryRules } from '@/lib/delivery';
 import { yen } from '@/lib/money';
 import { ReorderButton } from '@/components/ReorderButton';
@@ -15,7 +15,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const session = openSession((await cookies()).get(SESSION_COOKIE)?.value);
   if (!session) redirect('/account');
   // 本人の注文の中からだけ探す。他の人の注文番号を入れても見つからない
-  const order = (await getOrders(session)).find((o) => o.id.split('/').pop() === id);
+  const order = /^\d+$/.test(id) ? await getOrder(session, id) : null;
   if (!order) notFound();
   const slot = deliveryRules.timeSlots.find((t) => t.id === order.deliveryTime)?.label;
   return (
@@ -28,7 +28,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         {order.isGift && <span className="tag tag-rose">ギフト</span>}
       </div>
       <dl className="mt-6 grid grid-cols-[8em_1fr] gap-y-1 text-sm">
-        <dt className="text-ink-soft">ご注文日</dt><dd>{new Date(order.processedAt).toLocaleString('ja-JP')}</dd>
+        <dt className="text-ink-soft">ご注文日</dt><dd>{new Date(order.processedAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })}</dd>
         {order.shippingAddress && <><dt className="text-ink-soft">お届け先</dt><dd>{order.shippingAddress}</dd></>}
         <dt className="text-ink-soft">お届け日時</dt><dd>{order.deliveryDate ? formatJaDate(order.deliveryDate) : '指定なし'}・{slot ?? '時間帯指定なし'}</dd>
         {order.trackingNumbers.length > 0 && <><dt className="text-ink-soft">追跡番号</dt><dd>{order.trackingNumbers.join('、')}</dd></>}
@@ -48,7 +48,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         ))}
       </ul>
       <div className="mt-8"><ReorderButton orderId={order.id} /></div>
-      <p className="note mt-6">領収書（インボイス対応）は、Shopify のアカウント画面から発行できます。</p>
+      <p className="note mt-6">領収書（インボイス対応）は、{shopifyAccountUrl() ? <a href={shopifyAccountUrl()!}>アカウント画面</a> : 'Shopify のアカウント画面'}から発行できます。</p>
     </div>
   );
 }
