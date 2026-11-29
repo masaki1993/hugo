@@ -70,7 +70,7 @@ export default async function ProductPage({ params }: { params: Promise<{ handle
             <li>※冷凍便でお届けします。届いたら、すぐに冷凍庫（−18℃以下）へ入れてください。</li>
             {set.type === 'omakase' && !set.tags.includes('classic') && !set.tags.includes('gift') && <li>※中身は時期によって入れ替わります。お届けした中身は、マイページの注文履歴に残ります。</li>}
           </ul>
-          <p className="mt-4 text-sm">内容量：{volume}×{set.size}</p>
+          <p className="mt-4 text-sm">内容量：{volume ? `${volume}×${set.size}` : `${set.size}個入り`}</p>
           <p className="mt-3"><a href="#include-flavor" className="inline-flex min-h-11 items-center gap-2 border border-line bg-white px-4 text-sm no-underline hover:border-rose">{set.type === 'choose' ? '選べるフレーバーはこちら' : '含まれているフレーバーはこちら'}<span aria-hidden="true">⌄</span></a></p>
           <p className="mt-6 text-2xl"><span className="text-base">¥</span>{yen(set.price).slice(1)}<span className="note ml-1">（税込）</span></p>
           <div className="mt-6"><PurchasePanel set={set} flavors={flavors} /></div>

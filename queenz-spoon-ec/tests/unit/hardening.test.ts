@@ -324,3 +324,27 @@ describe('サイトの URL と通知の順番', () => {
     expect(planOrderCreated({ ...order, cancelled_at: '2027-02-01T10:05:00+09:00' }, cat).inventory).toEqual([]);
   });
 });
+
+describe('ポリシーのページ', () => {
+  it('Shopify から読めなかったときは、下書きを出さずに失敗にする（作り置きの正しい版が配られ続ける）。デモでは下書きを出す', async () => {
+    const { default: Policy } = await import('@/app/policies/[handle]/page');
+    const params = Promise.resolve({ handle: 'privacy-policy' });
+    // デモ（Shopify 未接続）：下書きの見出しで表示できる
+    await expect(Policy({ params })).resolves.toBeTruthy();
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () => new Response('down', { status: 503 })) as typeof fetch;
+    Object.assign(process.env, { SHOPIFY_STORE_DOMAIN: 'x.myshopify.com', SHOPIFY_STOREFRONT_TOKEN: 'public' });
+    try {
+      await expect(Policy({ params })).rejects.toThrow();
+    } finally {
+      globalThis.fetch = realFetch;
+      for (const k of ['SHOPIFY_STORE_DOMAIN', 'SHOPIFY_STOREFRONT_TOKEN']) delete process.env[k];
+    }
+  });
+
+  it('ホームページの URL は、末尾のスラッシュの有無にかかわらず、下のページへのリンクが正しくできる', () => {
+    const norm = (u: string) => u.replace(/\/*$/, '/');
+    expect(`${norm('https://example.jp')}wholesale.html`).toBe('https://example.jp/wholesale.html');
+    expect(`${norm('https://example.jp/brand/')}wholesale.html`).toBe('https://example.jp/brand/wholesale.html');
+  });
+});

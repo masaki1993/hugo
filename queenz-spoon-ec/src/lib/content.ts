@@ -30,6 +30,7 @@ export async function getNews(): Promise<NewsItem[]> {
       const items = mapNews(d.metaobjects.nodes);
       if (items.length) return items;
     } catch (e) {
+      // お知らせはトップページにも出る。読めないだけでトップを止めないよう、リポジトリの内容を出す（ポリシーと違い、古い内容が出ても害が小さい）
       console.error('お知らせ（メタオブジェクト news_article）を読めませんでした。リポジトリの内容を表示します', e);
     }
   }

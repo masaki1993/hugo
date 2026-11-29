@@ -1,5 +1,6 @@
 'use client';
 
+import { cdnUrl } from './Media';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { Tone } from '@/lib/types';
@@ -36,7 +37,7 @@ export function RecentlyViewed({ current }: { current: Item }) {
             <Link href={`/products/${it.handle}`} className="block no-underline hover:text-rose">
               {it.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={it.image} alt="" className="aspect-square w-full object-cover" />
+                <img src={cdnUrl(it.image, 480)} alt="" loading="lazy" decoding="async" width={480} height={480} className="aspect-square w-full object-cover" />
               ) : (
                 <span className={`ph tone-${it.tone} block aspect-square w-full`} />
               )}

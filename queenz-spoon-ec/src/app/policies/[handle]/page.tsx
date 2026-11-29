@@ -55,6 +55,8 @@ export default async function Policy({ params }: { params: Promise<{ handle: str
   } catch (e) {
     // 法定表記が出ないのは重大なので、必ずログに残す
     console.error(`ポリシー「${p.title}」を取得できませんでした`, e);
+    // Shopify につないでいるときは、失敗したまま下書きを出さない。失敗にすれば、作り置きの前の版（正しい本文）がそのまま配られ続ける
+    if (storefrontConfig()) throw e;
   }
   return (
     <div className="wrap max-w-3xl py-12">
