@@ -32,6 +32,8 @@ for (const path of PAGES) {
 // 中身のある画面（商品の入ったカート、チェックアウトへの引き渡し、注文の詳細）
 async function check(page: import('@playwright/test').Page, name: string, project: string) {
   await page.waitForLoadState('networkidle');
+  // ページの題名は、本文のあとから届くことがある（ストリーミング）。そろってから検査する
+  await expect(page).toHaveTitle(/.+/);
   const overflow = (await page.evaluate(() => document.documentElement.scrollWidth)) - page.viewportSize()!.width;
   expect(overflow, `${name}：横にはみ出していない`).toBeLessThanOrEqual(1);
   const axe = await new AxeBuilder({ page } as unknown as ConstructorParameters<typeof AxeBuilder>[0]).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
