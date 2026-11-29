@@ -249,11 +249,21 @@ const ORDER_FIELDS = `
   lineItems(first: 100) { nodes { title quantity variantId customAttributes { key value } group { id } } }
 `;
 
+// 一覧用の軽い項目（1回の問い合わせの重さを抑える。追跡番号と全明細は、注文の詳細でだけ読む）
+const ORDER_LIST_FIELDS = `
+  id name processedAt financialStatus
+  totalPrice { amount }
+  fulfillments(first: 1) { nodes { status } }
+  customAttributes { key value }
+  metafield(namespace: "custom", key: "shipped_flavors") { value }
+  lineItems(first: 20) { nodes { title quantity variantId customAttributes { key value } group { id } } }
+`;
+
 interface SfOrder {
   id: string; name: string; processedAt: string; financialStatus: string;
   totalPrice: { amount: string };
-  fulfillments: { nodes: { status: string; trackingInformation: { number: string }[] }[] };
-  shippingAddress: { formatted: string[] } | null;
+  fulfillments: { nodes: { status: string; trackingInformation?: { number: string }[] }[] };
+  shippingAddress?: { formatted: string[] } | null;
   customAttributes: { key: string; value: string }[];
   metafield: { value: string } | null;
   lineItems: { nodes: { title: string; quantity: number; variantId: string; group?: { id: string } | null; customAttributes: { key: string; value: string }[] }[] };
@@ -298,7 +308,7 @@ export function mapCustomerOrder(o: SfOrder): OrderSummary {
     total: Number(o.totalPrice.amount),
     financialStatus: FINANCIAL[o.financialStatus] ?? o.financialStatus,
     fulfillmentStatus: f.length ? (FULFILLMENT[f[f.length - 1].status] ?? f[f.length - 1].status) : '出荷準備中',
-    trackingNumbers: f.flatMap((x) => x.trackingInformation.map((t) => t.number)),
+    trackingNumbers: f.flatMap((x) => (x.trackingInformation ?? []).map((t) => t.number)),
     isGift: attrs.gift === 'true',
     shippingAddress: o.shippingAddress?.formatted.join(' '),
     deliveryDate: attrs.delivery_date || undefined,
@@ -331,7 +341,7 @@ export async function getCustomer(session: Session | null): Promise<Customer | n
   };
 }
 
-export const ORDERS_PER_PAGE = 20;
+export const ORDERS_PER_PAGE = 10;
 
 /** 注文履歴を1ページぶん。next があれば、続きがある（?after= に渡す） */
 export async function getOrdersPage(session: Session | null, after?: string): Promise<{ orders: OrderSummary[]; next: string | null }> {
@@ -339,7 +349,7 @@ export async function getOrdersPage(session: Session | null, after?: string): Pr
   if (session.kind === 'demo') return { orders: (demoCustomer(session.customerId)?.orders ?? []) as OrderSummary[], next: null };
   const d = await customerQuery<{ customer: { orders: { nodes: SfOrder[]; pageInfo: { hasNextPage: boolean; endCursor: string | null } } } }>(
     session,
-    `query($first: Int!, $after: String) { customer { orders(first: $first, after: $after, sortKey: PROCESSED_AT, reverse: true) { nodes { ${ORDER_FIELDS} } pageInfo { hasNextPage endCursor } } } }`,
+    `query($first: Int!, $after: String) { customer { orders(first: $first, after: $after, sortKey: PROCESSED_AT, reverse: true) { nodes { ${ORDER_LIST_FIELDS} } pageInfo { hasNextPage endCursor } } } }`,
     { first: ORDERS_PER_PAGE, after: after || null },
   );
   const o = d.customer.orders;

@@ -94,6 +94,12 @@ create table webhook_events (event_id text primary key, status text not null def
 create table shipments (order_id text primary key, ship_date date not null);
 create view shipments_by_day as select ship_date, count(*)::int as count from shipments group by ship_date;
 ```
+記録の掃除（毎日1回）：
+```sql
+delete from webhook_events where status = 'done' and claimed_at < now() - interval '7 days';
+delete from shipments where ship_date < current_date - 30;
+```
+
 `SUPABASE_URL` と `SUPABASE_SERVICE_ROLE_KEY` を入れると有効になります。入れない場合、重複判定はメモリ内、出荷上限は「上限なし」として動きます（配送日時アプリ側で上限を扱える場合は不要）。注文・顧客の正本は Supabase に持たせません。
 
 ## 7. 運用の設定（仕様 5・6・9章）
@@ -106,6 +112,8 @@ create view shipments_by_day as select ship_date, count(*)::int as count from sh
 | 領収書（インボイス対応） | 領収書発行アプリ［要決定］ | 登録番号と、8%・10% の税率ごとの内訳が出ること。顧客アカウントから取得できるものを選ぶ |
 | スタッフの権限 | 設定 → ユーザーと権限 | 出荷担当は「注文」「配送」のみ、返金は責任者のみ。全員に二段階認証を必須にする |
 | バックアップ | 商品・顧客・注文の CSV エクスポート（週1回）またはバックアップアプリ | メタオブジェクト・メタフィールド定義は `shopify app` の TOML か Admin API でエクスポート。復元の手順を1度試す |
+| お届けカレンダーの更新 | `content/delivery.json`（休業日 `closedDates`、繁忙期 `peakPeriods`） | **季節ごと（年末年始・お中元・お歳暮・母の日の前）に、次の期間の休業日と繁忙期の上限を入れる**。古い日付のままだと、休みの日が選べてしまう。メタオブジェクト `delivery_calendar` に移すまでは開発側で更新する（8章） |
+| Webhook の記録の掃除 | Supabase の `webhook_events` | 完了した記録は7日で消す（下の SQL を pg_cron などで毎日実行）。Shopify の再送は48時間までなので、それより長く残せば足りる |
 | 注文の絞り込み | 注文一覧の保存済みフィルター | タグ `gift`（ギフト）、`delivery-check`・`bundle-check`（要確認）、メタフィールド `custom.ship_date`（出荷予定日）で作る |
 
 納品書テンプレートで、ギフトのときに金額を出さない例（Liquid）：
@@ -208,8 +216,12 @@ create view shipments_by_day as select ship_date, count(*)::int as count from sh
 - [ ] `NEXT_PUBLIC_SITE_URL` を本番の URL にし、`/sitemap.xml` と `/robots.txt` を Search Console に登録する
 - [ ] Webhook を処理の途中で止めた場合（関数の時間切れを想定）に、2分後の再送で処理し直されるか（`webhook_events.status` が `processing` → `done`）
 - [ ] Customer Account API の URL の版を `SHOPIFY_API_VERSION` に固定している（`src/lib/customer.ts` の `customerApiUrl`）。その版で注文の項目（`ORDER_FIELDS`）が通るか
-- [ ] 注文履歴が21件以上ある会員で、「前の注文を見る」で続きが出るか
+- [ ] 注文履歴が11件以上ある会員で、「前の注文を見る」で続きが出るか
 - [ ] カートの割引額は、Shopify が返す割引の割り当て（`discountAllocations`）の合計で表示している。カート全体のクーポン・商品ごとの割引・送料無料クーポンのそれぞれで、表示とチェックアウトの金額が合うか（`src/lib/shopify/map.ts`）
 - [ ] 最初の処理が終わる前に同じ Webhook が再送された場合に 503 を返す。Shopify が時間をおいて再送し、最終的に 200（処理済み）になるか
 - [ ] Storefront API の問い合わせに `@inContext(country: JP, language: JA)` を付けている。日本のマーケットの価格・在庫が返るか
 - [ ] 注文を完了したあと、同じブラウザでもう一度カートに入れられるか（完了したカートの ID は使えなくなる。新しいカートが作られること）
+- [ ] メールマガジン：Admin API で「確認待ち（PENDING）」として作った顧客に、Shopify から確認メールが届くか。届かない場合は、同意の文言を登録欄に出したうえで `SUBSCRIBED`・`SINGLE_OPT_IN` で記録するか、Shopify Forms に置き換える（`src/lib/shopify/admin.ts` の `subscribeNewsletter`）
+- [ ] 問い合わせの重さ：商品一覧（50件ずつ）・カート（最大100行、軽い商品項目）・注文履歴（10件ずつ、軽い項目）が、Storefront API／Customer Account API の上限（複雑さ・コスト）に収まるか。エラーになる場合は件数を下げる（`src/lib/shopify/queries.ts`、`src/lib/customer.ts` の `ORDER_LIST_FIELDS`）
+- [ ] クーポンの変数の型（`cartDiscountCodesUpdate` の `$discountCodes: [String!]!`）が、使う版のスキーマと合っているか
+- [ ] ログアウトすると、カートを手放す（Cookie を消す）。共用の端末で、次の人のチェックアウトに前の会員の情報が出ないこと

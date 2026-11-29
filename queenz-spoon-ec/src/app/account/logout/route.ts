@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { ID_TOKEN_COOKIE, SESSION_COOKIE, logoutUrl, openText } from '@/lib/customer';
+import { ID_TOKEN_COOKIE, SESSION_COOKIE, accountMode, logoutUrl, openText } from '@/lib/customer';
 
 export async function POST(req: NextRequest) {
   const origin = process.env.NEXT_PUBLIC_SITE_URL || req.nextUrl.origin;
@@ -8,5 +8,7 @@ export async function POST(req: NextRequest) {
   const res = NextResponse.redirect(shopify ?? new URL('/account', origin), { status: 303 });
   res.cookies.delete(SESSION_COOKIE);
   res.cookies.delete(ID_TOKEN_COOKIE);
+  // ログイン中に会員と結び付けたカートは、ログアウトで手放す（共用の端末で、次の人のチェックアウトが前の会員につながらないように）
+  if (accountMode() === 'shopify') res.cookies.delete('qs_cart');
   return res;
 }

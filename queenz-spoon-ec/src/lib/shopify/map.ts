@@ -65,7 +65,7 @@ export function mapFlavor(p: SfProduct): Flavor {
     handle: p.handle,
     title: p.title,
     titleEn: m.title_en,
-    description: p.description,
+    description: p.description ?? '',
     tone: (TONES.includes(m.tone as Tone) ? m.tone : 'milk') as Tone,
     color: m.color || '#E9DFCF',
     kind: m.kind || '',
@@ -108,7 +108,7 @@ export function mapSet(p: SfProduct): SetProduct {
     fixedFlavors: fixed,
     // set_type の入れ忘れ・書き間違いは、選べるセットとして売らずに「在庫なし」にして気づけるようにする
     available: !!v?.availableForSale && (m.set_type === 'omakase' || m.set_type === 'choose'),
-    image: p.featuredImage,
+    image: p.featuredImage ?? null,
     images: p.images?.nodes ?? [],
     tags: p.tags,
   };
@@ -137,6 +137,7 @@ export function mapCart(c: SfCart, flavorTitles: Record<string, string> = {}): C
     }
     return {
       id: n.id,
+      discount: Math.round((n.discountAllocations ?? []).reduce((s, x) => s + Number(x.discountedAmount.amount), 0)),
       merchandiseId: n.merchandise.id,
       quantity: n.quantity,
       title: p.title,

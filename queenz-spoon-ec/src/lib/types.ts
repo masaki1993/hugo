@@ -74,6 +74,8 @@ export interface Attribute {
 
 export interface CartLine {
   id: string;
+  /** この行に Shopify が割り当てた割引（行ごとの割引）。カート全体の割引は Cart.discount に含まれる */
+  discount?: number;
   merchandiseId: string;
   quantity: number;
   title: string;

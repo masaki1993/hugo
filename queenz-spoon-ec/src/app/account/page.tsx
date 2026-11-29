@@ -11,8 +11,8 @@ function orderPath(id: string) {
   return `/account/orders/${id.split('/').pop()}`;
 }
 
-export default async function Account({ searchParams }: { searchParams: Promise<{ after?: string }> }) {
-  const after = (await searchParams).after;
+export default async function Account({ searchParams }: { searchParams: Promise<{ after?: string; error?: string }> }) {
+  const { after, error } = await searchParams;
   const session = openSession((await cookies()).get(SESSION_COOKIE)?.value);
   // 「ログインしていない」と「Shopify から読めなかった」を分ける（障害のときにログイン画面を出さない）
   let customer: Awaited<ReturnType<typeof getCustomer>> = null;
@@ -39,6 +39,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
     return (
       <div className="wrap max-w-md py-12">
         <h1 className="text-3xl">マイページ</h1>
+        {error === 'login' && <p role="alert" className="mt-4 rounded-md bg-rose-soft p-4 text-sm text-rose-deep">ログインできませんでした。時間をおいて、もう一度お試しください。</p>}
         <p className="mt-4 text-sm leading-loose">ログインすると、注文履歴（届いたフレーバー）の確認や、同じ内容での再注文ができます。メールアドレスに届くワンタイムコードでログインします。</p>
         {accountMode() === 'unavailable' ? (
           <p className="mt-6 rounded-md bg-rose-soft p-4 text-sm text-rose-deep">会員ログインは準備中です。</p>

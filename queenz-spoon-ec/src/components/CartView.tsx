@@ -61,11 +61,13 @@ export function CartView({ cart, booked, now }: { cart: Cart; booked: Record<str
   const wrapWanted = g.isGift && g.wrapping === 'standard' ? wrapPrice * cart.totalQuantity : 0;
   const wrapPending = wrapWanted - wrapInCart;
   const total = cart.subtotal + wrapPending - cart.discount + (shippingFee ?? 0);
-  // 割引はセットの行に金額の比で割り当てる（端数は最後の行に寄せ、合計が割引額と必ず同じになるようにする）
+  // 税率ごとの内訳：行ごとの割引は、Shopify が割り当てたその行から引く。残り（カート全体の割引）は、セットの行に金額の比で割り当てる
+  // （端数は最後の行に寄せ、合計が割引額と必ず同じになるようにする）
   const setLines = cart.lines.filter((l) => l.kind === 'set');
-  const shares = splitProportional(cart.discount, setLines.map((l) => l.totalPrice));
+  const lineDiscounts = cart.lines.reduce((s, l) => s + (l.discount ?? 0), 0);
+  const shares = splitProportional(Math.max(0, cart.discount - lineDiscounts), setLines.map((l) => l.totalPrice - (l.discount ?? 0)));
   const taxes = taxBreakdown([
-    ...cart.lines.map((l) => ({ amount: l.totalPrice - (l.kind === 'set' ? shares[setLines.indexOf(l)] : 0), rate: l.taxRate })),
+    ...cart.lines.map((l) => ({ amount: l.totalPrice - (l.discount ?? 0) - (l.kind === 'set' ? shares[setLines.indexOf(l)] : 0), rate: l.taxRate })),
     ...(wrapPending ? [{ amount: wrapPending, rate: 0.1 }] : []),
     ...(shippingFee ? [{ amount: shippingFee, rate: 0.1 }] : []),
   ]);

@@ -219,3 +219,40 @@ describe('Shopify モードでの操作（Storefront API を差し替えて、Se
     }
   });
 });
+
+describe('ログイン・ログアウトと問い合わせの重さ', () => {
+  it('ログインの開始：Shopify のログイン設定を読めないときは、エラー画面ではなくマイページへ戻す', async () => {
+    const { GET } = await import('@/app/account/login/route');
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () => new Response('down', { status: 503 })) as typeof fetch;
+    Object.assign(process.env, { SHOPIFY_STORE_DOMAIN: 'x.myshopify.com', SHOPIFY_STOREFRONT_TOKEN: 'public', SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID: 'cid', SHOPIFY_SHOP_ID: '1' });
+    try {
+      const res = await GET(new Request('https://shop.example/account/login'));
+      expect(res.headers.get('location')).toBe('https://shop.example/account?error=login');
+    } finally {
+      globalThis.fetch = realFetch;
+      for (const k of ['SHOPIFY_STORE_DOMAIN', 'SHOPIFY_STOREFRONT_TOKEN', 'SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID', 'SHOPIFY_SHOP_ID']) delete process.env[k];
+    }
+  });
+
+  it('ログアウト：Shopify モードでは、会員と結び付けたカートの Cookie も消す', async () => {
+    const { NextRequest } = await import('next/server');
+    const { POST } = await import('@/app/account/logout/route');
+    Object.assign(process.env, { SHOPIFY_STORE_DOMAIN: 'x.myshopify.com', SHOPIFY_STOREFRONT_TOKEN: 'public', SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID: 'cid', SHOPIFY_SHOP_ID: '1', SESSION_SECRET: 's'.repeat(32) });
+    try {
+      const res = await POST(new NextRequest('https://shop.example/account/logout', { method: 'POST' }));
+      const cleared = res.headers.getSetCookie().filter((c) => /Max-Age=0|Expires=Thu, 01 Jan 1970/.test(c)).map((c) => c.split('=')[0]);
+      expect(cleared).toEqual(expect.arrayContaining(['qs_cart', 'qs_session']));
+    } finally {
+      for (const k of ['SHOPIFY_STORE_DOMAIN', 'SHOPIFY_STOREFRONT_TOKEN', 'SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID', 'SHOPIFY_SHOP_ID', 'SESSION_SECRET']) delete process.env[k];
+    }
+  });
+
+  it('カートの問い合わせには、画像の一覧や説明文を付けない（最大100行でも重くなりすぎないように）', async () => {
+    const { CART_QUERY, CART_DISCOUNT_CODES_UPDATE } = await import('@/lib/shopify/queries');
+    expect(CART_QUERY).toContain('...CartProductFields');
+    expect(CART_QUERY).not.toContain('images(first');
+    expect(CART_QUERY).not.toContain('description');
+    expect(CART_DISCOUNT_CODES_UPDATE).toContain('$discountCodes: [String!]!');
+  });
+});
