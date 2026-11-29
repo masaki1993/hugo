@@ -28,7 +28,7 @@ test('通常購入：トップ → 6 CUPS → 選べるセット → チェッ�
   await page.getByRole('navigation', { name: 'セットの大きさ' }).getByRole('link', { name: /6 CUPS/ }).click();
   await expect(page).toHaveURL(/\/collections\/6cups/);
   await expect(page.getByTestId('count')).toHaveText('5個の商品');
-  await page.getByTestId('set-choose-6').click();
+  await page.getByTestId('set-choose-6').filter({ visible: true }).click(); // 画面の切り替え中は、前のページ（トップ）の同じカードが一瞬残ることがある
   await expect(page.getByRole('heading', { level: 1, name: '選べる6個セット' })).toBeVisible();
   const add = page.getByRole('button', { name: 'カートに追加する' });
   await expect(add).toBeDisabled();
