@@ -28,6 +28,7 @@
 npm install
 npm run dev          # http://localhost:3000（デモモード）
 # 会員ログイン（Shopify モード）は HTTPS の URL が必要。docs/shopify-setup.md 1章
+node tools/setup-store.mjs   # 開発ストアへの初期登録の内容を確かめる（--apply で登録。docs/shopify-setup.md 2章）
 npm run lint         # ESLint（Next.js の推奨設定）
 npm test             # ユニットテスト（Vitest）
 npm run build && npm run e2e   # E2E（Playwright。ビルドしたものを起動して検証）

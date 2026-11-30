@@ -35,6 +35,17 @@ Customer Account API のコールバック URL・ログアウト後の URL・Jav
 
 ## 2. 商品とメタフィールド
 
+**まとめて登録する（開発ストア向け）**
+この章のメタフィールド定義・お知らせのメタオブジェクト定義・サンプルの商品は、`tools/setup-store.mjs` でまとめて登録できる。
+```bash
+node tools/setup-store.mjs                                   # 内容を確かめるだけ（書き込まない）
+SHOPIFY_STORE_DOMAIN=… SHOPIFY_ADMIN_TOKEN=… node tools/setup-store.mjs --apply
+```
+- 必要なスコープ：`write_products`, `write_metaobject_definitions`（サンプルの在庫数も入れる `--with-stock` では `write_inventory`, `read_locations` と `SHOPIFY_LOCATION_ID`）
+- 何度実行してもよい（定義は、すでにあれば飛ばす。商品はハンドルで上書き）
+- **実ストアではまだ動かしていない**。入力の項目名に未確認の箇所がある（スクリプト冒頭の［要検証］）。エラーが出たら、その表示と使う版のドキュメントを見比べる
+- 販売チャネルへの公開・税率・送料は登録しない（下と 3章のとおり、管理画面で設定する）
+
 **はじめに（ここを忘れると、ストアに何も出ない）**
 - フレーバー・セット・ギフト包装の**すべての商品を、販売チャネル「Headless」に公開する**（商品 → 販売チャネルとアプリ → Headless にチェック）。公開していない商品は Storefront API から見えない
 - Headless チャネルの Storefront API の権限：`unauthenticated_read_product_listings`（商品）、`unauthenticated_read_product_tags`（商品タグ。フレーバー・セットの見分けと一覧の取得に使うので必須）、`unauthenticated_read_product_inventory`（在庫数）、`unauthenticated_write_checkouts`・`unauthenticated_read_checkouts`（カートとチェックアウト）、`unauthenticated_read_metaobjects`（お知らせ）、`unauthenticated_read_content`（ポリシー）［権限の名前は Phase 0 で画面と照らす］
