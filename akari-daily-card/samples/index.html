@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#F7F3FB">
+  <meta name="color-scheme" content="light">
+  <title>猫のタロット デザイン案｜朱里様ご確認用</title>
+  <link rel="icon" href="../icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500&family=Shippori+Mincho:wght@500;600&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --fuji-50: #F7F3FB; --fuji-100: #EEE6F6; --fuji-200: #DCCDEC; --fuji-300: #C4AEDD; --fuji-700: #6A4F8F;
+      --ink: #3D3350; --ink-soft: #6F6584; --kinari: #FBF7EF; --kinari-2: #F4EDDF;
+      --gold: #B7975A; --gold-text: #86682F; --shu: #D0563E; --red: #B8473A; --green: #4E7A5C;
+      --serif: 'Shippori Mincho', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+      --sans: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+      --ease: cubic-bezier(.22, .8, .24, 1);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0; font-family: var(--sans); color: var(--ink); line-height: 1.85; letter-spacing: .02em;
+      background: radial-gradient(120% 50% at 50% -10%, var(--fuji-100), rgba(238, 230, 246, 0) 70%), var(--kinari);
+      font-feature-settings: "palt" 1;
+    }
+    body.dec { background: radial-gradient(120% 50% at 50% -10%, #E9EEF6, rgba(233, 238, 246, 0) 70%), #FAF8F4; }
+    :focus-visible { outline: 3px solid rgba(132, 104, 174, .55); outline-offset: 3px; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 0 20px 56px; }
+    header.top { text-align: center; padding: 28px 0 8px; }
+    .brand { font-family: var(--serif); font-weight: 600; font-size: 22px; letter-spacing: .28em; margin-right: -.28em; position: relative; display: inline-block; }
+    .brand::after { content: ""; position: absolute; right: -2px; top: 4px; width: 5px; height: 5px; border-radius: 50%; background: var(--shu); }
+    .eyebrow { font-size: 12px; letter-spacing: .16em; color: var(--ink-soft); }
+    h1 { font-family: var(--serif); font-weight: 500; font-size: clamp(22px, 5vw, 30px); letter-spacing: .1em; line-height: 1.6; margin: 14px 0 6px; text-wrap: balance; }
+    .lead { color: var(--ink-soft); font-size: 14px; max-width: 640px; margin: 0 auto; text-wrap: pretty; }
+    .draft { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--fuji-700); background: rgba(255,255,255,.7); border: 1px dashed var(--fuji-300); border-radius: 999px; padding: 2px 12px; margin-top: 12px; }
+    .draft::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--fuji-700); }
+
+    .controls { position: sticky; top: 0; z-index: 10; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; padding: 12px 0; margin: 10px -20px 0; background: linear-gradient(to bottom, rgba(251, 247, 239, .96) 70%, rgba(251, 247, 239, 0)); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+    body.dec .controls { background: linear-gradient(to bottom, rgba(250, 248, 244, .96) 70%, rgba(250, 248, 244, 0)); }
+    .seg { display: inline-grid; grid-auto-flow: column; padding: 4px; border-radius: 999px; background: var(--fuji-100); }
+    .seg button { border: 0; background: transparent; font: inherit; font-size: 13.5px; padding: 8px 16px; border-radius: 999px; cursor: pointer; color: #5C5372; min-height: 40px; }
+    .seg button[aria-pressed="true"] { background: #fff; color: var(--fuji-700); font-weight: 700; box-shadow: 0 1px 3px rgba(74, 52, 110, .15); }
+    .btn { border: 0; font: inherit; font-weight: 700; letter-spacing: .1em; font-size: 14px; color: #fff; background: linear-gradient(135deg, #8468AE, #654A8E); border-radius: 999px; padding: 8px 20px; min-height: 48px; cursor: pointer; box-shadow: 0 8px 18px -10px rgba(106, 79, 143, .9); }
+    .btn:active { transform: scale(.98); }
+
+    /* 1枚引いてみる */
+    .draw { display: none; text-align: center; margin: 8px 0 26px; }
+    .draw.show { display: block; }
+    .draw .stage { width: 200px; height: 333px; margin: 0 auto; perspective: 1200px; }
+    .draw .flip { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .9s var(--ease); }
+    .draw .flip.on { transform: rotateY(180deg); }
+    .draw .side { position: absolute; top: 0; left: 0; right: 0; bottom: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; filter: drop-shadow(0 16px 22px rgba(74, 52, 110, .3)); }
+    .draw .front { transform: rotateY(180deg); }
+    .draw .result { min-height: 72px; margin-top: 12px; opacity: 0; transition: opacity .5s .5s; }
+    .draw .result.on { opacity: 1; }
+    .draw .nm { font-family: var(--serif); font-size: 22px; letter-spacing: .12em; margin: 0; }
+    .card-svg { width: 100%; height: auto; display: block; border-radius: 16px; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 22px 18px; margin-top: 8px; }
+    figure { margin: 0; }
+    figure .c { border-radius: 16px; box-shadow: 0 16px 30px -18px rgba(74, 52, 110, .5); transition: transform .3s var(--ease); }
+    figure .c:hover { transform: translateY(-3px); }
+    figcaption { padding: 10px 2px 0; font-size: 12.5px; line-height: 1.7; }
+    figcaption .t { font-family: var(--serif); font-size: 16px; letter-spacing: .08em; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .tag { font-family: var(--sans); font-size: 10.5px; padding: 1px 8px; border-radius: 999px; background: var(--fuji-100); color: var(--fuji-700); white-space: nowrap; letter-spacing: .04em; }
+    .tag.minor { background: #F3EBDB; color: #6E5223; }
+    figcaption .m { color: var(--ink-soft); margin-top: 4px; }
+
+    section { margin-top: 48px; }
+    h2 { font-family: var(--serif); font-weight: 600; font-size: 21px; letter-spacing: .1em; margin: 0 0 12px; display: flex; align-items: center; gap: 10px; }
+    h2::before { content: ""; width: 10px; height: 10px; background: var(--gold); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+    .panel { background: rgba(255, 255, 255, .8); border: 1px solid rgba(220, 205, 236, .8); border-radius: 20px; padding: 18px 20px; }
+    .tbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .tbl th, .tbl td { text-align: left; vertical-align: top; padding: 10px 10px; border-bottom: 1px solid var(--fuji-100); }
+    .tbl th { font-weight: 700; color: var(--ink-soft); font-size: 12px; letter-spacing: .06em; white-space: nowrap; }
+    .tbl td:first-child { white-space: nowrap; font-weight: 500; }
+    .scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    ul.check { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+    ul.check li { padding-left: 26px; position: relative; font-size: 14px; }
+    ul.check li::before { content: ""; position: absolute; left: 4px; top: 8px; width: 12px; height: 12px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px var(--fuji-300); }
+    ul.check li.done::before { background: var(--fuji-700); box-shadow: none; }
+    ul.q { margin: 0; padding-left: 1.3em; font-size: 14px; display: grid; gap: 6px; }
+    .note { font-size: 12px; color: var(--ink-soft); margin-top: 10px; }
+    footer { text-align: center; font-size: 12px; color: var(--ink-soft); margin-top: 48px; }
+    footer a { color: var(--fuji-700); }
+    @media (max-width: 480px) {
+      .grid { grid-template-columns: repeat(2, 1fr); gap: 18px 12px; }
+      figcaption .m { display: none; }
+      figcaption .t { flex-direction: column; gap: 2px; font-size: 14.5px; }
+      .tbl { font-size: 12.5px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div class="brand">朱里</div>
+      <div class="eyebrow" style="margin-top:6px">今日のカード ｜ デザインのご提案</div>
+      <h1>猫のタロット　サンプル8枚</h1>
+      <p class="lead">打ち合わせでお話しした「最初に何枚か作ってみて、イメージを確かめる」ためのたたき台です。大アルカナ4枚と、小アルカナの4つのスートから1枚ずつ。12月版（クリスマス）にも切り替えられます。</p>
+      <span class="draft">たたき台・朱里様のご意見で描き直します</span>
+    </header>
+
+    <div class="controls">
+      <div class="seg" role="group" aria-label="デザインの季節">
+        <button type="button" data-season="" aria-pressed="true">通常版</button>
+        <button type="button" data-season="dec" aria-pressed="false">12月版（クリスマス）</button>
+      </div>
+      <button class="btn" id="drawBtn" type="button">1枚引いてみる</button>
+    </div>
+
+    <div class="draw" id="draw" aria-live="polite">
+      <div class="stage"><div class="flip" id="flip"><div class="side back" id="drawBack"></div><div class="side front" id="drawFront"></div></div></div>
+      <div class="result" id="drawResult"><p class="nm" id="drawName"></p><div class="eyebrow" id="drawMeaning"></div></div>
+    </div>
+
+    <div class="grid" id="grid"></div>
+
+    <section>
+      <h2>今あるカードと被らないための方針</h2>
+      <div class="panel scroll" tabindex="0" role="region" aria-label="今あるカードとの比較">
+        <table class="tbl">
+          <thead><tr><th></th><th>今あるカード（占いプラムなど）</th><th>今回のご提案</th></tr></thead>
+          <tbody>
+            <tr><td>絵柄の作り方</td><td>ライダー版の構図を、朱里様が猫でアレンジした手描き</td><td>人物の構図はなぞらず、象徴を「小さな猫の線画＋紋章」で表すオリジナル</td></tr>
+            <tr><td>画風</td><td>スキャンした手描きのイラスト</td><td>細い線と藤色・生成り・金の配色。全カードで同じ枠と円の構図</td></tr>
+            <tr><td>小アルカナ</td><td>—</td><td>4スートを猫らしい道具に読み替え（下の表）</td></tr>
+            <tr><td>文章</td><td>タロットの一般的な意味</td><td>意味は同じ。「今日気をつけたいこと」をご本人の回答に合わせて変える</td></tr>
+          </tbody>
+        </table>
+        <p class="note">朱里様の原画をなぞったり、取り込んで加工したりはしていません。占いプラムの無料コンテンツを拝見したうえで、似ている箇所があれば描き直します。</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>78枚にするときの構成</h2>
+      <div class="panel scroll" tabindex="0" role="region" aria-label="78枚の構成">
+        <table class="tbl">
+          <thead><tr><th>スート</th><th>猫のモチーフ</th><th>読みの領域</th><th>枚数</th></tr></thead>
+          <tbody>
+            <tr><td>大アルカナ</td><td>猫と、そのカードの象徴（星・太陽・月など）</td><td>人生の大きな流れ、心の状態</td><td>22枚</td></tr>
+            <tr><td>ワンド</td><td>ねこじゃらし</td><td>情熱、行動、はじまり</td><td>14枚</td></tr>
+            <tr><td>カップ</td><td>ミルクのカップ</td><td>気持ち、愛情、つながり</td><td>14枚</td></tr>
+            <tr><td>ソード</td><td>羽ペン</td><td>考え、言葉、決断</td><td>14枚</td></tr>
+            <tr><td>ペンタクル</td><td>肉球のコイン</td><td>現実、お金、暮らし</td><td>14枚</td></tr>
+          </tbody>
+        </table>
+        <p class="note">各スートは、エース〜10と、ペイジ・ナイト・クイーン・キング（猫の家族や年齢で描き分け）。「今日のカード」では78枚をまぜて1枚を引きます（打ち合わせでご了承いただいた形）。</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>月替わりのデザイン</h2>
+      <div class="panel scroll" tabindex="0" role="region" aria-label="月替わりのデザイン">
+        <table class="tbl">
+          <thead><tr><th>月</th><th>飾り・色</th></tr></thead>
+          <tbody>
+            <tr><td>12月</td><td><b>クリスマス</b>：ヒイラギ、雪、赤いマフラーの猫（このページで切り替えられます）</td></tr>
+            <tr><td>1月</td><td>お正月：松・梅、金の縁取り、羽子板</td></tr>
+            <tr><td>2月</td><td>バレンタイン：小さなハートとリボン</td></tr>
+            <tr><td>3〜4月</td><td>桜：花びらが舞う背景、淡い桃色</td></tr>
+            <tr><td>5〜6月</td><td>新緑・紫陽花：みずみずしい緑と雨粒</td></tr>
+            <tr><td>7〜8月</td><td>七夕・夏夜：天の川、風鈴</td></tr>
+            <tr><td>9〜10月</td><td>お月見・ハロウィン：満月、すすき、かぼちゃ</td></tr>
+            <tr><td>11月</td><td>紅葉：もみじ、どんぐり</td></tr>
+          </tbody>
+        </table>
+        <p class="note">季節の飾りはカードの上に重ねる「レイヤー」として作るため、78枚 × 12か月を1枚ずつ描き直す必要はありません。誕生日や記念日だけ特別なデザインにすることもできます。</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>次の進め方</h2>
+      <div class="panel">
+        <ul class="check">
+          <li class="done">サンプル数枚でイメージを確認していただく（このページ）</li>
+          <li>占いプラムの無料コンテンツ（「無料占い 朱里監修」）を拝見し、被りがないか確認</li>
+          <li>朱里様から大アルカナ22枚分の資料（絵と文章）をいただく</li>
+          <li>22枚をアレンジして、アプリの「今日のカード」に組み込む</li>
+          <li>小アルカナ56枚を追加して78枚に。12月版から月替わりデザインを開始</li>
+          <li>契約書のひな形をお送りし、内容をご確認いただく</li>
+        </ul>
+      </div>
+    </section>
+
+    <section>
+      <h2>朱里様にご確認いただきたいこと</h2>
+      <div class="panel">
+        <ul class="q">
+          <li>この画風（細い線の猫＋紋章）の方向で進めてよいか</li>
+          <li>猫の毛色・柄のご希望（今は白猫と、しま模様の子の2タイプ）</li>
+          <li>小アルカナの読み替え（ねこじゃらし・ミルクのカップ・羽ペン・肉球のコイン）でよいか</li>
+          <li>お名前の表記（「朱里」で合っているか）</li>
+        </ul>
+      </div>
+    </section>
+
+    <footer>
+      <p><a href="../">「今日のカード」体験版に戻る</a></p>
+      <p>カードの図案はすべて、このご提案のために新しく描いたものです。</p>
+    </footer>
+  </div>
+
+  <script src="cat-deck.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      const D = window.AKARI_CAT_DECK;
+      let season = '';
+      const $ = (s) => document.querySelector(s);
+
+      function render() {
+        document.body.classList.toggle('dec', season === 'dec');
+        const g = $('#grid');
+        g.innerHTML = '';
+        D.SAMPLES.forEach((c) => {
+          const f = document.createElement('figure');
+          f.innerHTML = `<div class="c">${D.renderCatCard(c, { season })}</div>
+            <figcaption><div class="t"><span></span><span class="tag ${c.arcana === 'minor' ? 'minor' : ''}">${c.arcana === 'minor' ? '小アルカナ' : '大アルカナ'}</span></div>
+            <div class="m"></div></figcaption>`;
+          f.querySelector('.t span').textContent = c.name;
+          f.querySelector('.m').textContent = `${c.motif}。意味：${c.meaning}`;
+          g.appendChild(f);
+        });
+        const back = document.createElement('figure');
+        back.innerHTML = `<div class="c">${D.renderCatBack({ season })}</div><figcaption><div class="t"><span>カードの裏面</span><span class="tag">共通</span></div><div class="m">三日月の上で丸くなって眠る猫。下に朱色の肉球。</div></figcaption>`;
+        g.appendChild(back);
+        $('#drawBack').innerHTML = D.renderCatBack({ season });
+      }
+
+      document.querySelectorAll('[data-season]').forEach((b) => b.addEventListener('click', () => {
+        season = b.dataset.season;
+        document.querySelectorAll('[data-season]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        render();
+        if ($('#draw').classList.contains('show') && last) showFront(last);
+      }));
+
+      let last = null, busy = false;
+      function showFront(c) {
+        $('#drawFront').innerHTML = D.renderCatCard(c, { season });
+      }
+      $('#drawBtn').addEventListener('click', () => {
+        if (busy) return;
+        busy = true;
+        const box = $('#draw');
+        box.classList.add('show');
+        $('#flip').classList.remove('on');
+        $('#drawResult').classList.remove('on');
+        // 大アルカナと小アルカナをまぜて1枚（前回と同じカードは避ける）
+        const pool = D.SAMPLES.filter((c) => c !== last);
+        last = pool[Math.floor(Math.random() * pool.length)];
+        setTimeout(() => {
+          showFront(last);
+          $('#drawName').textContent = last.name;
+          $('#drawMeaning').textContent = last.meaning;
+          $('#flip').classList.add('on');
+          $('#drawResult').classList.add('on');
+          box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setTimeout(() => { busy = false; }, 900);
+        }, 450);
+        $('#drawBtn').textContent = 'もう1枚引く';
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
