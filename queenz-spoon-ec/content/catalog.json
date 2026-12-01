@@ -1,0 +1,435 @@
+{
+  "_note": "デモモード用の商品データ。Shopify 接続時は使わず、Shopify の商品・メタフィールドから読み込む。フレーバー・価格・種類別・原材料・アレルゲンはすべて仮（店で確定後に Shopify 側へ登録）。 セットの tags は Shopify の商品タグと同じ（6cups / 12cups / 18cups / omakase / choose / classic / gift / limited）。",
+  "flavors": [
+    {
+      "id": "gid://shopify/Product/9001",
+      "variantId": "gid://shopify/ProductVariant/9101",
+      "handle": "milk",
+      "title": "クイーンズミルク",
+      "titleEn": "Queen'z Milk",
+      "tone": "milk",
+      "color": "#E9DFCF",
+      "description": "牛乳のやさしいコクを生かした、いちばんシンプルな一杯。ふわりと軽いのに、あとから乳の甘みが静かに広がります。",
+      "kind": "アイスクリーム",
+      "ingredients": "牛乳、生クリーム、砂糖",
+      "allergens": [
+        "乳"
+      ],
+      "volume": "120ml",
+      "storage": "−18℃以下で保存してください",
+      "quantityAvailable": 120,
+      "rich": 3,
+      "sweet": 2
+    },
+    {
+      "id": "gid://shopify/Product/9002",
+      "variantId": "gid://shopify/ProductVariant/9102",
+      "handle": "pistachio",
+      "title": "ピスタチオ",
+      "titleEn": "Pistachio",
+      "tone": "pistachio",
+      "color": "#C9D1A3",
+      "description": "香ばしく煎ったピスタチオをたっぷり。ひと口目から香りが立ち、余韻まで濃厚です。",
+      "kind": "アイスクリーム",
+      "ingredients": "牛乳、ピスタチオ、生クリーム、砂糖、食塩",
+      "allergens": [
+        "乳"
+      ],
+      "volume": "120ml",
+      "storage": "−18℃以下で保存してください",
+      "quantityAvailable": 80,
+      "rich": 5,
+      "sweet": 2
+    },
+    {
+      "id": "gid://shopify/Product/9003",
+      "variantId": "gid://shopify/ProductVariant/9103",
+      "handle": "chocolat",
+      "title": "ショコラ",
+      "titleEn": "Chocolat",
+      "tone": "cocoa",
+      "color": "#A98471",
+      "description": "カカオの香りとほろ苦さを大切に。甘さは控えめにして、カカオそのものの味わいが前に出るようにしています。",
+      "kind": "アイスミルク",
+      "ingredients": "牛乳、チョコレート、ココア、砂糖／乳化剤（大豆由来）",
+      "allergens": [
+        "乳",
+        "大豆"
+      ],
+      "volume": "120ml",
+      "storage": "−18℃以下で保存してください",
+      "quantityAvailable": 60,
+      "rich": 5,
+      "sweet": 3
+    },
+    {
+      "id": "gid://shopify/Product/9004",
+      "variantId": "gid://shopify/ProductVariant/9104",
+      "handle": "matcha",
+      "title": "抹茶",
+      "titleEn": "Matcha",
+      "tone": "matcha",
+      "color": "#B3C08F",
+      "description": "香り高い抹茶を、ミルクの甘みで包みました。飲み込んだあとに、お茶の香りがすっと抜けます。",
+      "kind": "アイスミルク",
+      "ingredients": "牛乳、砂糖、抹茶",
+      "allergens": [
+        "乳"
+      ],
+      "volume": "120ml",
+      "storage": "−18℃以下で保存してください",
+      "quantityAvailable": 0,
+      "rich": 4,
+      "sweet": 2
+    },
+    {
+      "id": "gid://shopify/Product/9005",
+      "variantId": "gid://shopify/ProductVariant/9105",
+      "handle": "salted-caramel",
+      "title": "塩キャラメル",
+      "titleEn": "Salted Caramel",
+      "tone": "caramel",
+      "color": "#DDB98A",
+      "description": "ゆっくり焦がしたキャラメルに、ひとつまみの塩。後味はすっきりです。",
+      "kind": "アイスクリーム",
+      "ingredients": "牛乳、砂糖、生クリーム、食塩",
+      "allergens": [
+        "乳"
+      ],
+      "volume": "120ml",
+      "storage": "−18℃以下で保存してください",
+      "quantityAvailable": 50,
+      "rich": 4,
+      "sweet": 3
+    },
+    {
+      "id": "gid://shopify/Product/9006",
+      "variantId": "gid://shopify/ProductVariant/9106",
+      "handle": "waguri",
+      "title": "和栗",
+      "titleEn": "Japanese Chestnut",
+      "tone": "chestnut",
+      "color": "#D9BFA0",
+      "seasonal": true,
+      "description": "追熟させた和栗を蒸して、ひとつずつ手でくり抜き、香りを閉じ込めたピューレから仕込みました。",
+      "kind": "アイスクリーム",
+      "ingredients": "牛乳、和栗、生クリーム、砂糖",
+      "allergens": [
+        "乳"
+      ],
+      "volume": "120ml",
+      "storage": "−18℃以下で保存してください",
+      "quantityAvailable": 4,
+      "rich": 4,
+      "sweet": 2
+    }
+  ],
+  "sets": [
+    {
+      "id": "gid://shopify/Product/8003",
+      "variantId": "gid://shopify/ProductVariant/8103",
+      "handle": "omakase-6",
+      "title": "季節のおまかせ6個セット",
+      "type": "omakase",
+      "size": 6,
+      "price": 4800,
+      "tone": "berry",
+      "description": "定番の人気フレーバーと、季節のフレーバーをお店が詰め合わせます。はじめての方や、贈りものにも。",
+      "tags": [
+        "6cups",
+        "omakase",
+        "limited"
+      ],
+      "fixedFlavors": [
+        {
+          "handle": "waguri",
+          "quantity": 2
+        },
+        {
+          "handle": "milk",
+          "quantity": 2
+        },
+        {
+          "handle": "pistachio",
+          "quantity": 1
+        },
+        {
+          "handle": "chocolat",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "id": "gid://shopify/Product/8001",
+      "variantId": "gid://shopify/ProductVariant/8101",
+      "handle": "choose-6",
+      "title": "選べる6個セット",
+      "type": "choose",
+      "size": 6,
+      "price": 5200,
+      "tone": "caramel",
+      "description": "好きな味を6個選べるセット。同じ味をいくつ選んでも構いません。",
+      "tags": [
+        "6cups",
+        "choose"
+      ]
+    },
+    {
+      "id": "gid://shopify/Product/8005",
+      "variantId": "gid://shopify/ProductVariant/8105",
+      "handle": "pistachio-milk-6",
+      "title": "ピスタチオ＆ミルク6個セット",
+      "type": "omakase",
+      "size": 6,
+      "price": 5400,
+      "tone": "pistachio",
+      "description": "いちばん人気の2つの味を3個ずつ。濃いピスタチオと、やさしいミルク。",
+      "tags": [
+        "6cups",
+        "classic"
+      ],
+      "fixedFlavors": [
+        {
+          "handle": "pistachio",
+          "quantity": 3
+        },
+        {
+          "handle": "milk",
+          "quantity": 3
+        }
+      ]
+    },
+    {
+      "id": "gid://shopify/Product/8006",
+      "variantId": "gid://shopify/ProductVariant/8106",
+      "handle": "milk-chocolat-6",
+      "title": "ミルク＆ショコラ6個セット",
+      "type": "omakase",
+      "size": 6,
+      "price": 4800,
+      "tone": "cocoa",
+      "description": "ミルクとショコラを3個ずつ。お子さまのいるご家庭にも。",
+      "tags": [
+        "6cups",
+        "classic"
+      ],
+      "fixedFlavors": [
+        {
+          "handle": "milk",
+          "quantity": 3
+        },
+        {
+          "handle": "chocolat",
+          "quantity": 3
+        }
+      ]
+    },
+    {
+      "id": "gid://shopify/Product/8007",
+      "variantId": "gid://shopify/ProductVariant/8107",
+      "handle": "gift-6",
+      "title": "内祝ギフト6個セット",
+      "type": "omakase",
+      "size": 6,
+      "price": 5000,
+      "tone": "milk",
+      "description": "内祝いやお返しに。熨斗と名入れ、メッセージに対応し、金額のわかる明細は同梱しません。",
+      "tags": [
+        "6cups",
+        "gift"
+      ],
+      "fixedFlavors": [
+        {
+          "handle": "milk",
+          "quantity": 2
+        },
+        {
+          "handle": "pistachio",
+          "quantity": 2
+        },
+        {
+          "handle": "chocolat",
+          "quantity": 1
+        },
+        {
+          "handle": "salted-caramel",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "id": "gid://shopify/Product/8004",
+      "variantId": "gid://shopify/ProductVariant/8104",
+      "handle": "omakase-12",
+      "title": "季節のおまかせ12個セット",
+      "type": "omakase",
+      "size": 12,
+      "price": 9200,
+      "tone": "chestnut",
+      "description": "定番と季節の味を、お店がバランスよく12個詰め合わせます。",
+      "tags": [
+        "12cups",
+        "omakase",
+        "limited"
+      ],
+      "fixedFlavors": [
+        {
+          "handle": "waguri",
+          "quantity": 2
+        },
+        {
+          "handle": "milk",
+          "quantity": 4
+        },
+        {
+          "handle": "pistachio",
+          "quantity": 2
+        },
+        {
+          "handle": "chocolat",
+          "quantity": 2
+        },
+        {
+          "handle": "salted-caramel",
+          "quantity": 2
+        }
+      ]
+    },
+    {
+      "id": "gid://shopify/Product/8002",
+      "variantId": "gid://shopify/ProductVariant/8102",
+      "handle": "choose-12",
+      "title": "選べる12個セット",
+      "type": "choose",
+      "size": 12,
+      "price": 9800,
+      "tone": "pistachio",
+      "description": "好きな味を12個選べるセット。家族で、友だちと、たっぷり楽しめます。",
+      "tags": [
+        "12cups",
+        "choose"
+      ]
+    },
+    {
+      "id": "gid://shopify/Product/8008",
+      "variantId": "gid://shopify/ProductVariant/8108",
+      "handle": "milk-chocolat-12",
+      "title": "ミルク＆ショコラ12個セット",
+      "type": "omakase",
+      "size": 12,
+      "price": 9200,
+      "tone": "cocoa",
+      "description": "ミルクとショコラを6個ずつ。",
+      "tags": [
+        "12cups",
+        "classic"
+      ],
+      "fixedFlavors": [
+        {
+          "handle": "milk",
+          "quantity": 6
+        },
+        {
+          "handle": "chocolat",
+          "quantity": 6
+        }
+      ]
+    },
+    {
+      "id": "gid://shopify/Product/8009",
+      "variantId": "gid://shopify/ProductVariant/8109",
+      "handle": "gift-12",
+      "title": "内祝ギフト12個セット",
+      "type": "omakase",
+      "size": 12,
+      "price": 9500,
+      "tone": "milk",
+      "description": "内祝いやお返しに。熨斗と名入れ、メッセージに対応します。",
+      "tags": [
+        "12cups",
+        "gift"
+      ],
+      "fixedFlavors": [
+        {
+          "handle": "milk",
+          "quantity": 4
+        },
+        {
+          "handle": "pistachio",
+          "quantity": 3
+        },
+        {
+          "handle": "chocolat",
+          "quantity": 3
+        },
+        {
+          "handle": "salted-caramel",
+          "quantity": 2
+        }
+      ]
+    },
+    {
+      "id": "gid://shopify/Product/8010",
+      "variantId": "gid://shopify/ProductVariant/8110",
+      "handle": "omakase-18",
+      "title": "季節のおまかせ18個セット",
+      "type": "omakase",
+      "size": 18,
+      "price": 13400,
+      "tone": "berry",
+      "description": "定番と季節の味を、たっぷり18個。集まりや、まとめ買いに。",
+      "tags": [
+        "18cups",
+        "omakase",
+        "limited"
+      ],
+      "fixedFlavors": [
+        {
+          "handle": "waguri",
+          "quantity": 2
+        },
+        {
+          "handle": "milk",
+          "quantity": 6
+        },
+        {
+          "handle": "pistachio",
+          "quantity": 4
+        },
+        {
+          "handle": "chocolat",
+          "quantity": 3
+        },
+        {
+          "handle": "salted-caramel",
+          "quantity": 3
+        }
+      ]
+    },
+    {
+      "id": "gid://shopify/Product/8011",
+      "variantId": "gid://shopify/ProductVariant/8111",
+      "handle": "choose-18",
+      "title": "選べる18個セット",
+      "type": "choose",
+      "size": 18,
+      "price": 14000,
+      "tone": "caramel",
+      "description": "好きな味を18個選べるセット。",
+      "tags": [
+        "18cups",
+        "choose"
+      ]
+    }
+  ],
+  "options": [
+    {
+      "id": "gid://shopify/Product/7001",
+      "variantId": "gid://shopify/ProductVariant/7101",
+      "handle": "gift-wrapping",
+      "title": "ギフト包装",
+      "price": 330,
+      "taxRate": 0.1
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+# 選べるセットを、選んだフレーバー（構成品）に展開する Cart Transform 関数（下書き）
+# 使うには：Shopify CLI でアプリを作り、このフォルダを extensions/ に置いて `shopify app deploy`。
+# 自社専用アプリでの Functions は Shopify Plus が必要な場合があります（仕様 11章・Phase 0 で確認）。
+api_version = "2026-10"
+
+[[extensions]]
+name = "bundle-flavors"
+handle = "bundle-flavors"
+type = "function"
+
+  [[extensions.targeting]]
+  target = "cart.transform.run"
+  input_query = "src/run.graphql"
+  export = "run"
+
+  # JavaScript の関数は Shopify CLI（Javy）が wasm にビルドする。CLI の雛形と同じ設定
+  [extensions.build]
+  command = ""
+  path = "dist/function.wasm"
+  watch = ["src/**/*.js", "src/**/*.graphql"]

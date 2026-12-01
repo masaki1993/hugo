@@ -1,0 +1,31 @@
+name: queenz-spoon-ec
+on:
+  push:
+    paths: ['queenz-spoon-ec/**', '.github/workflows/queenz-spoon-ec.yml']
+  pull_request:
+    paths: ['queenz-spoon-ec/**', '.github/workflows/queenz-spoon-ec.yml']
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: queenz-spoon-ec
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: queenz-spoon-ec/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+        env:
+          CI: true
+          # 見た目の比較は、この環境で基準の画像を作り直してから 1 にする（queenz-spoon-ec/README.md）
+          VISUAL: '0'
