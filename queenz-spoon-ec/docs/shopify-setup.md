@@ -218,6 +218,12 @@ delete from shipments where ship_date < current_date - 30;
 | 自社専用アプリで Shopify Functions（カート変換・チェックアウト検証）を使いたい | 選べるセットの在庫引当に Cart Transform を使う（`INVENTORY_MODE=bundle`）。使えないプランなら `INVENTORY_MODE=webhook` で動く | 契約するプランで、カスタムアプリの Functions が使えるか［要検証］ |
 | 注文が増え、決済手数料の差が Plus の月額を上回る | — | 月の売上と手数料率から、損益分岐を計算する |
 
+### Basic プランで始める場合の構成（2026-12 時点の方針）
+- React の画面（Headless チャネル・Storefront API）、会員（Customer Account API）、Webhook は Basic でも使える想定［開発ストアで確認する］
+- **自作アプリの Shopify Functions（Cart Transform）は Plus が必要**という情報がある（公式の Cart Transform のページに、開発ストアか Plus でのみ使える操作があると書かれている）。そのため Basic では、選べるセットのフレーバー在庫は **`INVENTORY_MODE=webhook`**（注文後に Webhook で減らす）で運用する。この方式は Supabase（`webhook_events`・`shipments`）が必須（6章）
+- 開発ストアでは Cart Transform も動くので、`bundle` と `webhook` の両方を試せる。本番のプランが決まったら、そのプランで使える方に固定する
+- おまかせ（固定）のセットは、どちらの方式でもストア側でフレーバーの在庫を確かめてからカートに入れる
+
 ## 9. Phase 0 で確かめること（このリポジトリの［要検証］）
 - [ ] Storefront API：商品・メタフィールド・在庫数が読める／カートの作成・属性・クーポンが通る（`src/lib/shopify/queries.ts`）
 - [ ] Customer Account API：ログイン・トークンの更新・ログアウト、注文と `custom.shipped_flavors` が読める、明細の `group` の形（`src/lib/customer.ts`）
