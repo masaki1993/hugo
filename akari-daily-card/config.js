@@ -98,6 +98,17 @@
       seedFormat: '{userId}:{dateJst}:akari'
     },
 
+    /* ---------- AI相談（黒猫ルナ） ----------
+     * endpoint にサーバー関数（api/consult.mjs を Vercel に置いたもの）の URL を入れると AI が答える。
+     * 空のままなら、この端末の中で作るデモ応答になる（カードの言葉から組み立てる）。 */
+    ai: {
+      endpoint: '',
+      characterName: 'ルナ（仮）',
+      dailyLimit: 5,          // 1日に相談できる回数（体験版）
+      maxText: 200,
+      checkinEveryDays: 7      // 「最近、恋の状況は変わりましたか？」を聞く間隔
+    },
+
     /* ---------- 儀式（カードを引く前の長押し） ---------- */
     ritual: { holdMs: 1800, spreadCount: 22 },
 
@@ -122,6 +133,9 @@
         ritualCompleted: 'ritual_completed',     // アファメーション3つを唱え終えた
         missionChecked: 'mission_checked',       // 今日の小さな行動に「できた」
         shareTapped: 'share_tapped',
+        consultSent: 'consult_sent',             // AI相談を送った（本文は送らない）
+        checkinAnswered: 'checkin_answered',     // 状況の確認に答えた
+        profileUpdated: 'profile_updated',       // 状況を答え直した
         paywallPlanTapped: 'paywall_plan_tapped'
       }
     },

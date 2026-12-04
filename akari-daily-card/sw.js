@@ -1,5 +1,5 @@
 /* 今日のカード（体験版）Service Worker：ネット優先、つながらないときだけキャッシュ */
-const CACHE = 'akari-daily-card-v4';
+const CACHE = 'akari-daily-card-v5';
 const ASSETS = ['./', './index.html', './config.js', './minor-cards.js', './cards.js', './generator.js', './app.js', './icon.svg', './icon-192.png', './manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {

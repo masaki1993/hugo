@@ -647,6 +647,49 @@
     @keyframes chIn { from { opacity: 0; transform: translateY(14px) scale(.7); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
     .arcana-chip { display: inline-block; margin: 6px 4px 0; font-size: 11px; font-weight: 700; letter-spacing: .14em; padding: 2px 12px; border-radius: 999px; color: #3A2A08; background: linear-gradient(135deg, #FFE9A8, #E0B54A); box-shadow: 0 0 14px rgba(233, 196, 106, .8); }
 
+
+    /* ---------- AI相談（黒猫ルナ） ---------- */
+    .consult { display: flex; flex-direction: column; flex: 1; min-height: calc(100dvh - 80px); }
+    .luna-head { display: grid; grid-template-columns: 58px 1fr; gap: 12px; align-items: center; padding: 6px 0 12px; border-bottom: 1px solid var(--fuji-100); }
+    .luna-ava { width: 58px; height: 58px; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #3A3160, #1E1838); display: grid; place-items: center; box-shadow: 0 6px 14px -8px rgba(30, 24, 56, .8); overflow: hidden; }
+    .luna-ava svg { width: 50px; height: 50px; }
+    .luna-ava.sm { width: 34px; height: 34px; flex: none; align-self: flex-end; }
+    .luna-ava.sm svg { width: 30px; height: 30px; }
+    .luna-head h1 { margin: 0; font-family: var(--serif); font-size: 18px; letter-spacing: .08em; font-weight: 600; }
+    .luna-head p { margin: 0; font-size: 12px; color: var(--ink-soft); line-height: 1.6; }
+    .left { font-size: 11.5px; color: var(--fuji-700); background: var(--fuji-100); padding: 1px 8px; border-radius: 999px; margin-left: 4px; white-space: nowrap; }
+    .chat { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 14px 0; }
+    .msg { display: flex; gap: 8px; align-items: flex-end; max-width: 100%; }
+    .msg .bubble { padding: 11px 14px; border-radius: 18px; font-size: 14.5px; line-height: 1.85; max-width: calc(100% - 50px); white-space: pre-wrap; word-break: break-word; }
+    .msg.luna .bubble { background: #fff; border: 1px solid var(--fuji-200); border-bottom-left-radius: 6px; }
+    .msg.me { justify-content: flex-end; }
+    .msg.me .bubble { background: linear-gradient(135deg, #8468AE, #654A8E); color: #fff; border-bottom-right-radius: 6px; }
+    .msg .tag { display: block; font-size: 10.5px; color: var(--ink-faint); margin-top: 4px; }
+    .msg.safety .bubble { background: #FFF6F2; border-color: #EDB3A7; }
+    .typing .bubble { display: inline-flex; gap: 5px; align-items: center; padding: 14px 16px; }
+    .typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--fuji-300); animation: dot 1.2s infinite ease-in-out; }
+    .typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
+    @keyframes dot { 0%, 80%, 100% { transform: translateY(0); opacity: .5; } 40% { transform: translateY(-5px); opacity: 1; } }
+    .asks { display: flex; gap: 6px; padding: 8px 2px 10px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin: 0 -20px; padding-left: 20px; padding-right: 20px; }
+    .asks::-webkit-scrollbar { display: none; }
+    .asks button { flex: none; white-space: nowrap; border: 1.5px solid var(--fuji-200); background: #fff; color: var(--fuji-700); font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; cursor: pointer; min-height: 36px; }
+    .asks button:disabled { opacity: .45; cursor: default; }
+    .composer { position: sticky; bottom: 0; padding: 8px 0 calc(6px + var(--safe-bottom)); background: linear-gradient(to top, var(--kinari) 80%, rgba(251, 247, 239, 0)); }
+    .composer .row { display: flex; gap: 8px; align-items: flex-end; }
+    .composer textarea { flex: 1; min-height: 46px; max-height: 120px; resize: none; padding: 11px 14px; font-size: 16px; line-height: 1.6; border-radius: 22px; }
+    .send { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 0; cursor: pointer; color: #fff; background: linear-gradient(135deg, #8468AE, #654A8E); display: grid; place-items: center; }
+    .send:disabled { opacity: .4; cursor: default; }
+    .send svg { width: 20px; height: 20px; }
+    .composer .meta { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--ink-faint); margin-top: 4px; padding: 0 6px; }
+    .ai-note { font-size: 11px; color: var(--ink-faint); text-align: center; margin: 2px 0 0; }
+    .luna-cta { display: grid; grid-template-columns: 46px 1fr auto; gap: 12px; align-items: center; }
+    .luna-cta .luna-ava { width: 46px; height: 46px; } .luna-cta .luna-ava svg { width: 40px; height: 40px; }
+    .luna-cta b { font-family: var(--serif); font-weight: 600; letter-spacing: .06em; display: block; }
+    .luna-cta small { font-size: 12px; color: var(--ink-soft); }
+    .checkin { margin-top: 14px; }
+    .checkin .q { font-family: var(--serif); font-size: 16px; letter-spacing: .04em; margin: 0 0 4px; }
+    .checkin .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
     /* ---------- 結果：ふれて楽しむ ---------- */
     .result-card { position: relative; cursor: zoom-in; border: 0; padding: 0; background: transparent; display: block; }
     .zoom-hint { position: absolute; right: 8px; bottom: 8px; font-size: 11px; color: #fff; background: rgba(40, 30, 60, .55); padding: 2px 8px; border-radius: 999px; pointer-events: none; }
@@ -870,6 +913,15 @@
           今日のカードを引く
         </button>
         <div class="home-meta" data-bind="homeMeta"><span>質問は6つ</span><span>約2分</span></div>
+        <div class="card-panel checkin" data-bind="checkinNew" hidden style="text-align:left">
+          <p class="q">最近、恋の状況は変わりましたか？</p>
+          <p class="small muted" style="margin:0">今日のカードを引く前に、いまの状況を教えてください。</p>
+          <div class="row">
+            <button class="chip-btn" type="button" data-checkin="same">変わっていない</button>
+            <button class="chip-btn" type="button" data-checkin="little">少し変わった</button>
+            <button class="chip-btn" type="button" data-checkin="big">大きく変わった</button>
+          </div>
+        </div>
         <div class="center" style="margin-top:18px"><span class="badge-draft">体験版・文言は監修前</span></div>
         <p class="privacy-note">呼び名はニックネームで大丈夫です。お相手の実名や連絡先は入力不要です。自由に書く質問は、すべてスキップできます。入力内容はこの端末の中だけに保存されます（体験版）。</p>
       </section>
@@ -914,6 +966,24 @@
           </div>
         </div>
 
+
+        <div class="card-panel checkin" data-bind="checkin" hidden>
+          <p class="q">最近、恋の状況は変わりましたか？</p>
+          <p class="small muted" style="margin:0">いまのあなたに合ったカードの言葉にするため、ときどきお聞きしています。</p>
+          <div class="row">
+            <button class="chip-btn" type="button" data-checkin="same">変わっていない</button>
+            <button class="chip-btn" type="button" data-checkin="little">少し変わった</button>
+            <button class="chip-btn" type="button" data-checkin="big">大きく変わった</button>
+          </div>
+        </div>
+
+        <div class="card-panel" style="margin-top:14px">
+          <div class="luna-cta">
+            <div class="luna-ava"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M17 44 A20 20 0 1 0 46 22 A16 17 0 1 1 17 44Z" fill="#E9C46A"/><g fill="#0E0B18"><path d="M22 47 C20 37 24 30 31 29 C38 30 42 37 40 47Z"/><ellipse cx="31" cy="25" rx="9" ry="7.6"/><path d="M23.5 21 L23 12.5 L28.5 18Z M38.5 21 L39 12.5 L33.5 18Z"/><path d="M39 45 C47 45 49 36 44 32" fill="none" stroke="#0E0B18" stroke-width="2.4" stroke-linecap="round"/></g><ellipse cx="27.6" cy="25" rx="1.6" ry="2" fill="#E9C46A"/><ellipse cx="34.4" cy="25" rx="1.6" ry="2" fill="#E9C46A"/><path d="M48 12 Q48 15 51 15 Q48 15 48 18 Q48 15 45 15 Q48 15 48 12Z" fill="#FFF3C8"/></svg></div>
+            <div><b>黒猫のルナに相談</b><small data-bind="lunaHomeSub">今日のカードのこと、聞いてみませんか</small></div>
+            <button class="chip-btn" data-go="consult" type="button">相談</button>
+          </div>
+        </div>
         <div class="card-panel" style="margin-top:14px">
           <div class="tomorrow">
             <div class="mini-back"><div data-back></div><span class="lock">?</span></div>
@@ -1031,6 +1101,14 @@
         <div class="lucky" data-bind="lucky"></div>
         <p class="lucky-note">カードを押すと、今日のラッキーがめくれます（遊びの要素です）</p>
 
+
+        <div class="card-panel" style="margin-top:22px">
+          <div class="luna-cta">
+            <div class="luna-ava"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M17 44 A20 20 0 1 0 46 22 A16 17 0 1 1 17 44Z" fill="#E9C46A"/><g fill="#0E0B18"><path d="M22 47 C20 37 24 30 31 29 C38 30 42 37 40 47Z"/><ellipse cx="31" cy="25" rx="9" ry="7.6"/><path d="M23.5 21 L23 12.5 L28.5 18Z M38.5 21 L39 12.5 L33.5 18Z"/><path d="M39 45 C47 45 49 36 44 32" fill="none" stroke="#0E0B18" stroke-width="2.4" stroke-linecap="round"/></g><ellipse cx="27.6" cy="25" rx="1.6" ry="2" fill="#E9C46A"/><ellipse cx="34.4" cy="25" rx="1.6" ry="2" fill="#E9C46A"/><path d="M48 12 Q48 15 51 15 Q48 15 48 18 Q48 15 45 15 Q48 15 48 12Z" fill="#FFF3C8"/></svg></div>
+            <div><b>黒猫のルナに相談する</b><small>このカードのこと、恋のことを聞いてみる</small></div>
+            <button class="chip-btn" data-go="consult" type="button">相談</button>
+          </div>
+        </div>
         <div style="margin-top:22px">
           <button class="btn btn-soft" id="shareBtn" type="button">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
@@ -1079,6 +1157,31 @@
 
         <div style="margin-top:22px">
           <button class="btn btn-soft" data-go="home">ホームへ戻る</button>
+        </div>
+      </section>
+
+
+      <!-- AI相談（黒猫ルナ） -->
+      <section class="screen" data-screen="consult" aria-labelledby="lunaTitle">
+        <div class="consult">
+          <div class="luna-head">
+            <div class="luna-ava"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M17 44 A20 20 0 1 0 46 22 A16 17 0 1 1 17 44Z" fill="#E9C46A"/><g fill="#0E0B18"><path d="M22 47 C20 37 24 30 31 29 C38 30 42 37 40 47Z"/><ellipse cx="31" cy="25" rx="9" ry="7.6"/><path d="M23.5 21 L23 12.5 L28.5 18Z M38.5 21 L39 12.5 L33.5 18Z"/><path d="M39 45 C47 45 49 36 44 32" fill="none" stroke="#0E0B18" stroke-width="2.4" stroke-linecap="round"/></g><ellipse cx="27.6" cy="25" rx="1.6" ry="2" fill="#E9C46A"/><ellipse cx="34.4" cy="25" rx="1.6" ry="2" fill="#E9C46A"/><path d="M48 12 Q48 15 51 15 Q48 15 48 18 Q48 15 45 15 Q48 15 48 12Z" fill="#FFF3C8"/></svg></div>
+            <div>
+              <h1 id="lunaTitle">黒猫の<span data-bind="lunaName">ルナ</span>に相談</h1>
+              <p data-bind="lunaSub"></p>
+            </div>
+          </div>
+          <div class="chat" id="chat" role="log" aria-live="polite" aria-label="ルナとの会話"></div>
+          <div class="composer">
+            <div class="asks" id="asks" role="group" aria-label="相談の例"></div>
+            <div class="row">
+              <label class="sr-only" for="consultText">ルナに相談する内容</label>
+              <textarea class="field" id="consultText" rows="1" maxlength="200" placeholder="いまの気持ちや、聞きたいことを書いてください"></textarea>
+              <button class="send" id="consultSend" type="button" aria-label="送る" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
+            </div>
+            <div class="meta"><span>お相手の実名や連絡先は書かないでください</span><span data-bind="consultCount">0 / 200</span></div>
+            <p class="ai-note" data-bind="aiNote"></p>
+          </div>
         </div>
       </section>
 

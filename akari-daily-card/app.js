@@ -57,6 +57,8 @@
       days: {},
       sent: { onboardingCompleted: false, paywallPlanTapped: false, mission: {}, ritual: {}, affirm: {}, lucky: {}, share: {} },
       collection: {},   // 図鑑：cardId → 最初に引いた日
+      consult: {},      // AI相談：日付 → { messages, used }
+      lastCheckin: null, // 状況を最後に確認した日
       events: [],
       outbox: [],
       supervision: {},   // 打ち合わせで聞いた朱里さんの言葉（カードごと）
@@ -76,6 +78,7 @@
   S.sent = S.sent || { onboardingCompleted: false, paywallPlanTapped: false };
   ['mission', 'ritual', 'affirm', 'lucky', 'share'].forEach((k) => { S.sent[k] = S.sent[k] || {}; });
   S.collection = S.collection || {};
+  S.consult = S.consult || {};   // 日付 → { messages, used }
   // 図鑑ができる前に引いたカードも登録しておく
   Object.keys(S.days || {}).forEach((d) => { const x = S.days[d]; if (x.openedAt && x.cardId && !S.collection[x.cardId]) S.collection[x.cardId] = d; });
   function save() { writeStore(S); }
@@ -195,7 +198,7 @@
   /* =========================================================
    * 画面遷移（ハッシュでブラウザの戻るにも対応）
    * ========================================================= */
-  const SCREENS = ['home', 'onboarding', 'draw', 'result', 'collection', 'paywall'];
+  const SCREENS = ['home', 'onboarding', 'draw', 'result', 'consult', 'collection', 'paywall'];
   let current = null;
 
   function go(name, opts) {
@@ -213,7 +216,8 @@
     if (!SCREENS.includes(name)) name = 'home';
     const day = S.days[todayJst()];
     const opened = !!(day && day.openedAt);
-    if (name === 'onboarding' && S.profile) name = opened ? 'home' : 'draw';
+    if (name === 'onboarding' && S.profile && S.draft.mode !== 'update') name = opened ? 'home' : 'draw';
+    if (name === 'consult' && !opened) name = S.profile ? 'draw' : 'home';
     if (name === 'draw' && !S.profile) name = 'onboarding';
     if (name === 'draw' && opened) name = 'result';
     if (name === 'result' && !opened) name = S.profile ? 'draw' : 'home';
@@ -233,7 +237,7 @@
     $$('.screen').forEach((el) => el.classList.toggle('is-active', el.dataset.screen === screenId));
     $('#backBtn').hidden = name === 'home';
     document.body.classList.toggle('is-night', isNightNow());
-    const renderers = { home: renderHome, onboarding: renderOnboarding, draw: renderDraw, result: renderResult, collection: renderCollection, paywall: renderPaywall };
+    const renderers = { home: renderHome, onboarding: renderOnboarding, draw: renderDraw, result: renderResult, consult: renderConsult, collection: renderCollection, paywall: renderPaywall };
     renderers[name]();
     window.scrollTo(0, 0);
     renderDebug();
@@ -242,6 +246,13 @@
   window.addEventListener('popstate', route);
 
   $('#backBtn').addEventListener('click', () => {
+    if (current === 'onboarding' && S.draft.mode === 'update') {
+      if (S.draft.step > 1) { S.draft.step--; save(); renderOnboarding(); return; }
+      const back = S.draft.returnTo || 'home';
+      S.draft = { step: 0 }; save();
+      go(back, { replace: true });
+      return;
+    }
     if (current === 'onboarding' && S.draft.step > 0) { S.draft.step--; save(); renderOnboarding(); return; }
     go('home', { replace: true });
   });
@@ -345,8 +356,12 @@
       const missionDone = !!S.sent.mission[today];
       ask.hidden = missionDone || !isNightNow() || nightAskDismissed === today;
       setText('nightAskText', `今日の小さな行動「${shorten(day.action, 22)}」、できましたか？`);
+      bind('checkin').hidden = !needsCheckin();
+      const n = (S.consult[today] || { used: 0 }).used;
+      setText('lunaHomeSub', n ? `今日は${n}回相談しました（あと${Math.max(0, CFG.ai.dailyLimit - n)}回）` : '今日のカードのこと、聞いてみませんか');
       startCountdown();
     } else {
+      bind('checkinNew').hidden = !needsCheckin();
       const n = openedDates().length;
       const lead = bind('homeLead');
       const meta = bind('homeMeta');
@@ -429,8 +444,9 @@
     const st = STEPS[step];
     const body = bind('obBody');
     const isLast = step === STEPS.length - 1;
-    bind('obBar').style.width = `${((step + 1) / STEPS.length) * 100}%`;
-    setText('obCount', `${step + 1} / ${STEPS.length}`);
+    const upd = S.draft.mode === 'update';
+    bind('obBar').style.width = upd ? `${(step / (STEPS.length - 1)) * 100}%` : `${((step + 1) / STEPS.length) * 100}%`;
+    setText('obCount', upd ? `状況の更新 ${step} / ${STEPS.length - 1}` : `${step + 1} / ${STEPS.length}`);
     $('#backBtn').hidden = false;
 
     body.innerHTML = '';
@@ -579,6 +595,24 @@
   });
 
   function completeOnboarding() {
+    if (S.profile && S.draft.mode === 'update') {
+      const d = S.draft;
+      const clean = (v) => String(v || '').trim().slice(0, CFG.onboarding.freeTextMaxLength);
+      const before = S.profile.relationship;
+      Object.assign(S.profile, { relationship: d.relationship, wish: clean(d.wish), situation: clean(d.situation), worry: clean(d.worry), idealDay: clean(d.idealDay), updatedAt: new Date().toISOString() });
+      S.lastCheckin = todayJst();
+      const back = d.returnTo || 'home';
+      S.draft = { step: 0 };
+      save();
+      track(CFG.analytics.eventNames.profileUpdated, { relationship: S.profile.relationship, relationship_changed: before !== S.profile.relationship });
+      if (back === 'consult') {
+        chatLog().messages.push({ role: 'assistant', text: '教えてくれて、ありがとうございます。新しい状況は、明日のカードから反映しますね。今日のカードのことも、引き続き聞いてください。' });
+        save();
+      }
+      toast('新しい状況を、明日のカードから反映します');
+      go(back, { replace: true });
+      return;
+    }
     if (S.profile) { go('draw', { replace: true }); return; }
     const d = S.draft;
     const clean = (v) => String(v || '').trim().slice(0, CFG.onboarding.freeTextMaxLength);
@@ -1572,6 +1606,244 @@
   });
 
   /* =========================================================
+   * 状況をあらためて聞く（チェックイン・答え直し）
+   *   - 2日目以降、前回の確認から一定日数たつと「最近、恋の状況は変わりましたか？」と聞く
+   *   - 変わったと答えた人は、質問2〜6を前の答えが入った状態で答え直す
+   *   - 答え直した内容は明日のカードから反映（今日のカードと言葉は変えない）
+   * ========================================================= */
+  function daysBetween(a, b) {
+    const [y1, m1, d1] = a.split('-').map(Number), [y2, m2, d2] = b.split('-').map(Number);
+    return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
+  }
+  function needsCheckin() {
+    if (!S.profile || openedDates().length < 1) return false;
+    const today = todayJst();
+    const base = S.lastCheckin || (S.profile.completedAt ? GEN.jstParts(new Date(S.profile.completedAt)).date : today);
+    if (S.lastCheckin === today) return false;
+    // 初回は2日目から、その後は設定した日数ごと
+    return S.lastCheckin ? daysBetween(base, today) >= CFG.ai.checkinEveryDays : daysBetween(base, today) >= 1;
+  }
+  function startProfileUpdate(returnTo) {
+    const p = S.profile;
+    S.draft = { step: 1, mode: 'update', returnTo: returnTo || 'home', name: p.name, relationship: p.relationship, wish: p.wish, situation: p.situation, worry: p.worry, idealDay: p.idealDay };
+    save();
+    go('onboarding');
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-checkin]');
+    if (!b) return;
+    const v = b.dataset.checkin;
+    S.lastCheckin = todayJst();
+    save();
+    track(CFG.analytics.eventNames.checkinAnswered, { answer: v, relationship: S.profile.relationship });
+    if (v === 'same') { toast('ありがとうございます。いまの状況のまま、カードを読んでいきますね'); route(); return; }
+    startProfileUpdate(current === 'home' ? 'home' : current);
+  });
+
+  /* =========================================================
+   * AI相談（黒猫ルナ）
+   *   英語タイピングの「キュリー」と同じ形：相談の例はボタンで選べる。自由入力は200字まで。
+   *   今日のカードと本人の状況を前提として渡し、その範囲だけで答えてもらう。
+   *   AI の接続先（CFG.ai.endpoint）が空なら、端末内のデモ応答で答える。
+   * ========================================================= */
+  const LUNA_SVG = '<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M17 44 A20 20 0 1 0 46 22 A16 17 0 1 1 17 44Z" fill="#E9C46A"/><g fill="#0E0B18"><path d="M22 47 C20 37 24 30 31 29 C38 30 42 37 40 47Z"/><ellipse cx="31" cy="25" rx="9" ry="7.6"/><path d="M23.5 21 L23 12.5 L28.5 18Z M38.5 21 L39 12.5 L33.5 18Z"/><path d="M39 45 C47 45 49 36 44 32" fill="none" stroke="#0E0B18" stroke-width="2.4" stroke-linecap="round"/></g><ellipse cx="27.6" cy="25" rx="1.6" ry="2" fill="#E9C46A"/><ellipse cx="34.4" cy="25" rx="1.6" ry="2" fill="#E9C46A"/></svg>';
+  const CONSULT_ASKS = [
+    ['deeper', 'このカードをもっと詳しく'],
+    ['today', '今日はどう動けばいい？'],
+    ['contact', '連絡の仕方に迷っている'],
+    ['listen', '不安な気持ちを聞いてほしい'],
+    ['mission', 'ミッションのコツは？'],
+    ['change', '状況が変わった']
+  ];
+  const CRISIS_RE = /死にたい|しにたい|消えたい|きえたい|自殺|じさつ|自傷|リスカ|殺され|殴られ|なぐられ|暴力|DV|ストーカー|つきまと|脅され|おどされ|監禁/i;
+  const CRISIS_TEXT = 'つらい気持ちを話してくれて、ありがとうございます。いまは占いよりも、あなたの安全がいちばん大切です。よりそいホットライン（0120-279-338、24時間）や、DV相談＋（0120-279-889）に、ひとりで抱えずに話してみてください。危険を感じたときは、ためらわず110番を。';
+  let consultBusy = false;
+
+  function chatLog() {
+    const today = todayJst();
+    if (!S.consult[today]) S.consult[today] = { messages: [], used: 0 };
+    return S.consult[today];
+  }
+  function consultLeft() { return Math.max(0, CFG.ai.dailyLimit - chatLog().used); }
+
+  function renderConsult() {
+    const day = S.days[todayJst()];
+    const card = CARDS.byId(day.cardId);
+    setText('lunaName', CFG.ai.characterName);
+    const sub = bind('lunaSub');
+    sub.innerHTML = '';
+    sub.append(`今日のカード「${card.name}」と、あなたの恋について`);
+    const left = document.createElement('span');
+    left.className = 'left';
+    left.textContent = `今日あと${consultLeft()}回`;
+    sub.appendChild(left);
+    setText('aiNote', CFG.ai.endpoint
+      ? '相談の内容はAIに送られます（体験版）。相手の気持ちや未来を言い当てたり、保証したりはしません。'
+      : 'いまは体験版のデモ応答です（AIは未接続）。相手の気持ちや未来を言い当てたり、保証したりはしません。');
+    const log = chatLog();
+    if (!log.messages.length) {
+      const night = isNightNow();
+      log.messages.push({ role: 'assistant', text: `${GEN.callName(S.profile.name)}、${night ? 'こんばんは' : greeting()}。黒猫の${CFG.ai.characterName.replace(/（仮）/, '')}です。今日は「${card.name}」のカードでしたね。いまの恋のこと、どんなことでも聞かせてください。` });
+      save();
+    }
+    drawChat();
+    renderAsks();
+    updateComposer();
+  }
+  function drawChat(typing) {
+    const box = $('#chat');
+    box.innerHTML = '';
+    chatLog().messages.forEach((m) => {
+      const row = document.createElement('div');
+      row.className = 'msg ' + (m.role === 'assistant' ? 'luna' : 'me') + (m.safety ? ' safety' : '');
+      if (m.role === 'assistant') row.innerHTML = `<div class="luna-ava sm">${LUNA_SVG}</div>`;
+      const b = document.createElement('div');
+      b.className = 'bubble';
+      b.textContent = m.text;
+      if (m.demo) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = 'デモ応答'; b.appendChild(t); }
+      row.appendChild(b);
+      box.appendChild(row);
+    });
+    if (typing) {
+      const row = document.createElement('div');
+      row.className = 'msg luna typing';
+      row.innerHTML = `<div class="luna-ava sm">${LUNA_SVG}</div><div class="bubble" aria-label="ルナが考えています"><i></i><i></i><i></i></div>`;
+      box.appendChild(row);
+    }
+    requestAnimationFrame(() => { const last = box.lastElementChild; if (last) last.scrollIntoView({ block: 'end', behavior: RM ? 'auto' : 'smooth' }); });
+  }
+  function renderAsks() {
+    const box = $('#asks');
+    box.innerHTML = '';
+    CONSULT_ASKS.forEach(([id, label]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.disabled = consultBusy || (id !== 'change' && consultLeft() <= 0);
+      b.addEventListener('click', () => {
+        if (id === 'change') { startProfileUpdate('consult'); return; }
+        sendConsult(id, '', label);
+      });
+      box.appendChild(b);
+    });
+  }
+  function updateComposer() {
+    const ta = $('#consultText');
+    const n = Array.from(ta.value).length;
+    setText('consultCount', `${n} / ${CFG.ai.maxText}`);
+    $('#consultSend').disabled = consultBusy || !ta.value.trim() || consultLeft() <= 0;
+    ta.style.height = 'auto';
+    ta.style.height = Math.min(120, ta.scrollHeight + 2) + 'px';
+  }
+  $('#consultText').addEventListener('input', updateComposer);
+  $('#consultText').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#consultSend').click(); }
+  });
+  $('#consultSend').addEventListener('click', () => {
+    const ta = $('#consultText');
+    const text = ta.value.trim();
+    if (!text) return;
+    ta.value = '';
+    updateComposer();
+    sendConsult('free', text, text);
+  });
+
+  function consultContext() {
+    const day = S.days[todayJst()];
+    const card = CARDS.byId(day.cardId);
+    const r = day.reflected;
+    return {
+      cardName: card.name, cardEn: card.en, keywords: card.keywords.join('・'), meaning: card.meaning, love: card.love,
+      action: day.action, relationship: relLabel(S.profile.relationship),
+      wish: r.wish ? r.wish.phrase : '', worry: r.worry && r.worry.from ? r.worry.label : '',
+      situation: S.profile.situation || '', timeOfDay: textMode()
+    };
+  }
+
+  async function sendConsult(ask, text, shown) {
+    if (consultBusy) return;
+    const log = chatLog();
+    if (consultLeft() <= 0) { limitReached(); return; }
+    consultBusy = true;
+    const history = log.messages.slice(-12).map((m) => ({ role: m.role, text: m.text }));
+    log.messages.push({ role: 'user', text: shown });
+    log.used++;
+    save();
+    track(CFG.analytics.eventNames.consultSent, { ask, has_text: !!text, text_length: Array.from(text).length, used_today: log.used, ai_connected: !!CFG.ai.endpoint });
+    drawChat(true);
+    renderAsks();
+    updateComposer();
+    let reply = null;
+    if (CRISIS_RE.test(text)) {
+      reply = { text: CRISIS_TEXT, safety: true };
+    } else if (CFG.ai.endpoint) {
+      try {
+        const res = await fetch(CFG.ai.endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ask, text, history, context: consultContext() })
+        });
+        const j = await res.json().catch(() => ({}));
+        reply = res.ok && j.text ? { text: j.text, safety: !!j.safety } : { text: j.error || 'いまは うまく答えられませんでした。少し時間をおいて、もう一度聞かせてください。', error: true };
+      } catch (e) {
+        reply = { text: '通信がうまくいきませんでした。電波のよいところで、もう一度送ってみてください。', error: true };
+      }
+    } else {
+      await sleep(900 + Math.random() * 700);
+      reply = Object.assign(localReply(ask, text), { demo: true });
+    }
+    if (reply.error) log.used = Math.max(0, log.used - 1); // 失敗した分は回数に数えない
+    log.messages.push(Object.assign({ role: 'assistant' }, reply));
+    save();
+    consultBusy = false;
+    if (current !== 'consult') return;
+    drawChat(false);
+    renderAsks();
+    updateComposer();
+    renderConsultCount();
+    haptic(6);
+    if (consultLeft() <= 0) limitReached();
+  }
+  function renderConsultCount() {
+    const el = $('#lunaTitle') && bind('lunaSub').querySelector('.left');
+    if (el) el.textContent = `今日あと${consultLeft()}回`;
+  }
+  function limitReached() {
+    const log = chatLog();
+    if (log.limitShown) return;
+    log.limitShown = true;
+    log.messages.push({ role: 'assistant', text: `今日の相談はここまでです。話してくれて、ありがとうございました。また明日、新しいカードと一緒に聞かせてくださいね。` });
+    save();
+    if (current === 'consult') { drawChat(false); renderAsks(); updateComposer(); }
+  }
+
+  /* AI 未接続のときのデモ応答：カードの言葉と、本人の状況（カテゴリ）から組み立てる */
+  function localReply(ask, text) {
+    const day = S.days[todayJst()];
+    const card = CARDS.byId(day.cardId);
+    const r = day.reflected;
+    const s = GEN.sentences(card.love);
+    const night = isNightNow();
+    const when = night ? '眠る前のひとときか、明日の朝に' : '今日のうちに';
+    const wish = r.wish ? `「${r.wish.phrase}」を願うあなた` : 'いまのあなた';
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    switch (ask) {
+      case 'deeper':
+        return { text: `「${card.name}」は、${card.keywords.join('、')}のカードです。${s[1] || s[0]}${wish}にとっては、${pick(['焦らずに自分の気持ちを確かめる', '小さな一歩を大切にする', '自分を大事に扱う'])}ことが、このカードからのメッセージだと思います。` };
+      case 'today':
+        return { text: `${when}、${day.action}。うまくできなくても大丈夫です。思い出せただけで、${card.keywords[0]}のカードの流れに少し近づいていますよ。` };
+      case 'contact':
+        return { text: `送るかどうかは、あなたが決めて大丈夫です。もし送るなら、返事を求めない「${pick(['おつかれさま、今日はどんな一日だった？', 'このあいだの話、楽しかったよ', '最近どう？'])}」くらいの短いひと言から。送ったあとは、スマホを置いて好きなことをしてみませんか。` };
+      case 'listen':
+        return { text: `${r.worry && r.worry.from ? `${r.worry.label}を抱えていると、` : ''}心がずっと忙しくなりますよね。そう感じるのは、それだけ大切に思っているからです。いまは答えを急がず、温かい飲みものを一杯、ゆっくり飲んでみませんか。` };
+      case 'mission':
+        return { text: `コツは、ハードルを思いきり下げることです。「${day.action}」を、${pick(['3分だけ', 'できるところまで', '頭の中で一度だけ'])}やってみる、くらいで十分。できたら、肉球スタンプを押してあげてくださいね。` };
+      default:
+        return { text: `話してくれて、ありがとうございます。${text.length > 30 ? 'いろいろな気持ちが重なっているのが伝わってきます。' : 'その気持ち、大切にしたいですね。'}今日の「${card.name}」の視点では、${s[1] || s[0]}${when}、自分のためにできることを一つだけ選んでみませんか。` };
+    }
+  }
+
+  /* =========================================================
    * 図鑑
    * ========================================================= */
   let dexFilter = 'all';
@@ -1710,7 +1982,7 @@
       <div class="row"><span>恋の状況</span><span class="muted">${relLabel(p.relationship)}</span></div>
       <div class="row"><span>カード図鑑</span><span class="muted">${dexCount()} / 78枚</span></div>` : '<p class="small muted">まだ質問に答えていません。</p>'}
       <div style="margin-top:18px">
-        ${p ? '<button class="btn btn-soft" id="sDex">カード図鑑を見る</button>' : ''}
+        ${p ? '<button class="btn btn-soft" id="sUpdate">恋の状況を答え直す</button><button class="btn btn-soft" id="sDex">カード図鑑を見る</button>' : ''}
         <button class="btn btn-soft" id="sAbout">この体験版について</button>
         <button class="btn btn-ghost" id="sReset" style="color:var(--warn)">入力内容をすべて消す</button>
         <button class="btn btn-ghost" id="sClose">閉じる</button>
@@ -1718,6 +1990,7 @@
       if (p) {
         $('#sName', root).textContent = GEN.callName(p.name);
         $('#sDex', root).addEventListener('click', () => { closeSheet(); go('collection'); });
+        $('#sUpdate', root).addEventListener('click', () => { closeSheet(); startProfileUpdate(current === 'onboarding' ? 'home' : current); });
       }
       $('#sClose', root).addEventListener('click', closeSheet);
       $('#sAbout', root).addEventListener('click', () => openSheet(`

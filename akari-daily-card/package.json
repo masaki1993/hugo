@@ -1,0 +1,8 @@
+{
+  "name": "akari-daily-card",
+  "private": true,
+  "description": "朱里「今日のカード」体験版。静的ファイル＋AI相談のサーバー関数（api/consult.mjs）",
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0"
+  }
+}
