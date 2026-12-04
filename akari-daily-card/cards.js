@@ -1,7 +1,9 @@
 /*
- * 大アルカナ22枚：名称・象徴・一般的な意味 ＋ 朱里バリアントの恋愛向け仮解釈
- * カード面はすべてこのファイルで描くオリジナル図案（星・月・草花の線画）。
- * 既存デッキの絵柄は使っていません。正位置のみ（逆位置は監修事項）。
+ * タロット78枚：名称・象徴・一般的な意味 ＋ 朱里バリアントの恋愛向け仮解釈
+ * ------------------------------------------------------------
+ * カード面は「タロットカード78枚（オリジナル黒猫）」の画像（deck/full, deck/thumb）。
+ * 大アルカナ22枚の文言はこのファイル、小アルカナ56枚は minor-cards.js。
+ * 正位置のみ（逆位置は監修事項）。
  *
  * weights は恋愛状況ごとの選ばれやすさ：
  *   [片思い, 交際中, 復縁希望, 婚活中, 関係改善]
@@ -12,7 +14,7 @@
 
   const REL = ['kataomoi', 'kosai', 'fukuen', 'konkatsu', 'kaizen'];
 
-  const CARDS = [
+  const MAJOR = [
     {
       id: 'fool', num: 0, roman: '0', name: '愚者', en: 'THE FOOL',
       keywords: ['始まり', '自由', '可能性'],
@@ -367,304 +369,79 @@
     }
   ];
 
-  /* =========================================================
-   * オリジナル図案（SVG）
-   * viewBox 0 0 240 400 / 図案の中心 (120,190)
-   * ========================================================= */
-  const INK = '#4F4069';
-  const GOLD = '#B7975A';
-  const SOFT = '#EEE6F6';
-  const PALE = '#F7F3FB';
+  MAJOR.forEach((c) => { c.arcana = 'major'; });
+  const MINOR = (global.AKARI_MINOR || []).map((c) => Object.assign({ arcana: 'minor', suit: c.id.split('-')[0] }, c));
+  const CARDS = MAJOR.concat(MINOR);
 
-  let uid = 0;
+  /* 画像の置き場所（サブフォルダのページからは '../' を付ける） */
+  const api = { base: '' };
 
-  function starPts(cx, cy, R, r, n) {
-    const pts = [];
-    for (let i = 0; i < n * 2; i++) {
-      const a = -Math.PI / 2 + (i * Math.PI) / n;
-      const rad = i % 2 === 0 ? R : r;
-      pts.push((cx + rad * Math.cos(a)).toFixed(1) + ',' + (cy + rad * Math.sin(a)).toFixed(1));
-    }
-    return pts.join(' ');
-  }
-  const star = (cx, cy, R, fill, n) =>
-    `<polygon points="${starPts(cx, cy, R, R * 0.42, n || 5)}" fill="${fill || GOLD}" stroke="none"/>`;
-  const sparkle = (cx, cy, s, fill) =>
-    `<path d="M${cx},${cy - s} Q${cx},${cy} ${cx + s},${cy} Q${cx},${cy} ${cx},${cy + s} Q${cx},${cy} ${cx - s},${cy} Q${cx},${cy} ${cx},${cy - s}Z" fill="${fill || GOLD}"/>`;
-  const leaf = (x, y, len, deg, fill) =>
-    `<ellipse cx="${x}" cy="${y}" rx="${len / 2}" ry="${len / 5.2}" transform="rotate(${deg} ${x} ${y})" fill="${fill || 'none'}" stroke="${INK}" stroke-width="1.4"/>`;
-  function sprig(x, y, dir, len) {
-    // dir: -1 左へ、1 右へ。下から伸びる草花の枝
-    const ex = x + dir * len * 0.75, ey = y - len * 0.55;
-    let s = `<path d="M${x},${y} Q${x + dir * len * 0.2},${y - len * 0.5} ${ex},${ey}" fill="none" stroke="${INK}" stroke-width="1.4" stroke-linecap="round"/>`;
-    for (let i = 1; i <= 3; i++) {
-      const t = i / 4;
-      const px = x + (ex - x) * t + dir * 2, py = y + (ey - y) * t - 4;
-      s += leaf(px, py - 4, 13, dir > 0 ? -40 - i * 6 : 220 + i * 6);
-    }
-    s += `<circle cx="${ex}" cy="${ey}" r="2.6" fill="${GOLD}"/>`;
-    return s;
-  }
-  function crescent(cx, cy, r, fill, rot) {
-    return `<path d="M${cx},${cy - r} A${r},${r} 0 1,0 ${cx},${cy + r} A${r * 0.78},${r} 0 1,1 ${cx},${cy - r}Z" fill="${fill || GOLD}" transform="rotate(${rot || 0} ${cx} ${cy})"/>`;
-  }
-  const L = (d, w, c) => `<path d="${d}" fill="none" stroke="${c || INK}" stroke-width="${w || 2}" stroke-linecap="round" stroke-linejoin="round"/>`;
-  const C = (cx, cy, r, w, c, fill) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill || 'none'}" stroke="${c || INK}" stroke-width="${w || 2}"/>`;
-  const heart = (cx, cy, s, fill, stroke) =>
-    `<path d="M${cx},${cy + s * 0.9} C${cx - s * 1.4},${cy - s * 0.1} ${cx - s * 0.7},${cy - s * 1.2} ${cx},${cy - s * 0.45} C${cx + s * 0.7},${cy - s * 1.2} ${cx + s * 1.4},${cy - s * 0.1} ${cx},${cy + s * 0.9}Z" fill="${fill || 'none'}" stroke="${stroke || INK}" stroke-width="1.8" stroke-linejoin="round"/>`;
-  const lemni = (cx, cy, w) => {
-    const h = w * 0.3;
-    return L(`M${cx},${cy} C${cx - h},${cy - h * 1.3} ${cx - w},${cy - h * 1.3} ${cx - w},${cy} C${cx - w},${cy + h * 1.3} ${cx - h},${cy + h * 1.3} ${cx},${cy} C${cx + h},${cy - h * 1.3} ${cx + w},${cy - h * 1.3} ${cx + w},${cy} C${cx + w},${cy + h * 1.3} ${cx + h},${cy + h * 1.3} ${cx},${cy}Z`, 1.8, GOLD);
-  };
+  function esc(s) { return String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])); }
+  function imageUrl(card, size) { return `${api.base}deck/${size === 'thumb' ? 'thumb' : 'full'}/${card.id}.webp`; }
 
-  const MOTIFS = {
-    fool() {
-      return L('M62,258 C80,230 70,205 100,190 C130,175 140,160 166,128', 2, INK).replace('stroke-linecap', 'stroke-dasharray="2 7" stroke-linecap') +
-        star(170, 122, 13) +
-        // つぼみ
-        L('M92,252 C92,236 94,224 96,212') + `<path d="M96,212 C86,206 86,192 96,184 C106,192 106,206 96,212Z" fill="${SOFT}" stroke="${INK}" stroke-width="1.8"/>` +
-        leaf(88, 236, 14, 210) + leaf(101, 230, 12, -30) +
-        // 蝶
-        `<g transform="translate(148 200) rotate(-14)">${leaf(-7, -5, 16, 210, PALE)}${leaf(7, -5, 16, -30, PALE)}${leaf(-5, 6, 11, 150, PALE)}${leaf(5, 6, 11, 30, PALE)}${L('M0,-10 L0,11', 1.6)}${L('M0,-10 C-3,-16 -6,-18 -8,-18', 1.2)}${L('M0,-10 C3,-16 6,-18 8,-18', 1.2)}</g>` +
-        sparkle(132, 150, 5) + sparkle(72, 170, 4);
-    },
-    magician() {
-      return lemni(120, 128, 24) +
-        L('M120,150 L120,240', 2.4) + sparkle(120, 150, 9) +
-        C(84, 180, 11) + L('M146,191 L156,170 L166,191Z') +
-        `<rect x="74" y="210" width="20" height="20" rx="2" fill="none" stroke="${INK}" stroke-width="2"/>` + star(156, 220, 12, 'none').replace('stroke="none"', `stroke="${INK}" stroke-width="1.8"`) +
-        L('M70,250 L170,250', 1.4, GOLD);
-    },
-    priestess() {
-      const pillar = (x, fill) => `<rect x="${x}" y="140" width="16" height="108" fill="${fill}" stroke="${INK}" stroke-width="1.8"/><rect x="${x - 4}" y="132" width="24" height="8" rx="2" fill="${PALE}" stroke="${INK}" stroke-width="1.6"/><rect x="${x - 4}" y="248" width="24" height="7" rx="2" fill="${PALE}" stroke="${INK}" stroke-width="1.6"/>`;
-      return pillar(66, SOFT) + pillar(158, PALE) +
-        crescent(120, 165, 22, GOLD, 0) +
-        L('M86,212 C98,204 108,220 120,212 C132,204 142,220 154,212', 1.6) +
-        L('M86,226 C98,218 108,234 120,226 C132,218 142,234 154,226', 1.2, GOLD) +
-        sparkle(104, 140, 4) + sparkle(138, 146, 3);
-    },
-    empress() {
-      const wheat = (dir) => {
-        let s = L(`M120,252 C${120 + dir * 10},228 ${120 + dir * 34},200 ${120 + dir * 46},150`, 1.6);
-        for (let i = 0; i < 5; i++) {
-          const t = i / 5;
-          const x = 120 + dir * (14 + 30 * t), y = 222 - 66 * t;
-          s += leaf(x - dir * 5, y, 12, dir > 0 ? -60 : 240, PALE) + leaf(x + dir * 5, y - 3, 12, dir > 0 ? -20 : 200, PALE);
-        }
-        return s;
-      };
-      return wheat(-1) + wheat(1) + heart(120, 178, 24, SOFT) + sparkle(120, 128, 7) + C(120, 180, 4, 0, 'none', GOLD);
-    },
-    emperor() {
-      return `<path d="M48,252 L86,196 L104,220 L130,170 L160,228 L176,208 L194,252Z" fill="${PALE}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>` +
-        L('M124,180 L130,170 L136,180', 1.6, GOLD) +
-        `<path d="M96,148 L96,124 L108,136 L120,116 L132,136 L144,124 L144,148Z" fill="${SOFT}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>` +
-        L('M92,152 L148,152', 2.2, GOLD) + C(120, 116, 3, 0, 'none', GOLD) + C(96, 124, 2.4, 0, 'none', GOLD) + C(144, 124, 2.4, 0, 'none', GOLD);
-    },
-    hierophant() {
-      const key = (deg) => `<g transform="rotate(${deg} 120 190)">${C(120, 130, 14, 2, INK, PALE)}${C(120, 130, 5, 1.4, GOLD)}${L('M120,144 L120,252', 2.4)}${L('M120,232 L134,232 M120,244 L130,244', 2.4)}</g>`;
-      return key(-32) + key(32) + sparkle(120, 196, 7) + sparkle(120, 262, 4);
-    },
-    lovers() {
-      return C(102, 198, 34, 1.8, INK, PALE) + C(138, 198, 34, 1.8, INK, 'none') +
-        heart(120, 200, 9, GOLD, GOLD) +
-        L('M96,140 A26,26 0 0 1 144,140', 1.8, GOLD) +
-        L('M120,128 L120,118 M104,132 L98,124 M136,132 L142,124 M90,142 L82,138 M150,142 L158,138', 1.6, GOLD);
-    },
-    chariot() {
-      return L('M76,150 C96,128 144,128 164,150', 2) +
-        star(100, 142, 5) + star(120, 136, 6) + star(140, 142, 5) +
-        L('M84,152 L84,198 M156,152 L156,198', 1.6) +
-        `<rect x="80" y="198" width="80" height="30" rx="4" fill="${SOFT}" stroke="${INK}" stroke-width="1.8"/>` +
-        L('M108,206 L120,198 L132,206', 1.6, GOLD) + L('M108,216 L120,208 L132,216', 1.6, GOLD) +
-        C(94, 242, 13, 1.8) + C(146, 242, 13, 1.8) + C(94, 242, 3, 0, 'none', GOLD) + C(146, 242, 3, 0, 'none', GOLD) +
-        L('M94,229 L94,255 M81,242 L107,242 M146,229 L146,255 M133,242 L159,242', 1);
-    },
-    strength() {
-      let petals = '';
-      for (let i = 0; i < 6; i++) {
-        const a = (i * Math.PI) / 3;
-        petals += `<ellipse cx="${(120 + 15 * Math.cos(a)).toFixed(1)}" cy="${(196 + 15 * Math.sin(a)).toFixed(1)}" rx="13" ry="9" transform="rotate(${(i * 60).toFixed(0)} ${(120 + 15 * Math.cos(a)).toFixed(1)} ${(196 + 15 * Math.sin(a)).toFixed(1)})" fill="${PALE}" stroke="${INK}" stroke-width="1.6"/>`;
-      }
-      return lemni(120, 132, 22) + petals + C(120, 196, 8, 1.6, GOLD, SOFT) +
-        L('M70,236 C95,256 145,256 170,236', 1.6) +
-        leaf(84, 246, 12, 20) + leaf(104, 252, 12, 5) + leaf(136, 252, 12, -5) + leaf(156, 246, 12, -20) +
-        C(120, 254, 3, 0, 'none', GOLD);
-    },
-    hermit() {
-      const sixStar = `<polygon points="${starPts(120, 177, 12, 4.6, 8)}" fill="${GOLD}"/>`;
-      return L('M120,112 L120,136', 1.6) + C(120, 110, 4, 1.6) +
-        `<path d="M104,148 L112,136 L128,136 L136,148Z" fill="${SOFT}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>` +
-        `<rect x="102" y="148" width="36" height="58" rx="3" fill="${PALE}" stroke="${INK}" stroke-width="1.8"/>` + sixStar +
-        `<path d="M100,206 L140,206 L134,216 L106,216Z" fill="${SOFT}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>` +
-        L('M86,176 L74,176 M154,176 L166,176 M90,150 L80,142 M150,150 L160,142 M90,202 L80,210 M150,202 L160,210', 1.4, GOLD).replace('stroke-linecap', 'stroke-dasharray="3 4" stroke-linecap') +
-        `<path d="M64,258 L92,232 L106,244 L120,230 L134,244 L148,232 L176,258" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>`;
-    },
-    wheel() {
-      let spokes = '';
-      for (let i = 0; i < 8; i++) {
-        const a = (i * Math.PI) / 4;
-        spokes += L(`M${(120 + 10 * Math.cos(a)).toFixed(1)},${(190 + 10 * Math.sin(a)).toFixed(1)} L${(120 + 42 * Math.cos(a)).toFixed(1)},${(190 + 42 * Math.sin(a)).toFixed(1)}`, 1.6);
-        const b = a + Math.PI / 8;
-        spokes += C((120 + 50 * Math.cos(b)).toFixed(1), (190 + 50 * Math.sin(b)).toFixed(1), 2.2, 0, 'none', GOLD);
-      }
-      return C(120, 190, 58, 2, INK, PALE) + C(120, 190, 42, 1.6) + spokes + C(120, 190, 10, 1.8, GOLD, SOFT) +
-        sparkle(66, 136, 5) + sparkle(174, 136, 5) + sparkle(66, 244, 5) + sparkle(174, 244, 5);
-    },
-    justice() {
-      const pan = (x) => L(`M${x},152 L${x - 16},200 M${x},152 L${x + 16},200`, 1.2) + `<path d="M${x - 20},200 A20,10 0 0 0 ${x + 20},200Z" fill="${SOFT}" stroke="${INK}" stroke-width="1.8"/>`;
-      return L('M120,132 L120,244', 2.4) + L('M74,152 L166,152', 2) + C(120, 128, 6, 1.8, GOLD, PALE) +
-        pan(80) + pan(160) +
-        `<path d="M100,252 L140,252 L132,240 L108,240Z" fill="${PALE}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>` +
-        sparkle(120, 200, 5);
-    },
-    hanged() {
-      return L('M66,134 C96,128 144,128 174,134', 2.2) +
-        leaf(80, 126, 12, -20) + leaf(100, 124, 11, 15) + leaf(140, 124, 11, -15) + leaf(160, 126, 12, 20) +
-        L('M120,131 L120,180', 1.4) +
-        `<path d="M120,180 C108,196 106,206 106,212 A14,14 0 0 0 134,212 C134,206 132,196 120,180Z" fill="${SOFT}" stroke="${INK}" stroke-width="1.8"/>` +
-        C(120, 208, 30, 1.4, GOLD).replace('stroke-width', 'stroke-dasharray="3 5" stroke-width') +
-        sparkle(120, 254, 5) + sparkle(84, 236, 3) + sparkle(156, 236, 3);
-    },
-    death() {
-      let rays = '';
-      for (let i = 0; i < 7; i++) {
-        const a = Math.PI + (i + 0.5) * (Math.PI / 7);
-        rays += L(`M${(150 + 32 * Math.cos(a)).toFixed(1)},${(222 + 32 * Math.sin(a)).toFixed(1)} L${(150 + 42 * Math.cos(a)).toFixed(1)},${(222 + 42 * Math.sin(a)).toFixed(1)}`, 1.6, GOLD);
-      }
-      return `<path d="M124,222 A26,26 0 0 1 176,222Z" fill="${SOFT}" stroke="${INK}" stroke-width="1.8"/>` + rays +
-        L('M52,222 L188,222', 1.8) +
-        L('M60,236 C80,230 100,242 120,236 C140,230 160,242 180,236', 1.4) +
-        L('M72,250 C90,244 106,256 124,250 C142,244 156,256 170,250', 1.2, GOLD) +
-        L('M88,220 C88,206 86,196 88,186', 1.6) + leaf(80, 204, 12, 210) +
-        C(88, 176, 12, 1.8, INK, '#FFFFFF') + L('M88,176 m-5,0 a5,5 0 1,1 5,5 a3,3 0 1,1 -3,-3', 1.2);
-    },
-    temperance() {
-      const cup = (x, y) => `<path d="M${x - 14},${y} L${x + 14},${y} L${x + 9},${y + 20} L${x - 9},${y + 20}Z" fill="${SOFT}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>` + L(`M${x},${y + 20} L${x},${y + 30} M${x - 8},${y + 30} L${x + 8},${y + 30}`, 1.8);
-      return cup(84, 150) + cup(156, 208) +
-        L('M94,150 C112,130 150,160 152,206', 2, GOLD).replace('stroke-linecap', 'stroke-dasharray="1 6" stroke-linecap') +
-        L('M98,152 C116,136 146,164 150,204', 1.4, INK) +
-        sparkle(120, 118, 7) +
-        L('M60,262 C80,256 100,268 120,262 C140,256 160,268 180,262', 1.2, GOLD);
-    },
-    devil() {
-      return `<ellipse cx="102" cy="200" rx="24" ry="13" transform="rotate(-28 102 200)" fill="none" stroke="${INK}" stroke-width="3"/>` +
-        `<ellipse cx="134" cy="182" rx="24" ry="13" transform="rotate(-28 134 182)" fill="none" stroke="${INK}" stroke-width="3" pathLength="100" stroke-dasharray="80 20" stroke-dashoffset="-6" stroke-linecap="round"/>` +
-        heart(150, 142, 12, SOFT) + sparkle(170, 124, 4) + sparkle(132, 120, 3) + sparkle(176, 152, 3) +
-        L('M82,246 L82,226', 2) + `<path d="M82,226 C76,216 82,208 82,204 C86,210 90,216 82,226Z" fill="${GOLD}"/>`;
-    },
-    tower() {
-      return `<path d="M100,252 L100,160 L140,160 L140,252Z" fill="${PALE}" stroke="${INK}" stroke-width="1.8"/>` +
-        `<path d="M96,160 L96,146 L104,146 L104,152 L112,152 L112,146 L120,146 L120,152 L128,152 L128,146 L136,146 L136,152 L144,152 L144,146 L144,160Z" fill="${SOFT}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>` +
-        `<path d="M114,210 L114,196 A6,6 0 0 1 126,196 L126,210Z" fill="${SOFT}" stroke="${INK}" stroke-width="1.6"/>` +
-        `<path d="M176,104 L156,132 L166,134 L146,158" fill="none" stroke="${GOLD}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>` +
-        `<path d="M70,148 L70,138 L76,144 L82,134 L88,144 L94,138 L94,148Z" fill="${SOFT}" stroke="${INK}" stroke-width="1.4" transform="rotate(-24 82 142)"/>` +
-        sparkle(162, 176, 4) + sparkle(74, 186, 4) + sparkle(168, 204, 3) + L('M80,252 L160,252', 1.6);
-    },
-    star() {
-      let small = '';
-      const pos = [[72, 130], [168, 130], [60, 172], [180, 172], [72, 214], [168, 214], [120, 120]];
-      pos.forEach((p, i) => { small += star(p[0], p[1], i === 6 ? 7 : 6, GOLD, 8); });
-      return `<polygon points="${starPts(120, 176, 36, 13, 8)}" fill="${PALE}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>` +
-        `<polygon points="${starPts(120, 176, 20, 8, 8)}" fill="${GOLD}"/>` + small +
-        `<ellipse cx="120" cy="244" rx="44" ry="8" fill="none" stroke="${INK}" stroke-width="1.4"/><ellipse cx="120" cy="244" rx="28" ry="5" fill="none" stroke="${GOLD}" stroke-width="1.2"/><ellipse cx="120" cy="244" rx="12" ry="2.4" fill="${SOFT}" stroke="${INK}" stroke-width="1"/>`;
-    },
-    moon() {
-      const tower = (x) => `<path d="M${x - 9},252 L${x - 9},222 L${x},210 L${x + 9},222 L${x + 9},252Z" fill="${PALE}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>`;
-      return C(120, 152, 32, 1.6, INK, PALE) + crescent(120, 152, 32, GOLD, 180) +
-        `<path d="M104,198 C100,204 100,208 104,208 C108,208 108,204 104,198Z" fill="${GOLD}"/><path d="M120,204 C116,210 116,214 120,214 C124,214 124,210 120,204Z" fill="${GOLD}"/><path d="M136,198 C132,204 132,208 136,208 C140,208 140,204 136,198Z" fill="${GOLD}"/>` +
-        tower(70) + tower(170) +
-        L('M120,262 C104,252 136,244 120,234 C108,226 128,222 120,218', 1.6).replace('stroke-linecap', 'stroke-dasharray="2 5" stroke-linecap');
-    },
-    sun() {
-      let rays = '';
-      for (let i = 0; i < 16; i++) {
-        const a = (i * Math.PI) / 8;
-        const r1 = 36, r2 = i % 2 ? 46 : 54;
-        rays += L(`M${(120 + r1 * Math.cos(a)).toFixed(1)},${(166 + r1 * Math.sin(a)).toFixed(1)} L${(120 + r2 * Math.cos(a)).toFixed(1)},${(166 + r2 * Math.sin(a)).toFixed(1)}`, i % 2 ? 1.4 : 2, i % 2 ? INK : GOLD);
-      }
-      let petals = '';
-      for (let i = 0; i < 10; i++) {
-        const a = (i * Math.PI) / 5;
-        petals += `<ellipse cx="${(120 + 11 * Math.cos(a)).toFixed(1)}" cy="${(244 + 11 * Math.sin(a)).toFixed(1)}" rx="6" ry="3" transform="rotate(${i * 36} ${(120 + 11 * Math.cos(a)).toFixed(1)} ${(244 + 11 * Math.sin(a)).toFixed(1)})" fill="${GOLD}"/>`;
-      }
-      return rays + C(120, 166, 30, 2, INK, PALE) + C(120, 166, 18, 1.4, GOLD, SOFT) + petals + C(120, 244, 6, 1.4, INK, SOFT);
-    },
-    judgement() {
-      return `<path d="M72,166 L136,130 L142,150 L76,174Z" fill="${PALE}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>` +
-        `<path d="M136,130 C146,122 156,130 152,142 C150,150 146,152 142,150Z" fill="${SOFT}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>` +
-        L('M160,126 C168,134 168,146 160,154', 1.6, GOLD) + L('M168,118 C180,132 180,148 168,162', 1.4, GOLD) + L('M176,110 C192,130 192,150 176,170', 1.2, GOLD) +
-        `<path d="M50,256 L82,222 L100,238 L120,216 L140,238 L158,222 L190,256" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>` +
-        L('M120,256 L120,226', 1.8) + leaf(112, 232, 13, 210, SOFT) + leaf(128, 228, 13, -30, SOFT) + sparkle(120, 206, 5);
-    },
-    world() {
-      let wreath = '';
-      for (let i = 0; i < 18; i++) {
-        const a = (i / 18) * Math.PI * 2;
-        const x = 120 + 44 * Math.cos(a), y = 190 + 60 * Math.sin(a);
-        const deg = (a * 180) / Math.PI + 90 + (i % 2 ? 24 : -24);
-        wreath += leaf(x.toFixed(1), y.toFixed(1), 15, deg.toFixed(0), i % 3 === 0 ? SOFT : 'none');
-      }
-      return `<ellipse cx="120" cy="190" rx="44" ry="60" fill="none" stroke="${GOLD}" stroke-width="1.2"/>` + wreath +
-        `<polygon points="${starPts(120, 190, 18, 7, 4)}" fill="${GOLD}"/>` + C(120, 190, 26, 1.2, INK).replace('stroke-width', 'stroke-dasharray="2 4" stroke-width') +
-        C(62, 124, 3, 0, 'none', GOLD) + C(178, 124, 3, 0, 'none', GOLD) + C(62, 256, 3, 0, 'none', GOLD) + C(178, 256, 3, 0, 'none', GOLD);
-    }
-  };
-
+  /* カード面：黒猫デッキの画像。size は 'full'（結果画面）か 'thumb'（小さな表示） */
   function renderCardFace(card, opts) {
     opts = opts || {};
-    const id = 'c' + (++uid);
-    const label = `${card.name}（${card.en}）のカード`;
-    return `<svg class="card-svg" viewBox="0 0 240 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${label}">
-      <defs>
-        <linearGradient id="${id}bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FDFAF4"/><stop offset="1" stop-color="#F4EDDF"/></linearGradient>
-        <radialGradient id="${id}halo" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="${SOFT}"/></radialGradient>
-      </defs>
-      <rect x="0" y="0" width="240" height="400" rx="16" fill="url(#${id}bg)"/>
-      <rect x="7" y="7" width="226" height="386" rx="12" fill="none" stroke="${GOLD}" stroke-width="1.4"/>
-      <rect x="14" y="14" width="212" height="372" rx="8" fill="none" stroke="${GOLD}" stroke-width="0.7"/>
-      ${sparkle(26, 26, 4)}${sparkle(214, 26, 4)}${sparkle(26, 374, 4)}${sparkle(214, 374, 4)}
-      <text x="120" y="50" text-anchor="middle" font-family="'Shippori Mincho','Hiragino Mincho ProN','Yu Mincho',serif" font-size="17" letter-spacing="3" fill="${INK}">${card.roman}</text>
-      ${(() => { const h = card.roman.length * 6.2 + 9; return `<path d="M${120 - h - 16},44.5 L${120 - h},44.5 M${120 + h},44.5 L${120 + h + 16},44.5" stroke="${GOLD}" stroke-width="1"/>`; })()}
-      <circle cx="120" cy="190" r="80" fill="url(#${id}halo)" stroke="#DCCDEC" stroke-width="1.2"/>
-      <circle cx="120" cy="190" r="86" fill="none" stroke="${GOLD}" stroke-width="0.6" stroke-dasharray="1 5"/>
-      <g>${MOTIFS[card.id]()}</g>
-      ${(() => { const half = Math.min(66, 12 + card.name.length * (card.name.length > 4 ? 9.5 : 11)); return sprig(120 - half, 334, -1, card.name.length > 4 ? 30 : 40) + sprig(120 + half, 334, 1, card.name.length > 4 ? 30 : 40); })()}
-      <text x="120" y="330" text-anchor="middle" font-family="'Shippori Mincho','Hiragino Mincho ProN','Yu Mincho',serif" font-size="${card.name.length > 4 ? 18 : 22}" font-weight="600" letter-spacing="2" fill="${INK}">${card.name}</text>
-      <text x="120" y="356" text-anchor="middle" font-family="'Cormorant Garamond','Times New Roman',serif" font-size="9.5" letter-spacing="2.4" fill="${GOLD}">${card.en}</text>
-    </svg>`;
+    const size = opts.size || 'full';
+    const w = size === 'thumb' ? 200 : 640, h = size === 'thumb' ? 300 : 960;
+    return `<img class="card-svg card-img" src="${imageUrl(card, size)}" width="${w}" height="${h}" alt="${esc(card.name)}（${esc(card.en)}）のカード" decoding="async" ${opts.eager ? 'fetchpriority="high"' : 'loading="lazy"'}>`;
   }
 
-  function renderCardBack() {
-    const id = 'b' + (++uid);
-    let dots = '';
-    for (let y = 34; y <= 366; y += 22) {
-      for (let x = 30; x <= 210; x += 22) {
-        const off = ((y - 34) / 22) % 2 ? 11 : 0;
-        const dx = x + off;
-        if (dx > 212) continue;
-        const d = Math.hypot(dx - 120, y - 200);
-        if (d < 92) continue;
-        dots += `<circle cx="${dx}" cy="${y}" r="1.1" fill="#FFFFFF" opacity="0.55"/>`;
-      }
+  /* 先に読み込んでおく（めくる前に画像を用意して、白い面が見えないように） */
+  function preload(card, size) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = img.onerror = () => resolve();
+      img.src = imageUrl(card, size);
+      if (img.decode) img.decode().then(resolve, resolve);
+    });
+  }
+
+  /* 裏面：デッキの画風（生成りの紙・点の縁取り・金）に合わせた、三日月に座る黒猫 */
+  let uid = 0;
+  function starPts(cx, cy, R, r, n) {
+    const p = [];
+    for (let i = 0; i < n * 2; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / n, rad = i % 2 ? r : R;
+      p.push((cx + rad * Math.cos(a)).toFixed(1) + ',' + (cy + rad * Math.sin(a)).toFixed(1));
     }
-    return `<svg class="card-svg" viewBox="0 0 240 400" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    return p.join(' ');
+  }
+  function renderCardBack() {
+    const id = 'bk' + (++uid);
+    let dots = '';
+    for (let x = 22; x <= 218; x += 9.8) dots += `<circle cx="${x.toFixed(1)}" cy="22" r="2.6" fill="none" stroke="#3D3350" stroke-width="1"/><circle cx="${x.toFixed(1)}" cy="378" r="2.6" fill="none" stroke="#3D3350" stroke-width="1"/>`;
+    for (let y = 31.8; y <= 370; y += 9.8) dots += `<circle cx="22" cy="${y.toFixed(1)}" r="2.6" fill="none" stroke="#3D3350" stroke-width="1"/><circle cx="218" cy="${y.toFixed(1)}" r="2.6" fill="none" stroke="#3D3350" stroke-width="1"/>`;
+    let stars = '';
+    [[62, 82, 4], [176, 70, 3], [190, 128, 2.6], [50, 150, 2.6], [70, 300, 3], [180, 290, 3.4], [120, 66, 3]].forEach(([x, y, r]) => { stars += `<polygon points="${starPts(x, y, r * 1.8, r * 0.6, 4)}" fill="#C9A24E"/>`; });
+    // 画像と同じ 2:3 にそろえる（240×400 で描いて縦を 0.9 倍）
+    return `<svg class="card-svg" viewBox="0 0 240 360" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g transform="scale(1 0.9)">
       <defs>
-        <linearGradient id="${id}bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C9B5E0"/><stop offset="0.55" stop-color="#A68BC7"/><stop offset="1" stop-color="#8A6DAF"/></linearGradient>
+        <radialGradient id="${id}p" cx=".5" cy=".45" r=".7"><stop offset="0" stop-color="#FBF5E8"/><stop offset="1" stop-color="#EFE3C8"/></radialGradient>
+        <radialGradient id="${id}n" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#3A3160"/><stop offset="1" stop-color="#231D3D"/></radialGradient>
       </defs>
-      <rect x="0" y="0" width="240" height="400" rx="16" fill="url(#${id}bg)"/>
+      <rect width="240" height="400" rx="14" fill="url(#${id}p)"/>
+      <rect x="9" y="9" width="222" height="382" rx="8" fill="none" stroke="#3D3350" stroke-width="1.2"/>
       ${dots}
-      <rect x="8" y="8" width="224" height="384" rx="12" fill="none" stroke="#F1E3C2" stroke-width="1.4"/>
-      <rect x="15" y="15" width="210" height="370" rx="8" fill="none" stroke="#F1E3C2" stroke-width="0.6"/>
-      <circle cx="120" cy="200" r="72" fill="none" stroke="#F1E3C2" stroke-width="1.2"/>
-      <circle cx="120" cy="200" r="80" fill="none" stroke="#F1E3C2" stroke-width="0.6" stroke-dasharray="1 5"/>
-      ${crescent(112, 196, 34, '#F6EBD2', 0)}
-      <polygon points="${starPts(140, 178, 11, 4.4, 8)}" fill="#FFFFFF"/>
-      ${sparkle(150, 222, 5, '#FFFFFF')}${sparkle(96, 150, 4, '#FFFFFF')}
-      <circle cx="120" cy="300" r="3.2" fill="#D0563E"/>
-      ${sparkle(120, 40, 6, '#F6EBD2')}${sparkle(120, 360, 6, '#F6EBD2')}
-    </svg>`;
+      <rect x="31" y="31" width="178" height="338" rx="6" fill="none" stroke="#3D3350" stroke-width="1"/>
+      <ellipse cx="120" cy="200" rx="66" ry="96" fill="url(#${id}n)" stroke="#C9A24E" stroke-width="2"/>
+      <ellipse cx="120" cy="200" rx="72" ry="102" fill="none" stroke="#C9A24E" stroke-width=".8" stroke-dasharray="2 4"/>
+      <path d="M86,236 A40,40 0 1 0 150,214 A32,34 0 1 1 86,236Z" fill="#E9C46A"/>
+      <g transform="translate(120 214)" fill="#121019">
+        <path d="M-18,6 C-22,-14 -14,-30 0,-31 C14,-30 22,-14 18,6Z"/>
+        <ellipse cx="0" cy="-40" rx="15" ry="12.5"/>
+        <path d="M-13,-46 L-12,-60 L-3,-51Z M13,-46 L12,-60 L3,-51Z"/>
+        <path d="M16,0 C32,0 36,-20 26,-28" fill="none" stroke="#121019" stroke-width="3.4" stroke-linecap="round"/>
+      </g>
+      <ellipse cx="114.5" cy="174" rx="2.4" ry="3" fill="#E9C46A"/><ellipse cx="125.5" cy="174" rx="2.4" ry="3" fill="#E9C46A"/>
+      ${stars}
+      <polygon points="${starPts(120, 132, 9, 3.4, 8)}" fill="#E9C46A"/>
+      <circle cx="120" cy="318" r="3.2" fill="#D0563E"/>
+    </g></svg>`;
   }
 
-  global.AKARI_CARDS = { CARDS, REL, renderCardFace, renderCardBack, byId: (id) => CARDS.find((c) => c.id === id) };
+  global.AKARI_CARDS = Object.assign(api, {
+    CARDS, MAJOR, MINOR, REL, renderCardFace, renderCardBack, preload, imageUrl,
+    byId: (id) => CARDS.find((c) => c.id === id)
+  });
 })(window);

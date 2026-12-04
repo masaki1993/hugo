@@ -73,7 +73,7 @@ const fakeSynth = `
   await page.waitForSelector('.fan-card');
   await page.waitForTimeout(700);
   await shot('06-draw');
-  await page.click('.fan-card:nth-child(4)', { position: { x: 50, y: 14 } });
+  await page.click('.fan-card:nth-child(7)');
   await page.waitForSelector('#toResultBtn', { state: 'visible' });
   await page.waitForFunction(() => getComputedStyle(document.querySelector('#toResultBtn')).visibility === 'visible');
   await shot('07-reveal');

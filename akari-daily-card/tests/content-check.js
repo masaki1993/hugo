@@ -1,7 +1,7 @@
 // 文言チェック：22枚 × 5状況 × 7回答パターン × 朝夜 × 3トーン（4,620通り）を検査する。使い方：node tests/content-check.js
 global.window = global;
 const d = process.argv[2] || require('path').join(__dirname, '..');
-require(d + '/config.js'); require(d + '/cards.js'); require(d + '/generator.js');
+require(d + '/config.js'); require(d + '/minor-cards.js'); require(d + '/cards.js'); require(d + '/generator.js');
 const G = window.AKARI_GEN, { CARDS, REL } = window.AKARI_CARDS, CFG = window.AKARI_CONFIG;
 const profiles = [
   { name: 'みき', worry: '', wish: '' },

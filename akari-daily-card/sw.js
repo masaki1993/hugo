@@ -1,6 +1,6 @@
 /* 今日のカード（体験版）Service Worker：ネット優先、つながらないときだけキャッシュ */
-const CACHE = 'akari-daily-card-v2';
-const ASSETS = ['./', './index.html', './config.js', './cards.js', './generator.js', './voice.js', './app.js', './icon.svg', './icon-192.png', './manifest.webmanifest'];
+const CACHE = 'akari-daily-card-v3';
+const ASSETS = ['./', './index.html', './config.js', './minor-cards.js', './cards.js', './generator.js', './voice.js', './app.js', './icon.svg', './icon-192.png', './manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

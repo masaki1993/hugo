@@ -359,7 +359,7 @@
         if (i === n) dot.classList.add('today');
         dots.appendChild(dot);
       }
-      bind('todayMini').innerHTML = CARDS.renderCardFace(card);
+      bind('todayMini').innerHTML = CARDS.renderCardFace(card, { size: 'thumb' });
       setText('todayName', card.name);
       setText('todayKw', card.keywords.join('・'));
       const chip = bind('todayAudioChip');
@@ -698,8 +698,9 @@
     setText('drawSub', 'カードをめくっています…');
     const day = await gen;
     const card = CARDS.byId(day.cardId);
-    btn.querySelector('.front').innerHTML = CARDS.renderCardFace(card);
-    await sleep(520);
+    // 画像を読み込み終えてからめくる（めくった面が白く見えないように）。遅い回線でも最大2.5秒で進める
+    await Promise.race([Promise.all([CARDS.preload(card, 'full'), sleep(520)]), sleep(2500)]);
+    btn.querySelector('.front').innerHTML = CARDS.renderCardFace(card, { eager: true });
     btn.classList.add('is-flipped');
     await sleep(700);
     setText('revealName', card.name);
@@ -724,8 +725,9 @@
     const mode = audioModeFor(S.profile);
     setText('resultFor', `${GEN.callName(S.profile.name)}の今日のカード`);
     setText('resultDate', GEN.formatDateJa(today));
-    bind('resultCard').innerHTML = CARDS.renderCardFace(card);
+    bind('resultCard').innerHTML = CARDS.renderCardFace(card, { eager: true });
     setText('resultName', card.name);
+    bind('resultName').classList.toggle('long', Array.from(card.name).length > 6);
     setText('resultEn', card.en);
     const kw = bind('resultKw');
     kw.innerHTML = '';
@@ -867,7 +869,7 @@
     const day = S.days[today];
     const card = CARDS.byId(day.cardId);
     audioMode = audioModeFor(S.profile);
-    bind('audioMini').innerHTML = CARDS.renderCardFace(card);
+    bind('audioMini').innerHTML = CARDS.renderCardFace(card, { size: 'thumb' });
     setText('audioDate', `${GEN.formatDateJa(today)}のカード`);
     setText('audioName', card.name);
     $('#audioDone').classList.remove('show');
@@ -1106,7 +1108,7 @@
         <ul class="small" style="padding-left:1.2em">
           <li>カードの解釈・音声の文言は監修前の仮のものです。</li>
           <li>ガイド音声は端末の合成音声で読み上げています。</li>
-          <li>カードは大アルカナの名称・象徴・一般的な意味を使い、カード面はオリジナルの図案です。</li>
+          <li>カードは78枚（大アルカナ22枚・小アルカナ56枚）の黒猫のデッキです。タロットの名称・象徴・一般的な意味をもとに読んでいます。</li>
           <li>占いの結果は、相手の気持ちや未来を言い当てたり、保証したりするものではありません。</li>
           <li>入力内容はこの端末の中だけに保存されます。お申し込みや請求は発生しません。</li>
         </ul>

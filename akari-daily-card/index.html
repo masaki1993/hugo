@@ -241,6 +241,9 @@
     .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: linear-gradient(to right, transparent, var(--gold-soft), transparent); }
 
     .card-svg { width: 100%; height: auto; display: block; border-radius: 16px; }
+    img.card-img { aspect-ratio: 2 / 3; object-fit: cover; background: #F3EAD7; border-radius: 12px; }
+    .fan-card .side img.card-img { height: 100%; border-radius: 12px; }
+    .result-name.long { font-size: 22px; letter-spacing: .08em; }
 
     /* ---------- ホーム（初回） ---------- */
     .home-head { text-align: center; margin-top: 8px; }
@@ -457,8 +460,8 @@
       left: 50%;
       bottom: 54px;
       width: 104px;
-      height: 173px; /* aspect-ratio 未対応の端末向け */
-      aspect-ratio: 240 / 400;
+      height: 156px; /* aspect-ratio 未対応の端末向け */
+      aspect-ratio: 2 / 3;
       margin-left: -52px;
       border: 0;
       padding: 0;
@@ -729,7 +732,7 @@
       .draw-title { font-size: 16.5px; letter-spacing: .02em; }
       .seg { font-size: 13.5px; letter-spacing: .02em; white-space: nowrap; padding: 8px 2px; }
       .seg small { white-space: normal; }
-      .fan-card { width: 88px; height: 147px; margin-left: -44px; }
+      .fan-card { width: 88px; height: 132px; margin-left: -44px; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
@@ -1052,6 +1055,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="config.js"></script>
+  <script src="minor-cards.js"></script>
   <script src="cards.js"></script>
   <script src="generator.js"></script>
   <script src="voice.js"></script>
