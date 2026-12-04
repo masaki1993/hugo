@@ -623,19 +623,44 @@
   const RING_LEN = 741.4;
 
   function cleanupDraw() {
+    document.body.classList.remove('draw-dark');
+    const sky = $('#sky');
+    sky.style.opacity = '0';
+    sky.style.filter = '';
+    $$('.flyer, .burst, .fly-mote, .flash, .shock, .rays, .confetti, .trail, .glint').forEach((el) => el.remove());
     if (!D) return;
     D.dead = true;
     cancelAnimationFrame(D.raf);
+    cancelAnimationFrame(D.mraf);
+    clearInterval(D.trailTimer);
     D.timers.forEach(clearTimeout);
-    $$('.flyer, .burst, .fly-mote').forEach((el) => el.remove());
     D = null;
   }
   function later(fn, ms) { const t = setTimeout(fn, ms); if (D) D.timers.push(t); return t; }
 
+  /* 魔法陣（オリジナルの幾何学模様：二重円・八芒星・12の星・三日月） */
+  function magicSvg() {
+    const G = '#F3D27A';
+    let s = `<circle r="138" fill="none" stroke="${G}" stroke-width="1.6"/><circle r="128" fill="none" stroke="${G}" stroke-width=".8" stroke-dasharray="2 6"/>`;
+    s += `<circle r="96" fill="none" stroke="${G}" stroke-width="1.2"/><circle r="58" fill="none" stroke="${G}" stroke-width="1"/>`;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2, x = Math.cos(a) * 112, y = Math.sin(a) * 112;
+      s += `<path d="M${x},${y - 6} Q${x},${y} ${x + 6},${y} Q${x},${y} ${x},${y + 6} Q${x},${y} ${x - 6},${y} Q${x},${y} ${x},${y - 6}Z" fill="${G}"/>`;
+    }
+    const sq = (rot) => `<rect x="-68" y="-68" width="136" height="136" fill="none" stroke="${G}" stroke-width="1.2" transform="rotate(${rot})"/>`;
+    s += sq(0) + sq(45);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4, x = Math.cos(a) * 77, y = Math.sin(a) * 77;
+      s += `<path d="M${x - 5},${y - 7} A8,8 0 1,0 ${x - 5},${y + 7} A6,8 0 1,1 ${x - 5},${y - 7}Z" fill="${G}" transform="rotate(${i * 90 + 45} ${x} ${y})"/>`;
+    }
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; s += `<circle cx="${(Math.cos(a) * 40).toFixed(1)}" cy="${(Math.sin(a) * 40).toFixed(1)}" r="2.4" fill="${G}"/>`; }
+    return s;
+  }
+
   function renderDraw() {
     cleanupDraw();
     const today = todayJst();
-    D = { phase: 'hold', gen: ensureDaily(today), raf: 0, timers: [], prog: 0, holding: false, dead: false };
+    D = { phase: 'hold', gen: ensureDaily(today), raf: 0, mraf: 0, timers: [], prog: 0, holding: false, dead: false, mAngle: 0, glow: 0 };
     const stage = $('#stage');
     stage.classList.remove('holding-on');
     const deck = $('#deck');
@@ -645,6 +670,10 @@
     $('.ring', stage).style.display = '';
     setRing(0);
     $('#wishLine').style.opacity = '0';
+    const magic = $('#magic');
+    magic.innerHTML = magicSvg();
+    magic.style.display = '';
+    magic.style.opacity = '0';
     const wheel = $('#wheel');
     wheel.hidden = true;
     wheel.innerHTML = '';
@@ -652,12 +681,85 @@
     $('#swipeHint').hidden = true;
     $('#skipRitual').hidden = false;
     bind('drawReveal').classList.remove('show');
+    bind('revealArcana').hidden = true;
     $('#toResultBtn').style.visibility = 'hidden';
     fillBacks(stage);
     bind('drawTitle').innerHTML = isNightNow()
       ? '今日をふり返りながら、<br>山札にそっと触れてください。'
       : '深呼吸をひとつして、<br>山札にそっと触れてください。';
     setText('drawSub', '長押しして、恋の願いを込めましょう');
+    if (!RM) magicLoop();
+    else { $('#sky').style.opacity = '0.94'; document.body.classList.add('draw-dark'); }
+  }
+
+  /* 魔法陣と夜空：溜まるほど速く回り、空が暗くなる */
+  function magicLoop() {
+    let last = performance.now();
+    const magic = $('#magic'), sky = $('#sky');
+    sky.style.opacity = '0.94';
+    document.body.classList.add('draw-dark');
+    const step = (now) => {
+      if (!D || D.dead) return;
+      const dt = Math.min(50, now - last); last = now;
+      if (D.phase === 'hold') {
+        D.glow += ((D.holding ? 1 : 0) - D.glow) * 0.08;
+        const p = D.prog;
+        D.mAngle += (0.15 + p * p * 9) * dt / 16;
+        magic.style.opacity = String(Math.min(1, 0.12 + p * 0.95 + D.glow * 0.15));
+        magic.style.transform = `rotate(${D.mAngle.toFixed(2)}deg) scale(${(0.82 + p * 0.3).toFixed(3)})`;
+        sky.style.filter = `brightness(${(1 + p * 0.45 + D.glow * 0.1).toFixed(3)}) saturate(${(1 + p * 0.3).toFixed(3)})`;
+      }
+      D.mraf = requestAnimationFrame(step);
+    };
+    D.mraf = requestAnimationFrame(step);
+  }
+
+  function flashAt(x, y) {
+    if (RM) return;
+    const f = document.createElement('div');
+    f.className = 'flash';
+    f.style.setProperty('--fx', x + 'px');
+    f.style.setProperty('--fy', y + 'px');
+    document.body.appendChild(f);
+    setTimeout(() => f.remove(), 650);
+  }
+  function shockAt(x, y, delay) {
+    if (RM) return;
+    const s = document.createElement('div');
+    s.className = 'shock';
+    s.style.left = x + 'px';
+    s.style.top = y + 'px';
+    if (delay) s.style.animationDelay = delay + 'ms';
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 1000 + (delay || 0));
+  }
+  function shake(power) {
+    if (RM || !document.body.animate) return;
+    const p = power || 6;
+    $('#app').animate([
+      { transform: 'translate(0,0)' }, { transform: `translate(${p}px,${-p / 2}px)` }, { transform: `translate(${-p}px,${p / 2}px)` },
+      { transform: `translate(${p / 2}px,${p}px)` }, { transform: `translate(${-p / 2}px,${-p / 3}px)` }, { transform: 'translate(0,0)' }
+    ], { duration: 360, easing: 'ease-out' });
+  }
+  function confettiAt(x, y, n, rich) {
+    if (RM) return;
+    const kinds = rich ? ['star', 'star', 'star', 'heart', 'petal', 'dot'] : ['star', 'star', 'heart', 'petal', 'dot', 'dot'];
+    for (let k = 0; k < n; k++) {
+      const c = document.createElement('div');
+      c.className = 'confetti ' + kinds[k % kinds.length];
+      c.style.left = x + 'px';
+      c.style.top = y + 'px';
+      document.body.appendChild(c);
+      const a = Math.random() * Math.PI * 2, v = 120 + Math.random() * 220;
+      const dx = Math.cos(a) * v, dy = Math.sin(a) * v - 120;
+      const fall = 260 + Math.random() * 260, spin = (Math.random() * 720 - 360) | 0, dur = 1500 + Math.random() * 900;
+      c.animate([
+        { transform: 'translate(-50%,-50%) scale(.2) rotate(0deg)', opacity: 0 },
+        { transform: `translate(calc(-50% + ${dx * 0.7}px), calc(-50% + ${dy * 0.7}px)) scale(1.1) rotate(${spin / 3}deg)`, opacity: 1, offset: 0.25 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy + fall}px)) scale(.9) rotate(${spin}deg)`, opacity: 0 }
+      ], { duration: dur, easing: 'cubic-bezier(.15,.7,.35,1)', fill: 'forwards' });
+      setTimeout(() => c.remove(), dur + 60);
+    }
   }
 
   function setRing(p) { $('#ringFg').setAttribute('stroke-dashoffset', String(RING_LEN * (1 - p))); }
@@ -723,16 +825,31 @@
   function finishHold() {
     if (!D || D.phase !== 'hold') return;
     D.holding = false;
+    D.prog = 1;
     D.phase = 'shuffle';
     cancelAnimationFrame(D.raf);
     setRing(1);
-    haptic([12, 40, 12]);
+    haptic([20, 40, 30, 40, 60]);
     $('#deck').classList.remove('holding');
     $('#stage').classList.remove('holding-on');
     $('#skipRitual').hidden = true;
+    $('#sky').style.filter = 'brightness(1.15)';
     const r = $('#deck').getBoundingClientRect();
-    burstAt(r.left + r.width / 2, r.top + r.height / 2);
-    later(shuffle, RM ? 0 : 260);
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    flashAt(x, y);
+    shockAt(x, y);
+    shockAt(x, y, 160);
+    burstAt(x, y);
+    shake(5);
+    // 魔法陣が一気に回って消える
+    const magic = $('#magic');
+    if (!RM && magic.animate) {
+      magic.animate([
+        { transform: `rotate(${D.mAngle}deg) scale(1.12)`, opacity: 1 },
+        { transform: `rotate(${D.mAngle + 540}deg) scale(1.9)`, opacity: 0 }
+      ], { duration: 900, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
+    } else magic.style.display = 'none';
+    later(shuffle, RM ? 0 : 380);
   }
 
   const deckEl = $('#deck');
@@ -743,38 +860,55 @@
   deckEl.addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === ' ') endHold(); });
   $('#skipRitual').addEventListener('click', () => { if (D && D.phase === 'hold') { D.prog = 1; finishHold(); } });
 
-  /* ---- 2. シャッフル ---- */
+  /* ---- 2. シャッフル：光の尾を引いて渦のように周回 ---- */
   function shuffle() {
     if (!D || D.dead) return;
     const stage = $('#stage');
     bind('drawTitle').textContent = 'カードをまぜています…';
     setText('drawSub', '');
     $('.ring', stage).style.display = 'none';
+    $('#magic').style.display = 'none';
     $('#deck').hidden = true;
     $('#wishLine').style.opacity = '0';
-    const n = 6, els = [];
+    if (RM) { showWheel(); return; }
+    const n = 10, els = [];
     for (let i = 0; i < n; i++) {
       const c = document.createElement('div');
-      c.className = 'shuffle-card';
-      c.innerHTML = CARDS.renderCardBack();
+      c.className = 'orbit-card';
+      c.innerHTML = `<img class="card-svg" src="${backDataUrl()}" alt="" width="96" height="144">`;
       stage.appendChild(c);
       els.push(c);
     }
-    if (RM || !els[0].animate) { els.forEach((c) => c.remove()); showWheel(); return; }
-    const dur = 1250;
-    els.forEach((c, i) => {
-      const side = i % 2 ? 1 : -1, k = 1 + (i >> 1) * 0.35;
-      c.animate([
-        { transform: 'translate(0,0) rotate(0deg)' },
-        { transform: `translate(${side * 70 * k}px, ${-8 * i}px) rotate(${side * 12}deg)`, offset: 0.25 },
-        { transform: `translate(${-side * 20}px, ${4 * i}px) rotate(${-side * 4}deg)`, offset: 0.5 },
-        { transform: `translate(${side * 60 * k}px, ${-6 * i}px) rotate(${side * 10}deg)`, offset: 0.72 },
-        { transform: 'translate(0,0) rotate(0deg)' }
-      ], { duration: dur, delay: i * 30, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'forwards' });
-    });
-    haptic(6);
-    later(() => haptic(6), 520);
-    later(() => { els.forEach((c) => c.remove()); showWheel(); }, dur + 200);
+    const t0 = performance.now(), dur = 1700;
+    let lastMote = 0, buzz = 0;
+    const orbit = (now) => {
+      if (!D || D.dead) { els.forEach((c) => c.remove()); return; }
+      const t = Math.min(1, (now - t0) / dur);
+      const r = Math.sin(Math.PI * Math.min(1, t * 1.05)) * 118;
+      const spin = Math.pow(t, 1.5) * Math.PI * 5;
+      els.forEach((c, i) => {
+        const a = (i / n) * Math.PI * 2 + spin;
+        const x = Math.cos(a) * r, y = Math.sin(a) * r * 0.38;
+        const depth = (Math.sin(a) + 1) / 2;
+        c.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${(Math.cos(a) * 28).toFixed(1)}deg) scale(${(0.78 + depth * 0.3).toFixed(3)})`;
+        c.style.zIndex = String(Math.round(depth * 100));
+      });
+      if (now - lastMote > 60 && t < 0.92) {
+        lastMote = now;
+        const a = Math.random() * Math.PI * 2;
+        const m = document.createElement('span');
+        m.className = 'mote';
+        m.style.left = (stage.clientWidth / 2 + Math.cos(a) * r) + 'px';
+        m.style.top = (110 + Math.sin(a) * r * 0.38) + 'px';
+        m.style.setProperty('--dx', (Math.random() * 40 - 20).toFixed(0) + 'px');
+        stage.appendChild(m);
+        setTimeout(() => m.remove(), 1500);
+      }
+      if (t > buzz) { haptic(6); buzz += 0.22; }
+      if (t < 1) D.raf = requestAnimationFrame(orbit);
+      else { els.forEach((c) => c.remove()); showWheel(); }
+    };
+    D.raf = requestAnimationFrame(orbit);
   }
 
   /* ---- 3. 扇（なぞって回せる） ---- */
@@ -822,7 +956,17 @@
       W.spread = 1 - Math.pow(1 - p, 3);
       layoutWheel();
       if (p < 1) D.raf = requestAnimationFrame(grow);
-      else { $('#swipeHint').hidden = false; haptic(5); }
+      else {
+        $('#swipeHint').hidden = false;
+        haptic(5);
+        if (!RM) {
+          const g = document.createElement('div');
+          g.className = 'glint';
+          stage.appendChild(g);
+          g.animate([{ left: '-140px' }, { left: (stage.clientWidth + 20) + 'px' }], { duration: 800, easing: 'ease-in-out', fill: 'forwards' });
+          setTimeout(() => g.remove(), 900);
+        }
+      }
     };
     D.raf = requestAnimationFrame(grow);
   }
@@ -923,11 +1067,11 @@
     }
   });
 
-  /* ---- 4. 押したカードが抜き出され、中央でめくれる ---- */
+  /* ---- 4. 押したカードが抜き出され、回りながら中央へ。めくれる瞬間に閃光と紙吹雪 ---- */
   async function pickCard(el) {
     if (!D || D.phase !== 'spread') return;
     D.phase = 'pick';
-    haptic(16);
+    haptic([18, 30, 18]);
     const i = Number(el.dataset.i);
     const c = W.cards[i];
     const th = c.th;
@@ -938,10 +1082,10 @@
     const tx = stageRect.left + stageRect.width / 2, ty = stageRect.top + 168;
     const scale = Math.min(1.75, 236 / h);
     const rad = th * Math.PI / 180;
-    const nx = Math.sin(rad) * 54, ny = -Math.cos(rad) * 54;
+    const nx = Math.sin(rad) * 64, ny = -Math.cos(rad) * 64;
 
     const fly = document.createElement('div');
-    fly.className = 'flyer';
+    fly.className = 'flyer chosen';
     fly.style.width = w + 'px';
     fly.style.height = h + 'px';
     fly.innerHTML = `<div class="flip"><div class="side back"><img class="card-svg" src="${backDataUrl()}" alt="" width="${w}" height="${h}"></div><div class="side front"></div></div>`;
@@ -950,37 +1094,87 @@
     document.body.appendChild(fly);
     el.style.visibility = 'hidden';
     $('#swipeHint').hidden = true;
-    $('#wheel').classList.add('picking');
-    // ほかのカードは静かに沈む
-    W.cards.forEach((o) => { if (o !== c) { o.el.style.opacity = '0'; o.el.style.transform += ' translateY(40px)'; } });
     bind('drawTitle').innerHTML = '';
     setText('drawSub', '');
 
+    // ほかのカードは外へはじけ飛ぶ
+    W.cards.forEach((o) => {
+      if (o === c) return;
+      const r2 = (o.th * Math.PI) / 180;
+      const away = (o.th - th) >= 0 ? 1 : -1;
+      const dx = Math.sin(r2) * 260 + away * (80 + Math.random() * 120), dy = -Math.cos(r2) * 120 - 60 - Math.random() * 120;
+      const base = o.el.style.transform;
+      if (!RM && o.el.animate) {
+        o.el.animate([
+          { transform: base, opacity: 1 },
+          { transform: `${base} translate(${dx.toFixed(0)}px, ${dy.toFixed(0)}px) rotate(${(away * (90 + Math.random() * 180)).toFixed(0)}deg) scale(.6)`, opacity: 0 }
+        ], { duration: 650 + Math.random() * 250, delay: Math.abs(o.th - th) * 6, easing: 'cubic-bezier(.3,.1,.6,1)', fill: 'forwards' });
+      } else o.el.style.opacity = '0';
+    });
+
     const ease = 'cubic-bezier(.22,.8,.24,1)';
-    const fullMs = RM ? 1 : 1000;
+    const fullMs = RM ? 1 : 1150;
     if (fly.animate) {
       fly.animate([
         { transform: T(cx, cy, th, 1) },
-        { transform: T(cx + nx, cy + ny, th, 1.08), offset: 0.3 },
-        { transform: T(tx, ty, 0, scale) }
+        { transform: T(cx + nx, cy + ny, th, 1.12), offset: 0.22 },
+        { transform: T((cx + nx + tx) / 2, ty - 30, th + (RM ? 0 : 200), 1.35), offset: 0.6 },
+        { transform: T(tx, ty, RM ? 0 : 360, scale) }
       ], { duration: fullMs, easing: ease, fill: 'forwards' });
     } else {
       fly.style.transform = T(tx, ty, 0, scale);
+    }
+    // 光の尾
+    if (!RM) {
+      D.trailTimer = setInterval(() => {
+        const r3 = fly.getBoundingClientRect();
+        const t = document.createElement('div');
+        t.className = 'trail';
+        t.style.left = (r3.left + r3.width / 2) + 'px';
+        t.style.top = (r3.top + r3.height / 2) + 'px';
+        document.body.appendChild(t);
+        setTimeout(() => t.remove(), 750);
+      }, 34);
+      later(() => clearInterval(D.trailTimer), fullMs);
     }
 
     const day = await D.gen;
     if (!D || D.dead) return;
     const card = CARDS.byId(day.cardId);
-    await Promise.race([Promise.all([CARDS.preload(card, 'full'), sleep(fullMs + 120)]), sleep(2600)]);
+    const major = card.arcana === 'major';
+    await Promise.race([Promise.all([CARDS.preload(card, 'full'), sleep(fullMs + 60)]), sleep(2600)]);
     if (!D || D.dead) return;
     $('.front', fly).innerHTML = CARDS.renderCardFace(card, { eager: true });
+
+    // 後光
+    const rays = document.createElement('div');
+    rays.className = 'rays ' + (major ? 'major' : 'minor');
+    rays.style.left = tx + 'px';
+    rays.style.top = ty + 'px';
+    document.body.appendChild(rays);
+    requestAnimationFrame(() => rays.classList.add('on'));
+
     const flip = $('.flip', fly);
     if (flip.animate && !RM) {
-      flip.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(180deg)' }], { duration: 820, easing: ease, fill: 'forwards' });
-      later(() => { burstAt(tx, ty); haptic([10, 30, 18]); }, 380);
-      later(() => reveal(day, card), 860);
+      // 2回転半してめくれる
+      flip.animate([
+        { transform: 'rotateY(0deg) scale(1)' },
+        { transform: 'rotateY(540deg) scale(1.08)', offset: 0.6 },
+        { transform: 'rotateY(900deg) scale(1)' }
+      ], { duration: 1250, easing: 'cubic-bezier(.3,.6,.2,1)', fill: 'forwards' });
+      later(() => {
+        flashAt(tx, ty);
+        shockAt(tx, ty);
+        burstAt(tx, ty);
+        confettiAt(tx, ty, major ? 64 : 46, major);
+        shake(major ? 9 : 6);
+        haptic(major ? [30, 40, 30, 40, 80] : [24, 40, 40]);
+        if (major) later(() => { shockAt(tx, ty); confettiAt(tx, ty - 40, 28, true); }, 260);
+      }, 980);
+      later(() => reveal(day, card), 1250);
     } else {
       flip.style.transform = 'rotateY(180deg)';
+      rays.classList.add('on');
       reveal(day, card);
     }
   }
@@ -1024,8 +1218,22 @@
       save();
       track(CFG.analytics.eventNames.cardDrawn, { card_id: card.id, arcana: card.arcana, suit: card.suit || null, is_new: isNew, dex_count: dexCount() });
     }
-    setText('revealName', card.name);
-    bind('revealName').classList.toggle('long', Array.from(card.name).length > 6);
+    const nm = bind('revealName');
+    nm.innerHTML = '';
+    const sr = document.createElement('span');
+    sr.className = 'sr-only';
+    sr.textContent = card.name;
+    nm.appendChild(sr);
+    Array.from(card.name).forEach((ch, k) => {
+      const sp = document.createElement('span');
+      sp.className = 'ch';
+      sp.setAttribute('aria-hidden', 'true');
+      sp.textContent = ch;
+      sp.style.animationDelay = (RM ? 0 : k * 70) + 'ms';
+      nm.appendChild(sp);
+    });
+    nm.classList.toggle('long', Array.from(card.name).length > 6);
+    bind('revealArcana').hidden = card.arcana !== 'major';
     setText('revealEn', card.en);
     bind('revealNew').hidden = !day.isNew;
     if (day.isNew) {

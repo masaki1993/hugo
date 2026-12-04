@@ -594,6 +594,59 @@
     .sv-field textarea { min-height: 90px; font-size: 16px; }
     .sv-saved { font-size: 11.5px; color: var(--ok); min-height: 1.4em; margin-top: 4px; }
 
+
+    /* ---------- 派手な演出（夜空・魔法陣・閃光・後光・紙吹雪） ---------- */
+    .app { position: relative; z-index: 1; }
+    .sky { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .6s;
+      background:
+        radial-gradient(1.2px 1.2px at 12% 18%, #fff 60%, transparent 61%), radial-gradient(1px 1px at 78% 12%, #fff 60%, transparent 61%),
+        radial-gradient(1.4px 1.4px at 66% 34%, #FFF3C8 60%, transparent 61%), radial-gradient(1px 1px at 24% 62%, #fff 60%, transparent 61%),
+        radial-gradient(1.2px 1.2px at 88% 70%, #fff 60%, transparent 61%), radial-gradient(1px 1px at 40% 86%, #FFF3C8 60%, transparent 61%),
+        radial-gradient(1px 1px at 56% 8%, #fff 60%, transparent 61%), radial-gradient(1.3px 1.3px at 8% 44%, #fff 60%, transparent 61%),
+        radial-gradient(120% 70% at 50% 40%, #3B2F66 0%, #1E1838 60%, #120E24 100%); }
+    body.draw-dark .topbar { background: transparent; }
+    body.draw-dark .brand-name, body.draw-dark .icon-btn { color: #F3EEF9; }
+    body.draw-dark .brand-sub { color: #CFC4E4; border-left-color: rgba(255, 255, 255, .3); }
+    body.draw-dark .draw-title, body.draw-dark .draw-reveal .nm { color: #FBF7EF; text-shadow: 0 2px 12px rgba(0, 0, 0, .45); }
+    body.draw-dark .draw-sub, body.draw-dark .skip-link, body.draw-dark .swipe-hint, body.draw-dark .draw-reveal .eyebrow, body.draw-dark .draw-reveal .teaser { color: #DCD2EE; }
+    body.draw-dark .draw-reveal .en { color: #EBCF8E; }
+    body.draw-dark .draw-reveal.show { background: rgba(18, 14, 36, .84); border-radius: 18px; padding: 10px 12px 12px; margin: 0 -4px; box-shadow: 0 0 30px rgba(18, 14, 36, .5); }
+    body.draw-dark .draw-reveal .teaser { color: #F3EEF9; }
+    body.draw-dark .wish-line { color: #FFF3C8; }
+    body.draw-dark::before { opacity: 0; }
+
+    .magic { position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; margin: -162px 0 0 -150px; pointer-events: none; opacity: 0; will-change: transform, opacity;
+      filter: drop-shadow(0 0 6px rgba(233, 196, 106, .9)); }
+    .flash { position: fixed; inset: 0; z-index: 45; pointer-events: none; background: radial-gradient(circle at var(--fx, 50%) var(--fy, 45%), #fff 0%, rgba(255, 250, 235, .95) 35%, rgba(255, 244, 214, .6) 70%); animation: flash .55s ease-out forwards; }
+    @keyframes flash { from { opacity: 0; } 18% { opacity: .95; } to { opacity: 0; } }
+    .shock { position: fixed; z-index: 33; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; pointer-events: none; border: 3px solid rgba(255, 236, 180, .95);
+      box-shadow: 0 0 24px rgba(233, 196, 106, .9), inset 0 0 18px rgba(233, 196, 106, .7); animation: shock .9s cubic-bezier(.1,.8,.3,1) forwards; }
+    @keyframes shock { from { transform: scale(.4); opacity: 1; } to { transform: scale(14); opacity: 0; } }
+    .orbit-card { position: absolute; left: 50%; top: 50%; width: 96px; height: 144px; margin: -92px 0 0 -48px; border-radius: 10px; overflow: hidden; will-change: transform;
+      box-shadow: 0 0 16px rgba(233, 196, 106, .75), 0 10px 18px -10px rgba(0, 0, 0, .6); }
+    .glint { position: absolute; top: 0; bottom: 0; width: 120px; left: -140px; pointer-events: none; z-index: 40;
+      background: linear-gradient(100deg, transparent, rgba(255, 246, 214, .0) 20%, rgba(255, 246, 214, .75) 50%, rgba(255, 246, 214, 0) 80%, transparent); mix-blend-mode: screen; }
+    .rays { position: fixed; z-index: 28; width: 640px; height: 640px; margin: -320px 0 0 -320px; border-radius: 50%; pointer-events: none; opacity: 0;
+      background: repeating-conic-gradient(from 0deg, rgba(255, 236, 180, .55) 0deg 6deg, rgba(255, 236, 180, 0) 6deg 18deg);
+      -webkit-mask: radial-gradient(circle, #000 10%, rgba(0, 0, 0, .6) 35%, transparent 68%); mask: radial-gradient(circle, #000 10%, rgba(0, 0, 0, .6) 35%, transparent 68%);
+      animation: spinRays 14s linear infinite; transition: opacity .6s; }
+    .rays.on { opacity: 1; }
+    .rays.major { background: repeating-conic-gradient(from 0deg, rgba(255, 214, 120, .75) 0deg 5deg, rgba(255, 236, 180, 0) 5deg 15deg); }
+    .rays.minor { background: repeating-conic-gradient(from 0deg, rgba(220, 205, 245, .5) 0deg 6deg, rgba(220, 205, 245, 0) 6deg 18deg); }
+    @keyframes spinRays { to { transform: rotate(360deg); } }
+    .flyer.chosen .side { box-shadow: 0 0 0 2px rgba(255, 228, 160, .95), 0 0 28px 6px rgba(233, 196, 106, .85), 0 22px 40px -18px rgba(0, 0, 0, .7); }
+    .confetti { position: fixed; z-index: 34; pointer-events: none; will-change: transform, opacity; }
+    .confetti.star { width: 18px; height: 18px; background: #F2C94C; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+    .confetti.heart { width: 18px; height: 16px; background: #EC7FA0; clip-path: path('M9 16 C1.5 10.5 0 7.5 0 4.8 C0 2.1 2.2 0 4.8 0 C6.9 0 8.2 1.2 9 2.7 C9.8 1.2 11.1 0 13.2 0 C15.8 0 18 2.1 18 4.8 C18 7.5 16.5 10.5 9 16Z'); }
+    .confetti.dot { width: 10px; height: 10px; border-radius: 50%; background: #C9B3F0; }
+    .confetti.petal { width: 11px; height: 17px; border-radius: 50% 50% 50% 50% / 70% 70% 30% 30%; background: #F7D9E3; }
+    .trail { position: fixed; z-index: 29; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; pointer-events: none;
+      background: radial-gradient(circle, #FFF6D6, rgba(233, 196, 106, .0) 70%); animation: trail .7s ease-out forwards; }
+    @keyframes trail { from { transform: scale(2.4); opacity: .9; } to { transform: scale(.2); opacity: 0; } }
+    .nm .ch { display: inline-block; opacity: 0; animation: chIn .6s cubic-bezier(.2,.8,.2,1) forwards; }
+    @keyframes chIn { from { opacity: 0; transform: translateY(14px) scale(.7); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+    .arcana-chip { display: inline-block; margin: 6px 4px 0; font-size: 11px; font-weight: 700; letter-spacing: .14em; padding: 2px 12px; border-radius: 999px; color: #3A2A08; background: linear-gradient(135deg, #FFE9A8, #E0B54A); box-shadow: 0 0 14px rgba(233, 196, 106, .8); }
+
     /* ---------- 結果：ふれて楽しむ ---------- */
     .result-card { position: relative; cursor: zoom-in; border: 0; padding: 0; background: transparent; display: block; }
     .zoom-hint { position: absolute; right: 8px; bottom: 8px; font-size: 11px; color: #fff; background: rgba(40, 30, 60, .55); padding: 2px 8px; border-radius: 999px; pointer-events: none; }
@@ -776,6 +829,7 @@
   </style>
 </head>
 <body>
+  <div class="sky" id="sky" aria-hidden="true"></div>
   <noscript><p style="padding:24px;text-align:center">このページを表示するには JavaScript を有効にしてください。</p></noscript>
   <div class="app" id="app">
     <header class="topbar">
@@ -896,6 +950,7 @@
         <p class="draw-sub" data-bind="drawSub"></p>
         <div class="stage" id="stage">
           <div class="aura" aria-hidden="true"></div>
+          <svg class="magic" id="magic" viewBox="-150 -150 300 300" aria-hidden="true"></svg>
           <svg class="ring" viewBox="0 0 260 260" aria-hidden="true">
             <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E9C46A"/><stop offset="1" stop-color="#9478B8"/></linearGradient></defs>
             <circle class="bg" cx="130" cy="130" r="118"/>
@@ -913,6 +968,7 @@
           <p class="eyebrow">今日のカード</p>
           <p class="nm" data-bind="revealName"></p>
           <div class="en" data-bind="revealEn"></div>
+          <span class="arcana-chip" data-bind="revealArcana" hidden>大アルカナ</span>
           <span class="new" data-bind="revealNew" hidden>図鑑に新しく登録</span>
           <p class="teaser" data-bind="revealTeaser"></p>
         </div>
