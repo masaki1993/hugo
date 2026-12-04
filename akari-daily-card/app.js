@@ -7,7 +7,6 @@
   const CFG = window.AKARI_CONFIG;
   const CARDS = window.AKARI_CARDS;
   const GEN = window.AKARI_GEN;
-  const VOICE = window.AKARI_VOICE;
 
   const STORE_KEY = 'akari-daily-card:v1';
   let errorShown = false;
@@ -56,11 +55,12 @@
       profile: null,
       draft: { step: 0 },
       days: {},
-      sent: { onboardingCompleted: false, audioCompleted: {}, paywallPlanTapped: false },
+      sent: { onboardingCompleted: false, paywallPlanTapped: false, mission: {}, ritual: {}, affirm: {}, lucky: {}, share: {} },
+      collection: {},   // 図鑑：cardId → 最初に引いた日
       events: [],
       outbox: [],
       supervision: {},   // 打ち合わせで聞いた朱里さんの言葉（カードごと）
-      debug: { dayOffset: 0, forceTtsFail: false }
+      debug: { dayOffset: 0 }
     };
   }
 
@@ -72,9 +72,12 @@
   }
   // 後から増えた項目の補完（古い保存データでも動くように）
   S.supervision = S.supervision || {};
-  S.debug = S.debug || { dayOffset: 0, forceTtsFail: false };
-  S.sent = S.sent || { onboardingCompleted: false, audioCompleted: {}, paywallPlanTapped: false };
-  S.sent.audioCompleted = S.sent.audioCompleted || {};
+  S.debug = S.debug || { dayOffset: 0 };
+  S.sent = S.sent || { onboardingCompleted: false, paywallPlanTapped: false };
+  ['mission', 'ritual', 'affirm', 'lucky', 'share'].forEach((k) => { S.sent[k] = S.sent[k] || {}; });
+  S.collection = S.collection || {};
+  // 図鑑ができる前に引いたカードも登録しておく
+  Object.keys(S.days || {}).forEach((d) => { const x = S.days[d]; if (x.openedAt && x.cardId && !S.collection[x.cardId]) S.collection[x.cardId] = d; });
   function save() { writeStore(S); }
 
   /* =========================================================
@@ -92,12 +95,6 @@
   function isNightNow() {
     const h = hourJst();
     return h >= CFG.time.nightFromHour || h < CFG.time.nightUntilHour;
-  }
-  function audioModeFor(profile) {
-    const lt = (profile && profile.listenTime) || 'morning';
-    if (lt === 'morning') return 'morning';
-    if (lt === 'night') return 'night';
-    return isNightNow() ? 'night' : 'morning';
   }
 
   /* =========================================================
@@ -178,16 +175,11 @@
         }
       }
       try { localStorage.setItem(lockKey, JSON.stringify({ at: Date.now() })); } catch (e) { /* noop */ }
-
-      await sleep(650); // サーバー往復のつもりの待ち（カードをめくる演出と重ねる）
+      await sleep(450); // サーバー往復のつもりの待ち（願いを込める時間と重ねる）
       const out = GEN.generateDaily({ userId: S.userId, dateJst: date, profile: S.profile, previousCardId: previousCardId(date) });
-      // 待っている間に別タブが保存していたら、そちらを正とする
       const latest = readStore();
-      if (latest && latest.days && latest.days[date]) {
-        S.days[date] = latest.days[date];
-      } else {
-        S.days[date] = Object.assign(out, { audio: { status: 'pending' }, openedAt: null });
-      }
+      if (latest && latest.days && latest.days[date]) S.days[date] = latest.days[date];
+      else S.days[date] = Object.assign(out, { openedAt: null });
       save();
       try { localStorage.removeItem(lockKey); } catch (e) { /* noop */ }
       return S.days[date];
@@ -196,49 +188,14 @@
     return inflight[date];
   }
 
-  /* 音声の準備（＝本番の TTS 生成。失敗したら同じ台本で音声だけ再試行） */
-  const audioInflight = {};
-  function ensureAudio(date) {
-    const day = S.days[date];
-    if (!day) return Promise.resolve(null);
-    if (audioInflight[date]) return audioInflight[date];
-    day.audio = { status: 'pending' };
-    save();
-    renderAudioStatus();
-    audioInflight[date] = VOICE.prepare({ forceFail: S.debug.forceTtsFail }).then((r) => {
-      const d = S.days[date];
-      if (!d) return null;
-      d.audio = r.ok
-        ? { status: 'ready', voice: r.voice, preparedAt: new Date().toISOString() }
-        : { status: 'failed', reason: r.reason, failedAt: new Date().toISOString() };
-      save();
-      renderAudioStatus();
-      renderDebug();
-      return d.audio;
-    });
-    audioInflight[date].finally(() => { delete audioInflight[date]; });
-    return audioInflight[date];
-  }
-
-  /* 声のトーンを変えたとき：カードと解釈はそのまま、台本だけ作り直す */
-  function rebuildScripts(date) {
-    const day = S.days[date];
-    if (!day || !S.profile) return;
-    const regenerated = GEN.generateDaily({ userId: S.userId, dateJst: date, profile: S.profile, previousCardId: previousCardId(date) });
-    if (regenerated.cardId === day.cardId) {
-      day.scripts = regenerated.scripts;
-      day.tone = regenerated.tone;
-      day.estimatedSeconds = regenerated.estimatedSeconds;
-      save();
-    }
-  }
-
   function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+  const RM = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function haptic(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) { /* 対応していない端末は何もしない */ } }
 
   /* =========================================================
    * 画面遷移（ハッシュでブラウザの戻るにも対応）
    * ========================================================= */
-  const SCREENS = ['home', 'onboarding', 'draw', 'result', 'audio', 'paywall'];
+  const SCREENS = ['home', 'onboarding', 'draw', 'result', 'collection', 'paywall'];
   let current = null;
 
   function go(name, opts) {
@@ -254,31 +211,29 @@
   function resolveRoute() {
     let name = (location.hash || '#home').slice(1).split('?')[0];
     if (!SCREENS.includes(name)) name = 'home';
-    const today = todayJst();
-    const day = S.days[today];
-    // 不正な遷移はホームへ寄せる
-    if (name === 'onboarding' && S.profile) name = day ? 'home' : 'draw';
+    const day = S.days[todayJst()];
+    const opened = !!(day && day.openedAt);
+    if (name === 'onboarding' && S.profile) name = opened ? 'home' : 'draw';
     if (name === 'draw' && !S.profile) name = 'onboarding';
-    if (name === 'draw' && day && day.openedAt) name = 'result';
-    if ((name === 'result' || name === 'audio') && !day) name = 'home';
-    if (name === 'paywall' && !(day && day.openedAt)) name = 'home';
+    if (name === 'draw' && opened) name = 'result';
+    if (name === 'result' && !opened) name = S.profile ? 'draw' : 'home';
+    if (name === 'collection' && !S.profile) name = 'home';
+    if (name === 'paywall' && !opened) name = 'home';
     return name;
   }
 
   function route() {
     const name = resolveRoute();
     if (('#' + name) !== location.hash) history.replaceState(null, '', '#' + name);
-    if (current === 'audio' && name !== 'audio') teardownPlayer();
-    if (current === 'onboarding' && name !== 'onboarding') VOICE.stopAll();
+    if (current === 'draw' && name !== 'draw') cleanupDraw();
+    if (current === 'home' && name !== 'home') stopCountdown();
     current = name;
-
     let screenId = name;
     if (name === 'home') screenId = S.days[todayJst()] && S.days[todayJst()].openedAt ? 'home-return' : 'home-new';
     $$('.screen').forEach((el) => el.classList.toggle('is-active', el.dataset.screen === screenId));
     $('#backBtn').hidden = name === 'home';
     document.body.classList.toggle('is-night', isNightNow());
-
-    const renderers = { home: renderHome, onboarding: renderOnboarding, draw: renderDraw, result: renderResult, audio: renderAudio, paywall: renderPaywall };
+    const renderers = { home: renderHome, onboarding: renderOnboarding, draw: renderDraw, result: renderResult, collection: renderCollection, paywall: renderPaywall };
     renderers[name]();
     window.scrollTo(0, 0);
     renderDebug();
@@ -288,7 +243,6 @@
 
   $('#backBtn').addEventListener('click', () => {
     if (current === 'onboarding' && S.draft.step > 0) { S.draft.step--; save(); renderOnboarding(); return; }
-    if (current === 'audio') { go('result', { replace: true }); return; }
     go('home', { replace: true });
   });
   document.addEventListener('click', (e) => {
@@ -306,17 +260,6 @@
   }
   function setText(name, text) { $$(`[data-bind="${name}"]`).forEach((el) => { el.textContent = text; }); }
   function relLabel(id) { const r = CFG.onboarding.relationships.find((x) => x.id === id); return r ? r.label : ''; }
-  function toneLabel(id) { const r = CFG.onboarding.voiceTones.find((x) => x.id === id); return r ? r.label : ''; }
-  function listenLabel(id) { const r = CFG.onboarding.listenTimes.find((x) => x.id === id); return r ? r.label : ''; }
-  function fmtTime(ms) {
-    const s = Math.max(0, Math.round(ms / 1000));
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  }
-  function fmtLen(sec) {
-    const m = Math.floor(sec / 60), s = Math.round(sec % 60);
-    return s ? `約${m}分${s}秒` : `約${m}分`;
-  }
-
   let toastTimer = null;
   function toast(msg) {
     const el = $('#toast');
@@ -325,17 +268,42 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
   }
+  function textMode() { return isNightNow() ? 'night' : 'morning'; }
+  const PAW = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><ellipse cx="12" cy="15.5" rx="5" ry="4"/><ellipse cx="6.5" cy="10" rx="1.9" ry="2.4"/><ellipse cx="10" cy="6.8" rx="1.9" ry="2.4"/><ellipse cx="14" cy="6.8" rx="1.9" ry="2.4"/><ellipse cx="17.5" cy="10" rx="1.9" ry="2.4"/></svg>';
+
+  /* 図鑑：引いたカードを集める（cardId → 最初に引いた日） */
+  function dexCount() { return Object.keys(S.collection).length; }
+  function mdLabel(date) { const [, m, d] = date.split('-').map(Number); return `${m}/${d}`; }
+
+  /* 今日の小さな行動（ミッション）にスタンプ */
+  function completeMission(date, source) {
+    if (S.sent.mission[date]) return false;
+    S.sent.mission[date] = new Date().toISOString();
+    save();
+    const day = S.days[date];
+    track(CFG.analytics.eventNames.missionChecked, { card_id: day ? day.cardId : null, source, hour_jst: hourJst() });
+    haptic([14, 40, 22]);
+    return true;
+  }
 
   /* =========================================================
    * ホーム
    * ========================================================= */
-  function openedDates() {
-    return Object.keys(S.days).filter((d) => S.days[d].openedAt).sort();
-  }
-  function dayCount() {
-    // 初回の結果を開いた日を1日目。同日の再訪では増やさない
-    const today = todayJst();
-    return openedDates().filter((d) => d <= today).length;
+  function openedDates() { return Object.keys(S.days).filter((d) => S.days[d].openedAt).sort(); }
+  function dayCount() { const today = todayJst(); return openedDates().filter((d) => d <= today).length; }
+
+  let countdownTimer = null;
+  function stopCountdown() { clearInterval(countdownTimer); countdownTimer = null; }
+  function startCountdown() {
+    stopCountdown();
+    const tick = () => {
+      const t = nowEff().getTime() + 9 * 3600000; // 日本時間
+      const left = 86400000 - (t % 86400000);
+      const h = Math.floor(left / 3600000), m = Math.floor((left % 3600000) / 60000), s = Math.floor((left % 60000) / 1000);
+      setText('countdown', `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`);
+    };
+    tick();
+    countdownTimer = setInterval(tick, 1000);
   }
 
   function renderHome() {
@@ -348,50 +316,69 @@
     if (day && day.openedAt) {
       const card = CARDS.byId(day.cardId);
       setText('greetingName', `${greeting()}、${GEN.callName(S.profile.name)}`);
-      const n = dayCount();
-      setText('dayCount', String(n));
-      const dots = bind('dayDots');
-      dots.innerHTML = '';
-      const total = Math.max(7, n);
-      for (let i = 1; i <= Math.min(total, 7); i++) {
-        const dot = document.createElement('i');
-        if (i <= n) dot.className = 'on';
-        if (i === n) dot.classList.add('today');
-        dots.appendChild(dot);
+      setText('dayCount', String(dayCount()));
+      // この7日間：カードを引いた日（丸）と、行動できた日（肉球スタンプ）
+      const box = bind('stamps');
+      box.innerHTML = '';
+      let drawn = 0, done = 0;
+      for (let i = 6; i >= 0; i--) {
+        const d = GEN.addDays(today, -i);
+        const el = document.createElement('i');
+        const isDrawn = !!(S.days[d] && S.days[d].openedAt), isDone = !!S.sent.mission[d];
+        if (isDrawn) { el.classList.add('drawn'); drawn++; }
+        if (isDone) { el.classList.add('done'); el.innerHTML = PAW; done++; }
+        if (i === 0) el.classList.add('today');
+        el.title = `${mdLabel(d)}${isDone ? '：スタンプ' : isDrawn ? '：カードを引いた日' : ''}`;
+        box.appendChild(el);
       }
+      box.setAttribute('aria-label', `この7日間：カードを引いた日 ${drawn}日、肉球スタンプ ${done}個`);
+      let streak = 0;
+      for (let d = today; S.days[d] && S.days[d].openedAt; d = GEN.addDays(d, -1)) streak++;
+      const st = bind('streak');
+      st.className = streak >= 2 ? 'streak' : '';
+      st.textContent = streak >= 2 ? `${streak}日連続` : '';
       bind('todayMini').innerHTML = CARDS.renderCardFace(card, { size: 'thumb' });
       setText('todayName', card.name);
       setText('todayKw', card.keywords.join('・'));
-      const chip = bind('todayAudioChip');
-      const listened = S.sent.audioCompleted[today];
-      chip.classList.toggle('done', !!listened);
-      chip.lastChild.textContent = listened ? '聴きました' : '音声を聴く';
-      setText('tomorrowLine', isNightNow() ? '明日のカードは、明日の朝に。今夜はゆっくり休んでくださいね。' : '明日のカードは、明日の朝に。');
+      setText('dexCountChip', `${dexCount()}/78`);
+      const ask = bind('nightAsk');
+      const missionDone = !!S.sent.mission[today];
+      ask.hidden = missionDone || !isNightNow() || nightAskDismissed === today;
+      setText('nightAskText', `今日の小さな行動「${shorten(day.action, 22)}」、できましたか？`);
+      startCountdown();
     } else {
-      // 2日目以降で、まだ今日を引いていない
       const n = openedDates().length;
       const lead = bind('homeLead');
       const meta = bind('homeMeta');
       if (S.profile) {
         lead.innerHTML = '';
         lead.append(`${greeting()}、${GEN.callName(S.profile.name)}。`, document.createElement('br'),
-          n ? `${n + 1}日目のカードが、届いています。` : '今日の一枚を、受け取りましょう。');
-        meta.innerHTML = '<span>質問はありません</span><span>すぐにカードへ</span>';
+          n ? `${n + 1}日目のカードが、山札で待っています。` : '今日の一枚を、受け取りましょう。');
+        meta.innerHTML = `<span>質問はありません</span><span>図鑑 ${dexCount()}/78枚</span>`;
       } else {
-        lead.innerHTML = '恋のことを少しだけ教えてください。<br>あなたのための一枚と、今日の言葉、<br>ガイド音声をお届けします。';
-        meta.innerHTML = '<span>質問6つ＋音声の設定</span><span>約3分</span>';
+        lead.innerHTML = '恋のことを少しだけ教えてください。<br>78枚の黒猫のカードから、<br>今日のあなたへの1枚をお届けします。';
+        meta.innerHTML = '<span>質問は6つ</span><span>約2分</span>';
       }
     }
   }
+  function shorten(s, n) { const a = Array.from(s); return a.length > n ? a.slice(0, n).join('') + '…' : s; }
 
-  $('#startBtn').addEventListener('click', () => {
-    if (!S.profile) go('onboarding');
-    else go('draw');
+  let nightAskDismissed = null;
+  $('#nightDone').addEventListener('click', () => {
+    if (completeMission(todayJst(), 'home_night')) toast('肉球スタンプを押しました。今日もよく頑張りましたね');
+    renderHome();
   });
+  $('#nightNotYet').addEventListener('click', () => {
+    nightAskDismissed = todayJst();
+    toast('大丈夫。思い出せただけで、明日の自分へのバトンになります');
+    renderHome();
+  });
+  $('#startBtn').addEventListener('click', () => { if (!S.profile) go('onboarding'); else go('draw'); });
   $('#continueBtn').addEventListener('click', () => go('paywall'));
 
+
   /* =========================================================
-   * オンボーディング（6問＋音声設定2項目）
+   * オンボーディング（6問）
    * ========================================================= */
   const EXAMPLES = {
     kataomoi: {
@@ -427,13 +414,12 @@
   };
 
   const STEPS = [
-    { key: 'name', type: 'text', q: 'なんとお呼びしたらいいですか？', help: 'ニックネームで大丈夫です。音声の最初に、一度だけこのお名前でお呼びします。', required: true },
+    { key: 'name', type: 'text', q: 'なんとお呼びしたらいいですか？', help: 'ニックネームで大丈夫です。結果画面で、このお名前でお呼びします。', required: true },
     { key: 'relationship', type: 'choice', q: '今の恋に、いちばん近いものは？', help: 'いちばん近いものを、一つ選んでください。', required: true },
     { key: 'wish', type: 'free', q: 'この恋で、いちばん願っていることは？', help: '思いつかなければ、スキップして大丈夫です。' },
     { key: 'situation', type: 'free', q: '今は、どんな状況ですか？', help: '分かる範囲で、ざっくりで大丈夫です。' },
     { key: 'worry', type: 'free', q: '今、いちばん心に引っかかっていることは？', help: '言葉にしにくければ、スキップして大丈夫です。' },
-    { key: 'idealDay', type: 'free', q: '願いが叶ったら、どんな一日を過ごしたいですか？', help: '想像するだけで、少し心がほどけるかもしれません。' },
-    { key: 'voice', type: 'voice', q: '最後に、ガイド音声の設定です', help: 'あとから右上のメニューで変えられます。' }
+    { key: 'idealDay', type: 'free', q: '願いが叶ったら、どんな一日を過ごしたいですか？', help: '想像するだけで、少し心がほどけるかもしれません。' }
   ];
 
   function draftVal(k) { return S.draft[k] == null ? '' : S.draft[k]; }
@@ -442,9 +428,9 @@
     const step = Math.min(S.draft.step || 0, STEPS.length - 1);
     const st = STEPS[step];
     const body = bind('obBody');
-    const isVoice = st.type === 'voice';
+    const isLast = step === STEPS.length - 1;
     bind('obBar').style.width = `${((step + 1) / STEPS.length) * 100}%`;
-    setText('obCount', isVoice ? '音声設定' : `${step + 1} / 6`);
+    setText('obCount', `${step + 1} / ${STEPS.length}`);
     $('#backBtn').hidden = false;
 
     body.innerHTML = '';
@@ -459,7 +445,7 @@
     const next = $('#obNext');
     const skip = $('#obSkip');
     skip.style.display = st.type === 'free' ? '' : 'none';
-    next.textContent = isVoice ? 'カードを引く' : '次へ';
+    next.textContent = isLast ? 'カードを引く' : '次へ';
 
     if (st.type === 'text') {
       const input = document.createElement('input');
@@ -479,7 +465,7 @@
         S.draft.name = input.value; save();
         meta.querySelector('.count').textContent = `${Array.from(input.value).length} / ${CFG.onboarding.nameMaxLength}`;
         const cn = GEN.callName(input.value);
-        meta.firstChild.textContent = cn ? `音声では「${cn}」とお呼びします` : '「〇〇さん」とお呼びします';
+        meta.firstChild.textContent = cn ? `「${cn}へ、今日の言葉」とお呼びします` : '「〇〇さん」とお呼びします';
         next.disabled = !input.value.trim();
       };
       input.addEventListener('input', upd);
@@ -528,34 +514,11 @@
       const upd = () => {
         S.draft[st.key] = ta.value; save();
         meta.querySelector('.count').textContent = `${Array.from(ta.value).length} / ${CFG.onboarding.freeTextMaxLength}`;
-        next.textContent = ta.value.trim() ? '次へ' : '書かずに次へ';
+        next.textContent = isLast ? (ta.value.trim() ? 'カードを引く' : '書かずにカードを引く') : (ta.value.trim() ? '次へ' : '書かずに次へ');
       };
       ta.addEventListener('input', upd);
       body.append(ta, meta, notice('お相手のお名前や連絡先は、書かなくて大丈夫です。書いた文章は、そのまま表示されることはありません。'));
       upd();
-      next.disabled = false;
-    }
-
-    if (isVoice) {
-      if (!S.draft.listenTime) S.draft.listenTime = CFG.onboarding.defaults.listenTime;
-      if (!S.draft.voiceTone) S.draft.voiceTone = CFG.onboarding.defaults.voiceTone;
-      save();
-      body.appendChild(segGroup('いつ聴きたいですか？', CFG.onboarding.listenTimes, 'listenTime', '「夜」を選んでも、その日のカードが届きます。音声は一日をふり返る言葉で始まります。'));
-      const toneGroup = segGroup('どんな声のトーンが心地よいですか？', CFG.onboarding.voiceTones, 'voiceTone', '');
-      body.appendChild(toneGroup);
-      const sb = document.createElement('button');
-      sb.type = 'button';
-      sb.className = 'btn btn-soft sample-btn';
-      sb.innerHTML = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.5 2.8v10.4L13 8z"/></svg>この声のトーンを試聴する';
-      sb.addEventListener('click', () => {
-        const ok = VOICE.sample(S.draft.voiceTone, S.draft.listenTime === 'night' ? 'こんばんは。今日のカードを、一緒にふり返りましょう。' : 'おはようございます。今日のカードを、一緒に受け取りましょう。');
-        if (!ok) toast('この端末では試聴できませんでした');
-      });
-      body.appendChild(sb);
-      const hint = document.createElement('p');
-      hint.className = 'seg-hint';
-      hint.textContent = '試聴・ガイド音声はデモ用の合成音声です。マナーモードでも音が出る場合があります。';
-      body.appendChild(hint);
       next.disabled = false;
     }
   }
@@ -602,7 +565,7 @@
     const st = STEPS[step];
     if (st.key === 'name' && !String(S.draft.name || '').trim()) return;
     if (st.key === 'relationship' && !S.draft.relationship) return;
-    if (st.type === 'voice') { completeOnboarding(); return; }
+    if (step >= STEPS.length - 1) { completeOnboarding(); return; }
     S.draft.step = step + 1;
     save();
     renderOnboarding();
@@ -626,8 +589,6 @@
       situation: clean(d.situation),
       worry: clean(d.worry),
       idealDay: clean(d.idealDay),
-      listenTime: d.listenTime || CFG.onboarding.defaults.listenTime,
-      voiceTone: d.voiceTone || CFG.onboarding.defaults.voiceTone,
       completedAt: new Date().toISOString()
     };
     save();
@@ -636,109 +597,476 @@
       const free = ['wish', 'situation', 'worry', 'idealDay'];
       S.sent.onboardingCompleted = true;
       track(CFG.analytics.eventNames.onboardingCompleted, {
-        items_total: 8,
+        items_total: 6,
         relationship: p.relationship,
         name_provided: !!p.name,
         wish_provided: !!p.wish,
         situation_provided: !!p.situation,
         worry_provided: !!p.worry,
         ideal_day_provided: !!p.idealDay,
-        skipped_count: free.filter((k) => !p[k]).length,
-        listen_time: p.listenTime,
-        voice_tone: p.voiceTone
+        skipped_count: free.filter((k) => !p[k]).length
       });
     }
-    VOICE.stopAll();
     go('draw', { replace: true });
   }
 
+
   /* =========================================================
    * カードを引く
+   *   1. 山札を長押しして願いを込める（リングが満ちる・星がのぼる・軽い振動）
+   *   2. シャッフル
+   *   3. 22枚が扇に広がる。左右になぞって回せる
+   *   4. 押したカードそのものが扇から抜き出され、中央へ運ばれてめくれる
+   * どのカードを押しても、その日のカードはサーバー側のシードで決まる（演出は本人の選択を尊重する形）
    * ========================================================= */
-  let drawState = { picked: false };
+  let D = null;
+  const RING_LEN = 741.4;
+
+  function cleanupDraw() {
+    if (!D) return;
+    D.dead = true;
+    cancelAnimationFrame(D.raf);
+    D.timers.forEach(clearTimeout);
+    $$('.flyer, .burst, .fly-mote').forEach((el) => el.remove());
+    D = null;
+  }
+  function later(fn, ms) { const t = setTimeout(fn, ms); if (D) D.timers.push(t); return t; }
+
   function renderDraw() {
+    cleanupDraw();
     const today = todayJst();
-    drawState = { picked: false };
-    const fan = bind('fan');
-    fan.classList.remove('is-picking');
-    fan.innerHTML = '';
+    D = { phase: 'hold', gen: ensureDaily(today), raf: 0, timers: [], prog: 0, holding: false, dead: false };
+    const stage = $('#stage');
+    stage.classList.remove('holding-on');
+    const deck = $('#deck');
+    deck.hidden = false;
+    deck.classList.remove('holding');
+    deck.style.opacity = '';
+    $('.ring', stage).style.display = '';
+    setRing(0);
+    $('#wishLine').style.opacity = '0';
+    const wheel = $('#wheel');
+    wheel.hidden = true;
+    wheel.innerHTML = '';
+    wheel.classList.remove('picking', 'dragging');
+    $('#swipeHint').hidden = true;
+    $('#skipRitual').hidden = false;
     bind('drawReveal').classList.remove('show');
     $('#toResultBtn').style.visibility = 'hidden';
-    setText('drawSub', '7枚のうち、どれでも大丈夫です');
+    fillBacks(stage);
     bind('drawTitle').innerHTML = isNightNow()
-      ? '今日をそっとふり返りながら、<br>心が向いた一枚を選んでください。'
-      : '深呼吸をひとつして、<br>心が向いた一枚を選んでください。';
+      ? '今日をふり返りながら、<br>山札にそっと触れてください。'
+      : '深呼吸をひとつして、<br>山札にそっと触れてください。';
+    setText('drawSub', '長押しして、恋の願いを込めましょう');
+  }
 
-    // 先に生成を始める（めくる演出と並行）。選定はサーバー側のシードで決まる
-    const gen = ensureDaily(today);
+  function setRing(p) { $('#ringFg').setAttribute('stroke-dashoffset', String(RING_LEN * (1 - p))); }
 
-    const N = 7;
+  /* ---- 1. 長押し ---- */
+  function startHold() {
+    if (!D || D.phase !== 'hold' || D.holding) return;
+    D.holding = true;
+    D.holdStart = performance.now() - D.prog * CFG.ritual.holdMs;
+    D.lastMote = 0;
+    D.half = D.prog >= 0.5;
+    $('#deck').classList.add('holding');
+    $('#stage').classList.add('holding-on');
+    setText('drawSub', 'その調子。願いが満ちていきます…');
+    const w = GEN.classifyWish(S.profile);
+    $('#wishLine').textContent = w ? `「${w.phrase}」` : `「${relLabel(S.profile.relationship)}の、今のわたし」`;
+    haptic(8);
+    cancelAnimationFrame(D.raf);
+    const tick = (now) => {
+      if (!D || !D.holding) return;
+      D.prog = Math.min(1, (now - D.holdStart) / CFG.ritual.holdMs);
+      setRing(D.prog);
+      $('#wishLine').style.opacity = String(Math.min(1, D.prog * 1.6));
+      if (now - D.lastMote > 85) { spawnMote(); D.lastMote = now; }
+      if (!D.half && D.prog >= 0.5) { D.half = true; haptic(10); setText('drawSub', 'あと少し。指はそのままで…'); }
+      if (D.prog >= 1) { finishHold(); return; }
+      D.raf = requestAnimationFrame(tick);
+    };
+    D.raf = requestAnimationFrame(tick);
+  }
+  function endHold() {
+    if (!D || !D.holding) return;
+    D.holding = false;
+    $('#deck').classList.remove('holding');
+    $('#stage').classList.remove('holding-on');
+    if (D.phase !== 'hold') return;
+    setText('drawSub', 'もう一度、長押ししてみてください');
+    // 指を離すと、リングがゆっくり戻る
+    cancelAnimationFrame(D.raf);
+    let last = performance.now();
+    const decay = (now) => {
+      if (!D || D.holding || D.phase !== 'hold') return;
+      D.prog = Math.max(0, D.prog - (now - last) / 900);
+      last = now;
+      setRing(D.prog);
+      $('#wishLine').style.opacity = String(Math.min(1, D.prog * 1.6));
+      if (D.prog > 0) D.raf = requestAnimationFrame(decay);
+    };
+    D.raf = requestAnimationFrame(decay);
+  }
+  function spawnMote() {
+    const stage = $('#stage');
+    const m = document.createElement('span');
+    m.className = 'mote';
+    const w = stage.clientWidth;
+    m.style.left = (w / 2 - 50 + Math.random() * 100) + 'px';
+    m.style.top = (150 + Math.random() * 40) + 'px';
+    m.style.setProperty('--dx', (Math.random() * 60 - 30).toFixed(0) + 'px');
+    m.style.animationDuration = (1.1 + Math.random() * 0.6).toFixed(2) + 's';
+    stage.appendChild(m);
+    setTimeout(() => m.remove(), 1800);
+  }
+  function finishHold() {
+    if (!D || D.phase !== 'hold') return;
+    D.holding = false;
+    D.phase = 'shuffle';
+    cancelAnimationFrame(D.raf);
+    setRing(1);
+    haptic([12, 40, 12]);
+    $('#deck').classList.remove('holding');
+    $('#stage').classList.remove('holding-on');
+    $('#skipRitual').hidden = true;
+    const r = $('#deck').getBoundingClientRect();
+    burstAt(r.left + r.width / 2, r.top + r.height / 2);
+    later(shuffle, RM ? 0 : 260);
+  }
+
+  const deckEl = $('#deck');
+  deckEl.addEventListener('pointerdown', (e) => { e.preventDefault(); try { deckEl.setPointerCapture(e.pointerId); } catch (x) { /* noop */ } startHold(); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => deckEl.addEventListener(t, endHold));
+  deckEl.addEventListener('contextmenu', (e) => e.preventDefault());
+  deckEl.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); startHold(); } });
+  deckEl.addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === ' ') endHold(); });
+  $('#skipRitual').addEventListener('click', () => { if (D && D.phase === 'hold') { D.prog = 1; finishHold(); } });
+
+  /* ---- 2. シャッフル ---- */
+  function shuffle() {
+    if (!D || D.dead) return;
+    const stage = $('#stage');
+    bind('drawTitle').textContent = 'カードをまぜています…';
+    setText('drawSub', '');
+    $('.ring', stage).style.display = 'none';
+    $('#deck').hidden = true;
+    $('#wishLine').style.opacity = '0';
+    const n = 6, els = [];
+    for (let i = 0; i < n; i++) {
+      const c = document.createElement('div');
+      c.className = 'shuffle-card';
+      c.innerHTML = CARDS.renderCardBack();
+      stage.appendChild(c);
+      els.push(c);
+    }
+    if (RM || !els[0].animate) { els.forEach((c) => c.remove()); showWheel(); return; }
+    const dur = 1250;
+    els.forEach((c, i) => {
+      const side = i % 2 ? 1 : -1, k = 1 + (i >> 1) * 0.35;
+      c.animate([
+        { transform: 'translate(0,0) rotate(0deg)' },
+        { transform: `translate(${side * 70 * k}px, ${-8 * i}px) rotate(${side * 12}deg)`, offset: 0.25 },
+        { transform: `translate(${-side * 20}px, ${4 * i}px) rotate(${-side * 4}deg)`, offset: 0.5 },
+        { transform: `translate(${side * 60 * k}px, ${-6 * i}px) rotate(${side * 10}deg)`, offset: 0.72 },
+        { transform: 'translate(0,0) rotate(0deg)' }
+      ], { duration: dur, delay: i * 30, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'forwards' });
+    });
+    haptic(6);
+    later(() => haptic(6), 520);
+    later(() => { els.forEach((c) => c.remove()); showWheel(); }, dur + 200);
+  }
+
+  /* ---- 3. 扇（なぞって回せる） ---- */
+  const W = { cards: [], offset: 0, spread: 0, R: 460, step: 7.2, cw: 92, ch: 138, cx: 0, cy: 0, hot: -1, drag: null, vel: 0 };
+
+  function showWheel() {
+    if (!D || D.dead) return;
+    D.phase = 'spread';
+    const stage = $('#stage'), wheel = $('#wheel');
+    wheel.hidden = false;
+    wheel.innerHTML = '';
+    const N = CFG.ritual.spreadCount;
+    const w = stage.clientWidth, h = stage.clientHeight;
+    W.R = Math.max(400, Math.min(560, w * 1.25));
+    W.cw = w < 350 ? 80 : 92;
+    W.ch = W.cw * 1.5;
+    W.cx = w / 2;
+    W.cy = 150 + W.R;
+    W.step = (W.cw * 0.62) / W.R * 180 / Math.PI;
+    W.offset = 0;
+    W.cards = [];
+    const backUrl = backDataUrl();
     for (let i = 0; i < N; i++) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'fan-card';
+      b.className = 'wcard';
+      b.setAttribute('role', 'option');
       b.setAttribute('aria-label', `${i + 1}枚目のカード`);
-      const off = i - (N - 1) / 2;
-      b.style.transform = `rotate(${off * 10}deg) translateY(${Math.abs(off) * 4}px)`;
-      b.innerHTML = `<div class="flip"><div class="side back">${CARDS.renderCardBack()}</div><div class="side front"></div></div>`;
-      b.style.opacity = '0';
-      fan.appendChild(b);
-      setTimeout(() => { b.style.opacity = '1'; }, 60 * i + 50);
-      b.addEventListener('click', () => pick(b, gen));
+      b.tabIndex = -1;
+      b.style.width = W.cw + 'px';
+      b.style.height = W.ch + 'px';
+      b.innerHTML = `<img class="card-svg" src="${backUrl}" alt="" width="${W.cw}" height="${W.ch}" draggable="false">`;
+      b.dataset.i = String(i);
+      wheel.appendChild(b);
+      W.cards.push({ el: b, base: (i - (N - 1) / 2) * W.step });
+    }
+    wheel.tabIndex = 0;
+    bind('drawTitle').innerHTML = '気になる1枚に、<br>そっと触れてください。';
+    setText('drawSub', '');
+    // 山から扇へ広がる
+    const t0 = performance.now(), dur = RM ? 1 : 900;
+    const grow = (now) => {
+      if (!D || D.dead) return;
+      const p = Math.min(1, (now - t0) / dur);
+      W.spread = 1 - Math.pow(1 - p, 3);
+      layoutWheel();
+      if (p < 1) D.raf = requestAnimationFrame(grow);
+      else { $('#swipeHint').hidden = false; haptic(5); }
+    };
+    D.raf = requestAnimationFrame(grow);
+  }
+
+  let backUrlCache = null;
+  function backDataUrl() {
+    if (!backUrlCache) backUrlCache = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(CARDS.renderCardBack().replace('<svg ', '<svg xmlns:xlink="http://www.w3.org/1999/xlink" '));
+    return backUrlCache;
+  }
+
+  function maxOffset() { return ((CFG.ritual.spreadCount - 1) / 2) * W.step - 6; }
+  function layoutWheel() {
+    let best = -1, bestAbs = 1e9;
+    W.cards.forEach((c, i) => {
+      const th = c.base * W.spread + W.offset;
+      const rad = th * Math.PI / 180;
+      const lift = W.spread >= 1 ? Math.max(0, 1 - Math.abs(th) / (W.step * 1.2)) * 16 : 0;
+      const x = W.cx + (W.R + lift) * Math.sin(rad) - W.cw / 2;
+      const y = W.cy - (W.R + lift) * Math.cos(rad) - W.ch / 2;
+      c.th = th;
+      c.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${th.toFixed(2)}deg)`;
+      c.el.style.zIndex = String(i + 1);
+      c.el.style.opacity = Math.abs(th) > 70 ? '0' : '1';
+      if (Math.abs(th) < bestAbs) { bestAbs = Math.abs(th); best = i; }
+    });
+    if (W.spread >= 1 && best !== W.hot) {
+      if (W.hot >= 0 && W.cards[W.hot]) { W.cards[W.hot].el.classList.remove('hot'); W.cards[W.hot].el.setAttribute('aria-selected', 'false'); }
+      W.hot = best;
+      W.cards[best].el.classList.add('hot');
+      W.cards[best].el.setAttribute('aria-selected', 'true');
+      $('#wheel').setAttribute('aria-activedescendant', '');
+    }
+  }
+  function clampOffset(o) {
+    const m = maxOffset();
+    if (o > m) return m + (o - m) * 0.25;
+    if (o < -m) return -m + (o + m) * 0.25;
+    return o;
+  }
+
+  const wheelEl = $('#wheel');
+  wheelEl.addEventListener('pointerdown', (e) => {
+    if (!D || D.phase !== 'spread' || W.spread < 1) return;
+    cancelAnimationFrame(D.raf);
+    W.drag = { x: e.clientX, y: e.clientY, off: W.offset, moved: 0, lastX: e.clientX, lastT: performance.now(), target: e.target.closest('.wcard'), id: e.pointerId };
+    W.vel = 0;
+  });
+  wheelEl.addEventListener('pointermove', (e) => {
+    if (!W.drag || e.pointerId !== W.drag.id) return;
+    const dx = e.clientX - W.drag.x;
+    W.drag.moved = Math.max(W.drag.moved, Math.abs(dx), Math.abs(e.clientY - W.drag.y));
+    if (W.drag.moved > 6) {
+      if (!wheelEl.classList.contains('dragging')) { wheelEl.classList.add('dragging'); try { wheelEl.setPointerCapture(e.pointerId); } catch (x) { /* noop */ } $('#swipeHint').hidden = true; }
+      const now = performance.now();
+      const degPerPx = 180 / (Math.PI * W.R);
+      W.offset = clampOffset(W.drag.off + dx * degPerPx);
+      W.vel = ((e.clientX - W.drag.lastX) * degPerPx) / Math.max(1, now - W.drag.lastT) * 16;
+      W.drag.lastX = e.clientX; W.drag.lastT = now;
+      layoutWheel();
+    }
+  });
+  function endDrag(e) {
+    if (!W.drag) return;
+    const d = W.drag;
+    W.drag = null;
+    wheelEl.classList.remove('dragging');
+    if (d.moved <= 6 && e.type === 'pointerup') {
+      const t = d.target || (e.target && e.target.closest && e.target.closest('.wcard'));
+      if (t) pickCard(t);
+      return;
+    }
+    // 慣性で少し回り、端では戻る
+    const glide = () => {
+      if (!D || D.dead || W.drag) return;
+      W.vel *= 0.92;
+      W.offset = clampOffset(W.offset + W.vel);
+      const m = maxOffset();
+      if (W.offset > m) W.offset -= (W.offset - m) * 0.2;
+      if (W.offset < -m) W.offset -= (W.offset + m) * 0.2;
+      layoutWheel();
+      if (Math.abs(W.vel) > 0.02 || W.offset > m + 0.1 || W.offset < -m - 0.1) D.raf = requestAnimationFrame(glide);
+    };
+    D.raf = requestAnimationFrame(glide);
+  }
+  wheelEl.addEventListener('pointerup', endDrag);
+  wheelEl.addEventListener('pointercancel', endDrag);
+  // キーボード：左右で回し、Enter で選ぶ
+  wheelEl.addEventListener('keydown', (e) => {
+    if (!D || D.phase !== 'spread' || W.spread < 1) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      W.offset = clampOffset(W.offset + (e.key === 'ArrowLeft' ? W.step : -W.step));
+      W.offset = Math.max(-maxOffset(), Math.min(maxOffset(), W.offset));
+      layoutWheel();
+    } else if ((e.key === 'Enter' || e.key === ' ') && W.hot >= 0) {
+      e.preventDefault();
+      pickCard(W.cards[W.hot].el);
+    }
+  });
+
+  /* ---- 4. 押したカードが抜き出され、中央でめくれる ---- */
+  async function pickCard(el) {
+    if (!D || D.phase !== 'spread') return;
+    D.phase = 'pick';
+    haptic(16);
+    const i = Number(el.dataset.i);
+    const c = W.cards[i];
+    const th = c.th;
+    const rect = el.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+    const w = W.cw, h = W.ch;
+    const stageRect = $('#stage').getBoundingClientRect();
+    const tx = stageRect.left + stageRect.width / 2, ty = stageRect.top + 168;
+    const scale = Math.min(1.75, 236 / h);
+    const rad = th * Math.PI / 180;
+    const nx = Math.sin(rad) * 54, ny = -Math.cos(rad) * 54;
+
+    const fly = document.createElement('div');
+    fly.className = 'flyer';
+    fly.style.width = w + 'px';
+    fly.style.height = h + 'px';
+    fly.innerHTML = `<div class="flip"><div class="side back"><img class="card-svg" src="${backDataUrl()}" alt="" width="${w}" height="${h}"></div><div class="side front"></div></div>`;
+    const T = (x, y, r, s) => `translate(${(x - w / 2).toFixed(1)}px, ${(y - h / 2).toFixed(1)}px) rotate(${r}deg) scale(${s})`;
+    fly.style.transform = T(cx, cy, th, 1);
+    document.body.appendChild(fly);
+    el.style.visibility = 'hidden';
+    $('#swipeHint').hidden = true;
+    $('#wheel').classList.add('picking');
+    // ほかのカードは静かに沈む
+    W.cards.forEach((o) => { if (o !== c) { o.el.style.opacity = '0'; o.el.style.transform += ' translateY(40px)'; } });
+    bind('drawTitle').innerHTML = '';
+    setText('drawSub', '');
+
+    const ease = 'cubic-bezier(.22,.8,.24,1)';
+    const fullMs = RM ? 1 : 1000;
+    if (fly.animate) {
+      fly.animate([
+        { transform: T(cx, cy, th, 1) },
+        { transform: T(cx + nx, cy + ny, th, 1.08), offset: 0.3 },
+        { transform: T(tx, ty, 0, scale) }
+      ], { duration: fullMs, easing: ease, fill: 'forwards' });
+    } else {
+      fly.style.transform = T(tx, ty, 0, scale);
+    }
+
+    const day = await D.gen;
+    if (!D || D.dead) return;
+    const card = CARDS.byId(day.cardId);
+    await Promise.race([Promise.all([CARDS.preload(card, 'full'), sleep(fullMs + 120)]), sleep(2600)]);
+    if (!D || D.dead) return;
+    $('.front', fly).innerHTML = CARDS.renderCardFace(card, { eager: true });
+    const flip = $('.flip', fly);
+    if (flip.animate && !RM) {
+      flip.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(180deg)' }], { duration: 820, easing: ease, fill: 'forwards' });
+      later(() => { burstAt(tx, ty); haptic([10, 30, 18]); }, 380);
+      later(() => reveal(day, card), 860);
+    } else {
+      flip.style.transform = 'rotateY(180deg)';
+      reveal(day, card);
     }
   }
 
-  async function pick(btn, gen) {
-    if (drawState.picked) return;
-    drawState.picked = true;
-    const fan = bind('fan');
-    fan.classList.add('is-picking');
-    btn.classList.add('is-picked');
-    btn.style.transform = 'translateY(-22px) scale(1.36)';
-    setText('drawSub', 'カードをめくっています…');
-    const day = await gen;
-    const card = CARDS.byId(day.cardId);
-    // 画像を読み込み終えてからめくる（めくった面が白く見えないように）。遅い回線でも最大2.5秒で進める
-    await Promise.race([Promise.all([CARDS.preload(card, 'full'), sleep(520)]), sleep(2500)]);
-    btn.querySelector('.front').innerHTML = CARDS.renderCardFace(card, { eager: true });
-    btn.classList.add('is-flipped');
-    await sleep(700);
+  function burstAt(x, y) {
+    if (RM) return;
+    const b = document.createElement('div');
+    b.className = 'burst';
+    b.style.left = x + 'px';
+    b.style.top = y + 'px';
+    document.body.appendChild(b);
+    setTimeout(() => b.remove(), 1300);
+    for (let k = 0; k < 14; k++) {
+      const m = document.createElement('span');
+      m.className = 'mote fly-mote';
+      m.style.position = 'fixed';
+      m.style.zIndex = '32';
+      m.style.left = x + 'px';
+      m.style.top = y + 'px';
+      const a = (k / 14) * Math.PI * 2;
+      m.animate([
+        { transform: 'translate(0,0) scale(.4)', opacity: 0 },
+        { opacity: 1, offset: 0.2 },
+        { transform: `translate(${Math.cos(a) * 140}px, ${Math.sin(a) * 140}px) scale(1) rotate(120deg)`, opacity: 0 }
+      ], { duration: 1000 + Math.random() * 300, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
+      m.style.animation = 'none';
+      document.body.appendChild(m);
+      setTimeout(() => m.remove(), 1400);
+    }
+  }
+
+  function reveal(day, card) {
+    if (!D || D.dead) return;
+    D.phase = 'revealed';
+    const today = todayJst();
+    const isNew = !S.collection[card.id];
+    if (!day.openedAt) {
+      day.openedAt = new Date().toISOString();
+      day.isNew = isNew;
+      if (isNew) S.collection[card.id] = today;
+      save();
+      track(CFG.analytics.eventNames.cardDrawn, { card_id: card.id, arcana: card.arcana, suit: card.suit || null, is_new: isNew, dex_count: dexCount() });
+    }
     setText('revealName', card.name);
+    bind('revealName').classList.toggle('long', Array.from(card.name).length > 6);
     setText('revealEn', card.en);
-    setText('drawSub', '');
+    bind('revealNew').hidden = !day.isNew;
+    if (day.isNew) {
+      const n = dexCount();
+      const ms = MILESTONES.find(([k]) => k === n);
+      setText('revealNew', ms && n > 1 ? `図鑑 ${ms[1]}達成！（${n}/78）` : `図鑑に新しく登録（${n}/78）`);
+    }
+    setText('revealTeaser', GEN.sentences(card.love)[0] || '');
     bind('drawReveal').classList.add('show');
     $('#toResultBtn').style.visibility = 'visible';
+    $('#toResultBtn').focus({ preventScroll: true });
   }
   $('#toResultBtn').addEventListener('click', () => go('result', { replace: true }));
 
+
   /* =========================================================
-   * 結果
+   * 結果：読む・ふれる・集める
    * ========================================================= */
   function renderResult() {
     const today = todayJst();
     const day = S.days[today];
     const card = CARDS.byId(day.cardId);
-    if (!day.openedAt) {
-      day.openedAt = new Date().toISOString();
-      save();
-    }
-    const mode = audioModeFor(S.profile);
+    const mode = textMode();
     setText('resultFor', `${GEN.callName(S.profile.name)}の今日のカード`);
     setText('resultDate', GEN.formatDateJa(today));
     bind('resultCard').innerHTML = CARDS.renderCardFace(card, { eager: true });
+    bind('resultNew').hidden = !day.isNew;
     setText('resultName', card.name);
     bind('resultName').classList.toggle('long', Array.from(card.name).length > 6);
     setText('resultEn', card.en);
     const kw = bind('resultKw');
     kw.innerHTML = '';
     card.keywords.forEach((k) => { const s = document.createElement('span'); s.textContent = k; kw.appendChild(s); });
+    setText('dexLine', `カード図鑑 ${dexCount()} / 78枚を見る`);
     setText('forYou', `${GEN.callName(S.profile.name)}へ、今日の言葉`);
     setText('interp', day.interpretation[mode] || day.interpretation.morning);
     setText('action', day.action + '。');
-    const ul = bind('affirm');
-    ul.innerHTML = '';
-    day.affirmations.forEach((a) => { const li = document.createElement('li'); li.textContent = a; ul.appendChild(li); });
-    setText('audioLen', fmtLen(day.estimatedSeconds[mode] || CFG.audio.targetSeconds));
+    renderAkariWord(card);
+    renderMission(false);
+    renderAffirm();
+    renderLucky();
     setText('cardSymbols', card.symbols);
     setText('cardMeaning', card.meaning);
 
@@ -750,8 +1078,7 @@
     row('恋愛の状況', `${relLabel(r.relationship)}（カードの選ばれやすさと、行動の提案に反映）`);
     row('気持ち', r.worry.from ? `「${r.worry.label}」として読み取り、最初の一文に反映` : `回答がなかったため、「${relLabel(r.relationship)}」から言葉を選びました`);
     row('願い', r.wish ? `「${r.wish.phrase}」として読み取り、行動の前置きに反映` : `回答がなかったため、「${relLabel(r.relationship)}」をもとにしています`);
-    row('呼び名', r.nameCalled ? '音声の冒頭で一度だけお呼びします' : '—');
-    row('音声', `${listenLabel(S.profile.listenTime)}・${toneLabel(S.profile.voiceTone)}`);
+    row('呼び名', r.nameCalled ? '「〇〇さんへ、今日の言葉」としてお呼びしています' : '—');
 
     const rules = bind('rulesList');
     rules.innerHTML = '';
@@ -763,23 +1090,145 @@
     item(c.interpretationLengthOk, `解釈文 ${c.interpretationChars}字（目安 200〜300字）`);
     item(c.affirmationCountOk, `アファメーション ${day.affirmations.length}文（目安 1〜3文）`);
     item(!c.avoidPhraseHits.length, c.avoidPhraseHits.length ? `避けたい言い回しを検出：${c.avoidPhraseHits.join('、')}` : '避けたい言い回し：検出なし');
-    item(true, `音声の長さ（推定）：朝 ${fmtTime(day.estimatedSeconds.morning * 1000)}／夜 ${fmtTime(day.estimatedSeconds.night * 1000)}`);
 
-    renderAkariWord(card);
     setText('svCardName', card.name);
     const sv = S.supervision[card.id] || {};
     $('#svReading').value = sv.reading || '';
     $('#svMessage').value = sv.message || '';
     $('#svSaved').textContent = sv.updatedAt ? '保存済み' : '';
+  }
 
-    // カードと文章を先に出し、音声はその場で準備
-    renderAudioStatus();
-    if (!day.audio || day.audio.status !== 'ready' || !audioReadyThisSession) {
-      ensureAudio(today).then((a) => { if (a && a.status === 'ready') audioReadyThisSession = true; });
+  /* ---- 今日のミッション ---- */
+  function renderMission(animate) {
+    const today = todayJst();
+    const done = !!S.sent.mission[today];
+    $('#mission').classList.toggle('done', done);
+    setText('missionLabel', done ? 'スタンプ済み！' : 'できたらスタンプ');
+    setText('missionLater', done ? 'よくできました。ホームの肉球スタンプに記録しました。' : isNightNow() ? '眠る前のひとときか、明日の朝でも大丈夫です。' : '夜、ホームでもう一度聞きますね。');
+    const st = $('#stamp');
+    if (!done) { st.classList.remove('on'); return; }
+    if (animate && !RM) { st.classList.remove('on'); void st.offsetWidth; }
+    st.classList.add('on');
+  }
+  $('#missionBtn').addEventListener('click', () => {
+    if (completeMission(todayJst(), 'result')) { renderMission(true); toast('肉球スタンプを押しました'); }
+    else toast('もうスタンプ済みです。えらい！');
+  });
+
+  /* ---- アファメーション：ふれて唱える ---- */
+  function renderAffirm() {
+    const today = todayJst();
+    const day = S.days[today];
+    const lit = S.sent.affirm[today] || [];
+    const ul = bind('affirm');
+    ul.innerHTML = '';
+    day.affirmations.forEach((a, i) => {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = a;
+      b.setAttribute('aria-pressed', String(lit.includes(i)));
+      b.addEventListener('click', () => lightAffirm(i, b));
+      li.appendChild(b);
+      ul.appendChild(li);
+    });
+    updateAffirmState(false);
+  }
+  function lightAffirm(i, b) {
+    const today = todayJst();
+    const lit = S.sent.affirm[today] || (S.sent.affirm[today] = []);
+    if (lit.includes(i)) { haptic(5); return; }
+    lit.push(i);
+    save();
+    b.setAttribute('aria-pressed', 'true');
+    haptic(10);
+    const r = b.getBoundingClientRect();
+    if (!RM) sparkleAt(r.left + 22, r.top + r.height / 2, 7);
+    updateAffirmState(true);
+  }
+  function updateAffirmState(justNow) {
+    const today = todayJst();
+    const day = S.days[today];
+    const n = (S.sent.affirm[today] || []).length, total = day.affirmations.length;
+    const all = n >= total;
+    setText('affirmHint', all ? '3つの言葉を、受け取りました' : `ひとつずつ触れて、心の中で唱えてみましょう（${n}/${total}）`);
+    bind('omamori').classList.toggle('show', all);
+    if (all && justNow && !S.sent.ritual[today]) {
+      S.sent.ritual[today] = true;
+      save();
+      track(CFG.analytics.eventNames.ritualCompleted, { card_id: day.cardId, affirmations: total });
+      haptic([12, 50, 12, 50, 20]);
+      const r = bind('omamori').getBoundingClientRect();
+      if (!RM) sparkleAt(r.left + r.width / 2, r.top + 20, 16);
     }
   }
-  let audioReadyThisSession = false;
+  function sparkleAt(x, y, n) {
+    for (let k = 0; k < n; k++) {
+      const m = document.createElement('span');
+      m.className = 'mote fly-mote';
+      m.style.position = 'fixed';
+      m.style.zIndex = '40';
+      m.style.left = x + 'px';
+      m.style.top = y + 'px';
+      m.style.animation = 'none';
+      const a = Math.random() * Math.PI * 2, d = 30 + Math.random() * 50;
+      document.body.appendChild(m);
+      if (m.animate) {
+        m.animate([
+          { transform: 'translate(0,0) scale(.3)', opacity: 0 },
+          { opacity: 1, offset: 0.25 },
+          { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d - 20}px) scale(1) rotate(90deg)`, opacity: 0 }
+        ], { duration: 800 + Math.random() * 300, easing: 'ease-out', fill: 'forwards' });
+      }
+      setTimeout(() => m.remove(), 1200);
+    }
+  }
 
+  /* ---- 今日のラッキー：めくりタイル ---- */
+  function renderLucky() {
+    const today = todayJst();
+    const day = S.days[today];
+    const L = day.lucky || GEN.pickLucky(CARDS.byId(day.cardId), GEN.seedFor(S.userId, today));
+    const open = S.sent.lucky[today] || [];
+    const box = bind('lucky');
+    box.innerHTML = '';
+    const tiles = [
+      { k: 'color', title: 'COLOR', sub: 'ラッキーカラー', body: `<span class="swatch" style="background:${L.colorHex}"></span><br>${L.color}` },
+      { k: 'item', title: 'ITEM', sub: 'ラッキーアイテム', body: L.item },
+      { k: 'time', title: 'TIME', sub: 'ラッキータイム', body: L.time }
+    ];
+    tiles.forEach((t, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tile' + (open.includes(i) ? ' on' : '');
+      b.setAttribute('aria-label', open.includes(i) ? `${t.sub}：${t.body.replace(/<[^>]+>/g, ' ')}` : `${t.sub}をめくる`);
+      b.innerHTML = `<div class="in"><div class="f"><div><b>${t.title}</b>${t.sub}</div></div><div class="b"><div><small>${t.sub}</small>${t.body}</div></div></div>`;
+      b.addEventListener('click', () => {
+        const list = S.sent.lucky[today] || (S.sent.lucky[today] = []);
+        if (list.includes(i)) return;
+        list.push(i);
+        save();
+        b.classList.add('on');
+        b.setAttribute('aria-label', `${t.sub}：${t.body.replace(/<[^>]+>/g, ' ')}`);
+        haptic(8);
+      });
+      box.appendChild(b);
+    });
+  }
+
+  /* ---- 拡大表示 ---- */
+  function openLightbox(card) {
+    bind('lightboxImg').innerHTML = CARDS.renderCardFace(card, { eager: true });
+    setText('lightboxCap', `${card.name}　${card.en}`);
+    $('#lightbox').classList.add('show');
+    $('#lightboxClose').focus();
+  }
+  function closeLightbox() { $('#lightbox').classList.remove('show'); }
+  $('#zoomBtn').addEventListener('click', () => { const d = S.days[todayJst()]; if (d) openLightbox(CARDS.byId(d.cardId)); });
+  $('#lightbox').addEventListener('click', (e) => { if (e.target.closest('img') === null || e.target.id === 'lightboxClose') closeLightbox(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLightbox(); });
+
+  /* ---- 朱里さんのひと言（監修メモ） ---- */
   function renderAkariWord(card) {
     const msg = ((S.supervision[card.id] || {}).message || '').trim();
     const box = bind('akariWord');
@@ -787,25 +1236,17 @@
     setText('akariWordText', msg || 'ここに、朱里さんご本人のひと言が入ります（監修後）。');
     bind('akariWordSign').hidden = !msg;
   }
-
   let svTimer = null;
   function saveSupervision() {
     const day = S.days[todayJst()];
     if (!day) return;
     const card = CARDS.byId(day.cardId);
-    S.supervision[card.id] = {
-      reading: $('#svReading').value.trim(),
-      message: $('#svMessage').value.trim(),
-      updatedAt: new Date().toISOString()
-    };
+    S.supervision[card.id] = { reading: $('#svReading').value.trim(), message: $('#svMessage').value.trim(), updatedAt: new Date().toISOString() };
     save();
     renderAkariWord(card);
-    $('#svSaved').textContent = '保存しました。結果画面と音声の最後に反映されます';
+    $('#svSaved').textContent = '保存しました。結果画面とシェア画像に反映されます';
   }
-  ['#svReading', '#svMessage'].forEach((sel) => $(sel).addEventListener('input', () => {
-    clearTimeout(svTimer);
-    svTimer = setTimeout(saveSupervision, 400);
-  }));
+  ['#svReading', '#svMessage'].forEach((sel) => $(sel).addEventListener('input', () => { clearTimeout(svTimer); svTimer = setTimeout(saveSupervision, 400); }));
   $('#svExport').addEventListener('click', () => {
     const ids = Object.keys(S.supervision).filter((id) => S.supervision[id].reading || S.supervision[id].message);
     if (!ids.length) { toast('まだ記録がありません'); return; }
@@ -821,181 +1262,186 @@
       lines.push('');
     });
     const md = lines.join('\n');
-    (navigator.clipboard ? navigator.clipboard.writeText(md) : Promise.reject()).then(
-      () => toast('Markdown をコピーしました'),
-      () => { window.prompt('コピーしてください', md); }
-    );
+    (navigator.clipboard ? navigator.clipboard.writeText(md) : Promise.reject()).then(() => toast('Markdown をコピーしました'), () => { window.prompt('コピーしてください', md); });
   });
 
-  function renderAudioStatus() {
-    const day = S.days[todayJst()];
-    const st = bind('audioStatus');
-    if (!st || !day) return;
-    const a = day.audio || { status: 'pending' };
-    const toAudio = $('#toAudioBtn');
-    const retry = $('#retryAudioBtn');
-    const capOnly = $('#captionsOnlyBtn');
-    st.className = 'status';
-    if (a.status === 'pending') {
-      st.innerHTML = '<span class="spinner"></span>音声を準備中…　先に言葉を読んでいてくださいね';
-      toAudio.disabled = true; retry.style.display = 'none'; capOnly.style.display = 'none';
-    } else if (a.status === 'ready') {
-      st.classList.add('ok');
-      st.textContent = S.sent.audioCompleted[todayJst()] ? '最後まで聴きました。何度でも聴けます' : '音声の準備ができました';
-      toAudio.disabled = false; retry.style.display = 'none'; capOnly.style.display = 'none';
-    } else {
-      st.classList.add('err');
-      const why = { 'no-japanese-voice': 'この端末に日本語の音声が見つかりませんでした', 'no-voices': '音声を読み込めませんでした', unsupported: 'このブラウザは音声の再生に対応していません', forced: '音声の準備に失敗しました（テスト）' }[a.reason] || '音声の準備に失敗しました';
-      st.textContent = why + '。カードと言葉はそのままです。';
-      toAudio.disabled = true; retry.style.display = ''; capOnly.style.display = '';
-    }
+  /* ---- シェア画像（ストーリーズ用 1080×1920） ---- */
+  function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+  function wrapLines(ctx, text, maxW) {
+    const out = [];
+    let line = '';
+    Array.from(text).forEach((ch) => {
+      if (ctx.measureText(line + ch).width > maxW && line) {
+        // 句読点は行頭に来ないよう前の行にぶら下げる
+        if ('、。」』）！？'.includes(ch)) { line += ch; out.push(line); line = ''; return; }
+        out.push(line); line = ch;
+      } else line += ch;
+    });
+    if (line) out.push(line);
+    return out;
   }
-  $('#toAudioBtn').addEventListener('click', () => { audioCaptionsOnly = false; go('audio'); });
-  $('#retryAudioBtn').addEventListener('click', () => {
-    ensureAudio(todayJst()).then((a) => { if (a && a.status === 'ready') { audioReadyThisSession = true; toast('音声の準備ができました'); } });
-  });
-  $('#captionsOnlyBtn').addEventListener('click', () => { audioCaptionsOnly = true; go('audio'); });
-
-  /* =========================================================
-   * ガイド音声
-   * ========================================================= */
-  let player = null;
-  let audioMode = 'morning';
-  let audioCaptionsOnly = false;
-  let captionsOn = true;
-
-  function renderAudio() {
+  async function makeShareImage() {
     const today = todayJst();
     const day = S.days[today];
     const card = CARDS.byId(day.cardId);
-    audioMode = audioModeFor(S.profile);
-    bind('audioMini').innerHTML = CARDS.renderCardFace(card, { size: 'thumb' });
-    setText('audioDate', `${GEN.formatDateJa(today)}のカード`);
-    setText('audioName', card.name);
-    $('#audioDone').classList.remove('show');
-    const canTts = day.audio && day.audio.status === 'ready' && !audioCaptionsOnly;
-    setText('ttsLabel', canTts ? `デモ用の合成音声（${toneLabel(day.tone)}）` : '字幕モード（音声なし）');
-    $$('.mode-switch button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === audioMode)));
-    setupPlayer();
-    // 再読み込み後にホームから直接来た場合も、声の選択だけ済ませておく
-    if (canTts && !audioReadyThisSession) {
-      VOICE.prepare({}).then((r) => { if (r.ok) audioReadyThisSession = true; });
-    }
+    try { await document.fonts.ready; } catch (e) { /* noop */ }
+    const cv = document.createElement('canvas');
+    cv.width = 1080; cv.height = 1920;
+    const x = cv.getContext('2d');
+    const g = x.createLinearGradient(0, 0, 0, 1920);
+    g.addColorStop(0, '#E8DDF3'); g.addColorStop(0.55, '#F7F1F8'); g.addColorStop(1, '#FBF7EF');
+    x.fillStyle = g; x.fillRect(0, 0, 1080, 1920);
+    const rnd = GEN.mulberry32(GEN.hash32(today));
+    x.fillStyle = 'rgba(201,162,78,.55)';
+    for (let i = 0; i < 40; i++) { const sx = rnd() * 1080, sy = rnd() * 1920, r = 1 + rnd() * 3; x.beginPath(); x.arc(sx, sy, r, 0, Math.PI * 2); x.fill(); }
+    const serif = "'Shippori Mincho','Hiragino Mincho ProN','Yu Mincho',serif";
+    x.textAlign = 'center';
+    x.fillStyle = '#3D3350';
+    x.font = `600 60px ${serif}`;
+    x.fillText('朱 里', 540, 150);
+    x.fillStyle = '#D0563E'; x.beginPath(); x.arc(598, 104, 7, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#6F6584';
+    x.font = `500 30px ${serif}`;
+    x.fillText(`今日のカード ｜ ${GEN.formatDateJa(today)}`, 540, 210);
+    const img = await loadImg(CARDS.imageUrl(card, 'full'));
+    const cw = 660, chh = 990, cx = 210, cy = 280;
+    x.save();
+    x.shadowColor = 'rgba(40,30,60,.35)'; x.shadowBlur = 50; x.shadowOffsetY = 24;
+    x.fillStyle = '#F3EAD7'; x.fillRect(cx, cy, cw, chh);
+    x.restore();
+    x.drawImage(img, cx, cy, cw, chh);
+    x.fillStyle = '#3D3350';
+    x.font = `600 ${Array.from(card.name).length > 6 ? 60 : 72}px ${serif}`;
+    x.fillText(card.name, 540, 1370);
+    x.fillStyle = '#86682F';
+    x.font = "500 28px 'Cormorant Garamond','Times New Roman',serif";
+    x.fillText(card.en.split('').join(String.fromCharCode(8202)), 540, 1420);
+    x.fillStyle = '#6A4F8F';
+    x.font = "500 30px 'Zen Maru Gothic','Hiragino Sans',sans-serif";
+    x.fillText(card.keywords.join('　・　'), 540, 1478);
+    x.strokeStyle = 'rgba(183,151,90,.7)'; x.lineWidth = 2;
+    x.beginPath(); x.moveTo(340, 1512); x.lineTo(500, 1512); x.moveTo(580, 1512); x.lineTo(740, 1512); x.stroke();
+    x.fillStyle = '#C9A24E'; x.beginPath(); x.moveTo(540, 1500); x.lineTo(548, 1512); x.lineTo(540, 1524); x.lineTo(532, 1512); x.closePath(); x.fill();
+    const msg = ((S.supervision[card.id] || {}).message || '').trim();
+    const quote = msg || day.affirmations[0];
+    x.fillStyle = '#3D3350';
+    x.font = `500 42px ${serif}`;
+    const lines = wrapLines(x, quote, 860).slice(0, 4);
+    lines.forEach((l, i) => x.fillText(l, 540, 1600 + i * 66));
+    if (msg) { x.fillStyle = '#6F6584'; x.font = `500 30px ${serif}`; x.fillText('— 朱里', 540, 1600 + lines.length * 66 + 20); }
+    x.fillStyle = '#6F6584';
+    x.font = "500 28px 'Zen Maru Gothic','Hiragino Sans',sans-serif";
+    x.fillText('#今日のカード　#朱里　#黒猫タロット', 540, 1840);
+    return new Promise((res) => cv.toBlob((b) => res(b), 'image/png'));
   }
+  let shareUrl = null;
+  $('#shareBtn').addEventListener('click', async () => {
+    const btn = $('#shareBtn');
+    btn.disabled = true;
+    const today = todayJst();
+    const day = S.days[today];
+    try {
+      const blob = await makeShareImage();
+      if (shareUrl) URL.revokeObjectURL(shareUrl);
+      shareUrl = URL.createObjectURL(blob);
+      const file = new File([blob], `kyou-no-card-${today}.png`, { type: 'image/png' });
+      const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+      if (!S.sent.share[today]) { S.sent.share[today] = true; save(); track(CFG.analytics.eventNames.shareTapped, { card_id: day.cardId, can_share_files: canShare }); }
+      openSheet(`<h2 id="sheetTitle">今日のカードの画像</h2>
+        <img class="share-preview" src="${shareUrl}" alt="今日のカードのシェア画像">
+        ${canShare ? '<button class="btn btn-primary" id="doShare" type="button">シェアする</button>' : ''}
+        <a class="btn btn-soft" id="doSave" href="${shareUrl}" download="kyou-no-card-${today}.png">画像を保存</a>
+        <p class="small muted center" style="margin:8px 0 0">保存できないときは、画像を長押しして保存してください。</p>
+        <button class="btn btn-ghost" id="shareClose" type="button">閉じる</button>`, (root) => {
+        $('#shareClose', root).addEventListener('click', closeSheet);
+        const s = $('#doShare', root);
+        if (s) s.addEventListener('click', () => { navigator.share({ files: [file], title: '今日のカード' }).catch(() => {}); });
+      });
+    } catch (e) {
+      toast('画像を作れませんでした。もう一度お試しください');
+    }
+    btn.disabled = false;
+  });
 
-  function setupPlayer() {
-    teardownPlayer();
-    const day = S.days[todayJst()];
-    const canTts = day.audio && day.audio.status === 'ready' && !audioCaptionsOnly;
-    const caption = $('#caption');
-    caption.className = 'caption idle';
-    caption.innerHTML = audioMode === 'night'
-      ? '再生ボタンを押すと、夜のガイド音声が始まります。<br>一日をふり返りながら、楽な姿勢で。'
-      : '再生ボタンを押すと、ガイド音声が始まります。<br>イヤホンがあると、より心地よく聴けます。';
-    $('#progressBar').style.width = '0%';
-    $('#timeNow').textContent = '0:00';
-    $('#timeTotal').textContent = '約' + fmtTime((day.estimatedSeconds[audioMode] || CFG.audio.targetSeconds) * 1000);
-    setPlayIcon(false);
-    $('#audioWrap').classList.remove('is-playing');
-    $$('.mode-switch button').forEach((b) => { b.disabled = false; });
-
-    player = VOICE.create({
-      segments: withAkariWord(day.scripts[audioMode], day),
-      tone: day.tone,
-      mode: canTts ? 'tts' : 'captions',
-      targetSeconds: CFG.audio.targetSeconds,
-      onState: (s) => {
-        setPlayIcon(s === 'playing');
-        $('#audioWrap').classList.toggle('is-playing', s === 'playing');
-        // 再生中は朝／夜の切り替えを止める
-        $$('.mode-switch button').forEach((b) => { b.disabled = s === 'playing' || s === 'paused'; });
-        if (s === 'paused') { caption.classList.add('dim'); }
-      },
-      onCaption: ({ text }) => {
-        caption.className = 'caption';
-        caption.textContent = text;
-      },
-      onProgress: ({ elapsedMs, totalMs, ratio }) => {
-        $('#progressBar').style.width = `${(ratio * 100).toFixed(1)}%`;
-        $('#progressWrap').setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
-        $('#progressWrap').setAttribute('aria-valuetext', `${fmtTime(elapsedMs)} 経過`);
-        $('#timeNow').textContent = fmtTime(elapsedMs);
-        $('#timeTotal').textContent = (player && player.state === 'ended' ? '' : '約') + fmtTime(totalMs);
-      },
-      onComplete: ({ elapsedSeconds, mode }) => {
-        caption.className = 'caption idle';
-        caption.textContent = '';
-        $('#audioDone').classList.add('show');
-        const today = todayJst();
-        const d = S.days[today];
-        d.audioCompletedAt = d.audioCompletedAt || new Date().toISOString();
-        // 自然に最後まで再生したときだけ。同じ日は1回だけ送る
-        if (!S.sent.audioCompleted[today]) {
-          S.sent.audioCompleted[today] = true;
-          save();
-          track(CFG.analytics.eventNames.audioCompleted, {
-            card_id: d.cardId,
-            audio_mode: audioMode,
-            voice_tone: d.tone,
-            playback: mode,
-            elapsed_seconds: elapsedSeconds,
-            estimated_seconds: d.estimatedSeconds[audioMode]
-          });
-        } else {
-          save();
-        }
+  /* =========================================================
+   * 図鑑
+   * ========================================================= */
+  let dexFilter = 'all';
+  const DEX_FILTERS = [['all', 'すべて'], ['major', '大アルカナ'], ['wands', 'ワンド'], ['cups', 'カップ'], ['swords', 'ソード'], ['pentacles', 'ペンタクル']];
+  const MILESTONES = [[1, 'はじめての1枚'], [7, '7枚'], [22, '22枚'], [39, '半分（39枚）'], [78, 'コンプリート']];
+  function renderCollection() {
+    const n = dexCount();
+    setText('dexCount', String(n));
+    bind('dexBar').style.width = `${(n / 78) * 100}%`;
+    const badges = bind('badges');
+    badges.innerHTML = '';
+    MILESTONES.forEach(([k, label]) => { const s = document.createElement('span'); s.textContent = label; if (n >= k) s.className = 'got'; s.title = n >= k ? '達成' : `あと${k - n}枚`; badges.appendChild(s); });
+    const f = bind('dexFilters');
+    f.innerHTML = '';
+    DEX_FILTERS.forEach(([id, label]) => {
+      const list = dexList(id);
+      const got = list.filter((c) => S.collection[c.id]).length;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = id === 'all' ? label : `${label} ${got}/${list.length}`;
+      b.setAttribute('aria-pressed', String(id === dexFilter));
+      b.addEventListener('click', () => { dexFilter = id; renderCollection(); });
+      f.appendChild(b);
+    });
+    const recent = Object.keys(S.collection).sort((a, b) => (S.collection[b] > S.collection[a] ? 1 : S.collection[b] < S.collection[a] ? -1 : 0)).slice(0, 8);
+    bind('recentWrap').hidden = !recent.length;
+    const rr = bind('recent');
+    rr.innerHTML = '';
+    recent.forEach((id) => {
+      const c = CARDS.byId(id);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('aria-label', `${c.name}（${mdLabel(S.collection[id])}）`);
+      b.innerHTML = `${CARDS.renderCardFace(c, { size: 'thumb' })}${mdLabel(S.collection[id])}`;
+      b.addEventListener('click', () => openDexCard(c, S.collection[id]));
+      rr.appendChild(b);
+    });
+    const grid = bind('dex');
+    grid.innerHTML = '';
+    const back = backDataUrl();
+    dexList(dexFilter).forEach((c) => {
+      const date = S.collection[c.id];
+      if (date) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('aria-label', `${c.name}（${mdLabel(date)}に引いたカード）`);
+        b.innerHTML = `<div class="slot">${CARDS.renderCardFace(c, { size: 'thumb' })}</div><div class="cap"><b></b>${mdLabel(date)}</div>`;
+        $('.cap b', b).textContent = c.name;
+        b.addEventListener('click', () => openDexCard(c, date));
+        grid.appendChild(b);
+      } else {
+        const d = document.createElement('div');
+        d.setAttribute('role', 'img');
+        d.setAttribute('aria-label', 'まだ引いていないカード');
+        d.innerHTML = `<div class="slot locked"><img class="card-svg" src="${back}" alt="" width="200" height="300"></div><div class="cap"><b>？？？</b>&nbsp;</div>`;
+        grid.appendChild(d);
       }
     });
   }
-
-  function withAkariWord(segments, day) {
-    const msg = ((S.supervision[day.cardId] || {}).message || '').trim();
-    if (!msg) return segments;
-    const out = segments.slice(0, -1).concat(
-      { text: '朱里さんからの、ひと言です。', pause: 900, flex: false },
-      { text: /[。！？]$/.test(msg) ? msg : msg + '。', pause: 1800, flex: true },
-      segments[segments.length - 1]
-    );
-    return GEN.fitScript(out, day.tone, CFG.audio.targetSeconds);
+  function dexList(id) {
+    if (id === 'all') return CARDS.CARDS;
+    if (id === 'major') return CARDS.MAJOR;
+    return CARDS.CARDS.filter((c) => c.suit === id);
   }
-
-  function teardownPlayer() {
-    if (player) { player.destroy(); player = null; }
-    VOICE.stopAll();
+  function openDexCard(c, date) {
+    openSheet(`<h2 id="sheetTitle"></h2>
+      <div style="width:56%;margin:0 auto 10px">${CARDS.renderCardFace(c, { size: 'full' })}</div>
+      <p class="small muted center" style="margin:0" id="dexWhen"></p>
+      <p style="margin:10px 0 0;font-size:14px" id="dexLove"></p>
+      <p class="small muted" style="margin:8px 0 0" id="dexMeaning"></p>
+      <button class="btn btn-ghost" id="dexClose" type="button">閉じる</button>`, (root) => {
+      $('#sheetTitle', root).textContent = c.name;
+      $('#dexWhen', root).textContent = `${GEN.formatDateJa(date)}に引いたカード`;
+      $('#dexLove', root).textContent = c.love;
+      $('#dexMeaning', root).textContent = `一般的な意味：${c.meaning}`;
+      $('#dexClose', root).addEventListener('click', closeSheet);
+    });
   }
-
-  function setPlayIcon(playing) {
-    $('#playIcon').innerHTML = playing ? '<path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/>' : '<path d="M8 5.5v13L18.5 12z"/>';
-    $('#playBtn').setAttribute('aria-label', playing ? '一時停止' : '再生');
-  }
-
-  $('#playBtn').addEventListener('click', () => {
-    if (!player) return;
-    if (player.state === 'playing') player.pause();
-    else { $('#caption').classList.remove('dim'); $('#audioDone').classList.remove('show'); player.play(); }
-  });
-  $('#restartBtn').addEventListener('click', () => {
-    if (!player) return;
-    $('#audioDone').classList.remove('show');
-    player.restart();
-  });
-  $('#captionToggle').addEventListener('click', (e) => {
-    captionsOn = !captionsOn;
-    e.currentTarget.setAttribute('aria-pressed', String(captionsOn));
-    $('#captionBox').classList.toggle('hidden-captions', !captionsOn);
-  });
-  $$('.mode-switch button').forEach((b) => b.addEventListener('click', () => {
-    if (b.disabled || audioMode === b.dataset.mode) return;
-    audioMode = b.dataset.mode;
-    $$('.mode-switch button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    $('#audioDone').classList.remove('show');
-    setupPlayer();
-  }));
-  // 画面ロックやアプリ切り替えで止まるので、状態を合わせて一時停止にする
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && player && player.state === 'playing') player.pause();
-  });
-  window.addEventListener('pagehide', () => { if (player) player.pause(); });
 
   /* =========================================================
    * ペイウォール
@@ -1004,8 +1450,7 @@
   function renderPaywall() {
     fillBacks(document);
     const day = S.days[todayJst()];
-    const face = $('[data-pw-face]');
-    face.innerHTML = CARDS.renderCardFace(CARDS.byId(day.cardId));
+    $('[data-pw-face]').innerHTML = CARDS.renderCardFace(CARDS.byId(day.cardId), { size: 'thumb' });
     const tapped = S.sent.paywallPlanTapped;
     $('#pwThanks').classList.toggle('show', !!tapped);
     $('#planBtn').style.display = tapped ? 'none' : '';
@@ -1017,11 +1462,14 @@
     if (!S.sent.paywallPlanTapped) {
       S.sent.paywallPlanTapped = true;
       save();
+      const today = todayJst();
       track(CFG.analytics.eventNames.paywallPlanTapped, {
         plan: 'monthly_1200_trial_7d',
         source: 'home_continue',
         day_count: dayCount(),
-        audio_completed_today: !!S.sent.audioCompleted[todayJst()]
+        dex_count: dexCount(),
+        mission_done_today: !!S.sent.mission[today],
+        ritual_done_today: !!S.sent.ritual[today]
       });
     }
     $('#planBtn').style.display = 'none';
@@ -1052,70 +1500,32 @@
       ${p ? `
       <div class="row"><span>呼び名</span><span class="muted" id="sName"></span></div>
       <div class="row"><span>恋の状況</span><span class="muted">${relLabel(p.relationship)}</span></div>
-      <div id="sVoice"></div>` : '<p class="small muted">まだ質問に答えていません。</p>'}
+      <div class="row"><span>カード図鑑</span><span class="muted">${dexCount()} / 78枚</span></div>` : '<p class="small muted">まだ質問に答えていません。</p>'}
       <div style="margin-top:18px">
+        ${p ? '<button class="btn btn-soft" id="sDex">カード図鑑を見る</button>' : ''}
         <button class="btn btn-soft" id="sAbout">この体験版について</button>
         <button class="btn btn-ghost" id="sReset" style="color:var(--warn)">入力内容をすべて消す</button>
         <button class="btn btn-ghost" id="sClose">閉じる</button>
       </div>`, (root) => {
       if (p) {
         $('#sName', root).textContent = GEN.callName(p.name);
-        const holder = $('#sVoice', root);
-        S.draft.listenTime = p.listenTime; S.draft.voiceTone = p.voiceTone;
-        holder.appendChild(segGroup('いつ聴きたいですか？', CFG.onboarding.listenTimes, 'listenTime', ''));
-        holder.appendChild(segGroup('声のトーン', CFG.onboarding.voiceTones, 'voiceTone', ''));
-        holder.style.marginTop = '14px';
-        // 端末の日本語音声が複数あるときは、声そのものも選べるように
-        const voices = VOICE.supported ? VOICE.listJaVoices() : [];
-        if (voices.length > 1) {
-          const wrap = document.createElement('div');
-          wrap.className = 'seg-group';
-          wrap.innerHTML = '<label class="seg-label" for="sVoiceName">声の種類（この端末）</label>';
-          const sel = document.createElement('select');
-          sel.id = 'sVoiceName';
-          sel.className = 'field';
-          const auto = document.createElement('option');
-          auto.value = ''; auto.textContent = 'おまかせ';
-          sel.appendChild(auto);
-          voices.forEach((v) => { const o = document.createElement('option'); o.value = v.name; o.textContent = v.name; sel.appendChild(o); });
-          sel.value = p.voiceName || '';
-          const tryBtn = document.createElement('button');
-          tryBtn.type = 'button'; tryBtn.className = 'btn btn-soft sample-btn'; tryBtn.textContent = 'この声で試聴する';
-          sel.addEventListener('change', () => {
-            S.profile.voiceName = sel.value; save();
-            VOICE.setPreferred(sel.value);
-          });
-          tryBtn.addEventListener('click', () => { VOICE.setPreferred(sel.value); VOICE.sample(S.profile.voiceTone); });
-          wrap.append(sel, tryBtn);
-          holder.appendChild(wrap);
-        }
-        holder.addEventListener('click', () => {
-          setTimeout(() => {
-            const changedTone = S.draft.voiceTone !== S.profile.voiceTone;
-            S.profile.listenTime = S.draft.listenTime;
-            S.profile.voiceTone = S.draft.voiceTone;
-            save();
-            if (changedTone) rebuildScripts(todayJst());
-            if (current === 'audio') renderAudio();
-            if (current === 'result') renderResult();
-          }, 0);
-        });
+        $('#sDex', root).addEventListener('click', () => { closeSheet(); go('collection'); });
       }
       $('#sClose', root).addEventListener('click', closeSheet);
       $('#sAbout', root).addEventListener('click', () => openSheet(`
         <h2 id="sheetTitle">この体験版について</h2>
         <p class="small">朱里さんのフォロワーが、朝にスマホで恋愛のカードを1枚引き、その日の自分に向けた言葉を受け取る体験を確かめるためのデモです。</p>
         <ul class="small" style="padding-left:1.2em">
-          <li>カードの解釈・音声の文言は監修前の仮のものです。</li>
-          <li>ガイド音声は端末の合成音声で読み上げています。</li>
+          <li>カードの解釈の文言は監修前の仮のものです。</li>
           <li>カードは78枚（大アルカナ22枚・小アルカナ56枚）の黒猫のデッキです。タロットの名称・象徴・一般的な意味をもとに読んでいます。</li>
+          <li>「今日のラッキー」は遊びの要素です。</li>
           <li>占いの結果は、相手の気持ちや未来を言い当てたり、保証したりするものではありません。</li>
           <li>入力内容はこの端末の中だけに保存されます。お申し込みや請求は発生しません。</li>
         </ul>
         <button class="btn btn-soft" id="sBack">戻る</button>`, (r2) => { $('#sBack', r2).addEventListener('click', () => $('#menuBtn').click()); }));
       $('#sReset', root).addEventListener('click', () => {
         if (!confirm('入力内容とカードの記録を、この端末からすべて消します。よろしいですか？')) return;
-        teardownPlayer();
+        cleanupDraw();
         try { localStorage.removeItem(STORE_KEY); } catch (e) { /* noop */ }
         S = freshState(); save();
         closeSheet();
@@ -1124,6 +1534,7 @@
       });
     });
   });
+
 
   /* =========================================================
    * デバッグ／受け入れ確認パネル（?debug=1 またはロゴを5回タップ）
@@ -1158,13 +1569,14 @@
       <div class="debug">
         <div>user_id：<code>${S.userId}</code></div>
         <div>今日（日本時間）：<code>${today}</code>（日付ずらし ${S.debug.dayOffset || 0} 日）・時刻 ${hourJst()}時</div>
-        <div>今日のカード：<code>${day ? day.cardId : '—'}</code>・音声：<code>${day && day.audio ? day.audio.status : '—'}</code>・日数：<code>${dayCount()}</code></div>
-        <div>日本語音声：<code>${VOICE.supported ? VOICE.listJaVoices().map((v) => v.name).join(', ') || 'なし' : '非対応'}</code></div>
+        <div>今日のカード：<code>${day ? day.cardId : '—'}</code>・日数：<code>${dayCount()}</code>・図鑑：<code>${dexCount()}/78</code></div>
         <div>Supabase：<code>${CFG.analytics.supabase.url ? '送信あり（未送信 ' + S.outbox.length + '件）' : '未設定（端末内のみ）'}</code></div>
         <p style="margin:10px 0 4px"><b>受け入れ条件</b></p>
         <ul class="check-list">
           <li class="${has(names.onboardingCompleted) ? '' : 'ng'}">${names.onboardingCompleted}</li>
-          <li class="${has(names.audioCompleted) ? '' : 'ng'}">${names.audioCompleted}（自然に最後まで再生したときだけ）</li>
+          <li class="${has(names.cardDrawn) ? '' : 'ng'}">${names.cardDrawn}（カードがめくれたとき、1日1回）</li>
+          <li class="${has(names.ritualCompleted) ? '' : 'ng'}">${names.ritualCompleted}（アファメーション3つに触れたとき）</li>
+          <li class="${has(names.missionChecked) ? '' : 'ng'}">${names.missionChecked}（小さな行動にスタンプ）</li>
           <li class="${has(names.paywallPlanTapped) ? '' : 'ng'}">${names.paywallPlanTapped}（連打しても1回）</li>
           <li class="${new Set(S.events.map((e) => e.user_id)).size <= 1 ? '' : 'ng'}">すべて同じ user_id</li>
         </ul>
@@ -1172,7 +1584,6 @@
           <button data-dbg="prev">−1日</button>
           <button data-dbg="next">＋1日（翌日の再訪を試す）</button>
           <button data-dbg="today">今日に戻す</button>
-          <button data-dbg="ttsfail">${S.debug.forceTtsFail ? 'TTS失敗テスト：ON' : 'TTS失敗テスト：OFF'}</button>
           <button data-dbg="copy">イベントJSONをコピー</button>
           <button data-dbg="newuser">新規ユーザーでやり直す</button>
           <button data-dbg="qr">打ち合わせ用QRを表示</button>
@@ -1187,7 +1598,6 @@
         if (a === 'prev') S.debug.dayOffset = (S.debug.dayOffset || 0) - 1;
         if (a === 'next') S.debug.dayOffset = (S.debug.dayOffset || 0) + 1;
         if (a === 'today') S.debug.dayOffset = 0;
-        if (a === 'ttsfail') S.debug.forceTtsFail = !S.debug.forceTtsFail;
         if (a === 'copy') {
           const txt = JSON.stringify(S.events, null, 2);
           (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('コピーしました'), () => toast('コピーできませんでした'));
@@ -1195,14 +1605,14 @@
         }
         if (a === 'qr') { showQr($('#qrBox', root)); return; }
         if (a === 'newuser') {
-          teardownPlayer();
+          cleanupDraw();
           S = freshState(); save();
           closeSheet(); go('home', { replace: true });
           toast('新規ユーザーになりました');
           return;
         }
         save();
-        teardownPlayer();
+        cleanupDraw();
         route();
         openDebug();
       }));
@@ -1239,7 +1649,7 @@
     if (d !== lastDate) { lastDate = d; if (current === 'home') route(); }
   }, 60000);
 
-  // ラジオグループ（恋愛状況・音声設定）を矢印キーでも選べるように
+  // ラジオグループ（恋愛状況）を矢印キーでも選べるように
   document.addEventListener('keydown', (e) => {
     const group = e.target.closest && e.target.closest('[role="radiogroup"]');
     if (!group || !['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
@@ -1256,8 +1666,6 @@
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
   }
-
-  if (S.profile && S.profile.voiceName) VOICE.setPreferred(S.profile.voiceName);
 
   fillBacks(document);
   route();

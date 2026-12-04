@@ -13,7 +13,7 @@
 
   const AKARI_CONFIG = {
     variant: 'akari',
-    appVersion: 'demo-0.1.0',
+    appVersion: 'demo-0.2.0',
 
     /* ---------- ブランド ---------- */
     brand: {
@@ -21,7 +21,6 @@
       experienceName: '今日のカード',          // 仮名称
       tagline: '今日の恋に、そっと目を向ける。',
       draftBadge: '体験版・文言は監修前',
-      ttsBadge: 'デモ用の合成音声',
       // 淡い藤色 × 生成り。朱色は名前にちなんだ「点」としてだけ使う
       colors: {
         fuji50: '#F7F3FB',
@@ -42,7 +41,7 @@
     /* ---------- 日付・時間帯（すべて日本時間で判定） ---------- */
     time: {
       timeZone: 'Asia/Tokyo',
-      // 「両方」を選んだ人の音声導入を夜に切り替える時刻（16時〜翌4時）
+      // 夜の言い回し（行動を「眠る前か明日の朝に」へ）に切り替える時刻（16時〜翌4時）
       nightFromHour: 16,
       nightUntilHour: 4,
       // ホームのあいさつ
@@ -63,18 +62,7 @@
         { id: 'fukuen', label: '復縁希望', note: 'もう一度、あの人と向き合いたい' },
         { id: 'konkatsu', label: '婚活中', note: '結婚を見すえた出会いを探している' },
         { id: 'kaizen', label: 'パートナーとの関係改善', note: '今の関係を、もっと心地よくしたい' }
-      ],
-      listenTimes: [
-        { id: 'morning', label: '朝' },
-        { id: 'night', label: '夜' },
-        { id: 'both', label: '両方' }
-      ],
-      voiceTones: [
-        { id: 'gentle', label: '優しい', note: 'ふんわり、包みこむように' },
-        { id: 'strong', label: '力強い', note: '背中をそっと押すように' },
-        { id: 'calm', label: '落ち着いた', note: 'ゆっくり、静かに' }
-      ],
-      defaults: { listenTime: 'morning', voiceTone: 'gentle' }
+      ]
     },
 
     /* ---------- メソッド（監修前の仮ルール） ---------- */
@@ -100,20 +88,7 @@
         '本当は好き', '脈あり', '脈なし', '別れるべき', '諦めるべき', '不幸'
       ],
       interpretationLength: { min: 200, max: 300 },
-      affirmationCount: { min: 1, max: 3 },
-      // 音声の最後の一言（監修で最初に差し替える箇所）
-      closingLines: {
-        morning: {
-          gentle: '今日のあなたが、あなたにやさしくいられますように。いってらっしゃい。',
-          strong: '大丈夫。今日のあなたなら、ちゃんと一歩を選べます。いってらっしゃい。',
-          calm: 'ゆっくりで、かまいません。あなたのペースで、今日を始めましょう。'
-        },
-        night: {
-          gentle: '今日もよく頑張りましたね。ここまでの自分を、そっと抱きしめて。おやすみなさい。',
-          strong: '今日のあなたも、ちゃんと前に進んでいました。胸を張って、おやすみなさい。',
-          calm: '静かに目を閉じて、今日の自分に、ありがとうと伝えましょう。おやすみなさい。'
-        }
-      }
+      affirmationCount: { min: 1, max: 3 }
     },
 
     /* ---------- カード選定 ---------- */
@@ -123,26 +98,13 @@
       seedFormat: '{userId}:{dateJst}:akari'
     },
 
-    /* ---------- ガイド音声 ---------- */
-    audio: {
-      targetSeconds: 135,        // 2分15秒前後を狙う
-      minSeconds: 120,
-      maxSeconds: 180,
-      // 声のトーン → Web Speech API の話速・高さ（本番TTSでは voice / speakingRate に読み替え）
-      tones: {
-        gentle: { rate: 0.94, pitch: 1.08 },
-        strong: { rate: 1.02, pitch: 1.0 },
-        calm: { rate: 0.86, pitch: 0.92 }
-      },
-      // 日本語の推定発話速度（文字/秒、rate=1.0）。再生中の実測で補正する
-      charsPerSecond: 6.4,
-      preferredVoiceNames: ['Kyoko', 'O-Ren', 'Google 日本語', 'Nanami', 'Haruka', 'Ayumi', 'Sayaka', 'Mizuki']
-    },
+    /* ---------- 儀式（カードを引く前の長押し） ---------- */
+    ritual: { holdMs: 1800, spreadCount: 22 },
 
     /* ---------- ペイウォール ---------- */
     paywall: {
       heading: '毎朝、今日のカードを',
-      body: '恋愛の状況に合わせた、毎日のカードとガイド音声',
+      body: '恋愛の状況に合わせた、毎日のカードと小さなミッション',
       price: '7日間無料、その後は月額1,200円（想定）',
       cta: '7日間無料で試す',
       afterTap: '体験版です。申し込みや請求は発生しません'
@@ -156,7 +118,10 @@
       // 属性名は SPEC.md に合わせて差し替える（ここでは仮名）
       eventNames: {
         onboardingCompleted: 'onboarding_completed',
-        audioCompleted: 'audio_completed',
+        cardDrawn: 'card_drawn',
+        ritualCompleted: 'ritual_completed',     // アファメーション3つを唱え終えた
+        missionChecked: 'mission_checked',       // 今日の小さな行動に「できた」
+        shareTapped: 'share_tapped',
         paywallPlanTapped: 'paywall_plan_tapped'
       }
     },
@@ -166,19 +131,11 @@
       // 本番ではサーバー側で、選定済みカードと回答を渡して構造化出力させる
       outputSchema: {
         type: 'object',
-        required: ['interpretation', 'affirmations', 'audioScript'],
+        required: ['interpretation', 'action', 'affirmations'],
         properties: {
           interpretation: { type: 'string', description: '解釈文 200〜300字' },
-          affirmations: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string' } },
-          audioScript: {
-            type: 'array',
-            description: '音声台本。読み上げ単位ごとに区切り、間（ミリ秒）を付ける',
-            items: {
-              type: 'object',
-              required: ['text', 'pauseMs'],
-              properties: { text: { type: 'string' }, pauseMs: { type: 'integer' } }
-            }
-          }
+          action: { type: 'string', description: '今日の小さな行動（本人が選べるもの一つ）' },
+          affirmations: { type: 'array', minItems: 1, maxItems: 3, items: { type: 'string' } }
         }
       }
     }

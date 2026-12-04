@@ -4,7 +4,7 @@
  * デモでは API キーをブラウザに置けないため、同じ入出力の形を保った
  * ローカル生成器で代替しています。
  *   入力 : { userId, dateJst, profile }
- *   出力 : { cardId, interpretation, action, affirmations, scripts:{morning,night}, reflected, checks }
+ *   出力 : { cardId, interpretation:{morning,night}, action, affirmations, lucky, reflected, checks }
  * 本番へ移すときは generateDaily() を「サーバーの /api/daily を叩く関数」に
  * 差し替えるだけで、画面側は変更不要です。
  */
@@ -209,98 +209,47 @@
     return n + 'さん';
   }
 
-  /* ---------- 音声台本（朝／夜 × 3トーン） ----------
-   * segments: { text, pause(ms), flex(bool) } の配列
-   * flex=true の間（呼吸の時間など）は、実測した発話速度に合わせて伸縮し、
-   * 全体を約2分15秒に寄せる。
-   */
   function sentences(text) {
     // 古い iOS Safari は後読み正規表現に未対応のため match で分割
     return (text.match(/[^。！？]+[。！？]?/g) || []).map((s) => s.trim()).filter(Boolean);
   }
 
-  function buildScript(card, profile, interp, affirmations, mode, tone) {
-    const name = callName(profile.name);
-    const night = mode === 'night';
-    const S = [];
-    const add = (text, pause, flex) => S.push({ text, pause: pause || 700, flex: !!flex });
-
-    // 1. 導入（呼び名は冒頭で一度だけ）
-    if (night) {
-      add(`${name}、こんばんは。`, 900);
-      add(tone === 'strong' ? '今日も一日、本当によく頑張りましたね。' : '今日も一日、おつかれさまでした。', 1100);
-      add('少しだけ、今日という日をふり返りながら、今日のカードを、もう一度受け取りましょう。', 1600, true);
-    } else {
-      add(`${name}、おはようございます。`, 900);
-      add(tone === 'strong' ? '新しい一日が始まりますね。' : '新しい朝が、来ましたね。', 1000);
-      add('一日が動き出す前に、ほんの少しだけ、自分のために時間を使いましょう。', 1600, true);
+  /* ---------- 今日のラッキー（カードのスート・日付で決まる、遊びの要素） ---------- */
+  const LUCKY = {
+    major: {
+      colors: [['藤色', '#B39DDB'], ['ローズピンク', '#E39AAE'], ['ミッドナイトブルー', '#3A3160'], ['月白', '#EDEAF4']],
+      items: ['星のモチーフの小物', '月のチャーム', 'お気に入りのリボン', '白いハンカチ', 'ハーブティー']
+    },
+    wands: {
+      colors: [['夕焼けオレンジ', '#E8894A'], ['ひまわりイエロー', '#E9B949'], ['テラコッタ', '#C8664B']],
+      items: ['キャンドル', '花の種', '歩きやすいスニーカー', '赤いペン']
+    },
+    cups: {
+      colors: [['ミルキーブルー', '#8FB8DE'], ['ラベンダー', '#B39DDB'], ['パールホワイト', '#EDE7DE']],
+      items: ['マグカップ', 'ハンカチ', 'いい香りのハンドクリーム', '手書きのメモ']
+    },
+    swords: {
+      colors: [['シルバーグレー', '#A8AEB8'], ['ミントグリーン', '#9CCFB8'], ['ペールブルー', '#B5CBE6']],
+      items: ['ノートとペン', 'しおり', '手鏡', 'ヘアピン']
+    },
+    pentacles: {
+      colors: [['ゴールド', '#C9A24E'], ['オリーブグリーン', '#8E9B5A'], ['キャメル', '#C49A6C']],
+      items: ['小さながま口', '観葉植物', 'パン屋さんのパン', 'お気に入りのアクセサリー']
     }
-
-    // 2. 呼吸
-    add(tone === 'calm' ? '肩の力を、ふっと抜いて。' : '肩の力を抜いて、楽な姿勢になりましょう。', 1500, true);
-    add('ゆっくり、鼻から息を吸って。', 3200, true);
-    add('細く、長く、口から吐いていきます。', 4200, true);
-    add('もう一度。吸って。', 3200, true);
-    add('吐いて。', 4200, true);
-    add(night ? '今日の出来事が、少しずつ遠ざかっていくのを感じてください。' : '体のすみずみに、新しい空気がめぐっていくのを感じてください。', 2400, true);
-
-    // 3. カード
-    add(`今日、あなたのもとに来てくれたカードは、「${card.name}」です。`, 1500, true);
-    add(`キーワードは、${card.keywords.join('、')}。`, 1500, true);
-
-    // 4. 解釈（カード名は直前に読んだので省き、行動は 5. でまとめて読む）
-    const readBody = [interp.empathy, ...sentences(interp.cardLove)];
-    readBody.forEach((s, i, arr) => add(s, i === arr.length - 1 ? 1800 : 900, i === arr.length - 1));
-
-    // 5. 今日の小さな行動
-    if (night) {
-      add('今日、このカードのように過ごせた瞬間は、ありましたか。', 2600, true);
-      add('もし、まだだったら。', 900);
-      add(interp.bridge, 350);
-      sentences(interp.actionSentence).forEach((t, i, arr) => add(t, i === arr.length - 1 ? 1800 : 700, i === arr.length - 1));
-    } else {
-      add('今日の、小さな行動です。', 900);
-      add(interp.bridge, 350);
-      sentences(interp.actionSentence).forEach((t, i, arr) => add(t, i === arr.length - 1 ? 1600 : 700, i === arr.length - 1));
-      if (interp.extras.length) add(interp.extras[0], 1200);
-      add(tone === 'strong' ? 'できたら、それで十分。自分にマルをつけてあげてください。' : 'できなくても、思い出せただけで十分です。', 1800, true);
-    }
-
-    // 6. アファメーション
-    add('最後に、アファメーションを、心の中で、一緒に唱えてみましょう。', 1500, true);
-    affirmations.forEach((a) => add(a, 3600, true));
-
-    // 7. 締め（監修で最初に差し替える「最後の一言」）
-    add(CFG.method.closingLines[night ? 'night' : 'morning'][tone], 1200);
-    return S;
-  }
-
-  function estimateSeconds(segments, tone) {
-    const t = CFG.audio.tones[tone] || CFG.audio.tones.gentle;
-    const cps = CFG.audio.charsPerSecond * t.rate;
-    let total = 0;
-    segments.forEach((s) => { total += len(s.text) / cps + s.pause / 1000; });
-    return total;
-  }
-
-  /* flex な間を伸縮して targetSeconds に寄せる */
-  function fitScript(segments, tone, targetSeconds) {
-    const t = CFG.audio.tones[tone] || CFG.audio.tones.gentle;
-    const cps = CFG.audio.charsPerSecond * t.rate;
-    const speech = segments.reduce((a, s) => a + len(s.text) / cps, 0);
-    const fixedPause = segments.filter((s) => !s.flex).reduce((a, s) => a + s.pause / 1000, 0);
-    const flexPause = segments.filter((s) => s.flex).reduce((a, s) => a + s.pause / 1000, 0);
-    const want = targetSeconds - speech - fixedPause;
-    const scale = Math.min(2.2, Math.max(0.45, want / flexPause));
-    // 呼吸などの間は短くしすぎない（最低 0.8 秒）
-    return segments.map((s) => (s.flex ? { ...s, pause: Math.max(800, Math.round(s.pause * scale)) } : s));
+  };
+  const LUCKY_TIMES = ['朝7時ごろ', '朝9時ごろ', 'お昼どき', '14時ごろ', '15時のおやつどき', '夕方5時ごろ', '夜8時ごろ', '寝る前のひととき'];
+  function pickLucky(card, seed) {
+    const r = mulberry32(hash32(seed + ':lucky'));
+    const t = LUCKY[card.arcana === 'minor' ? card.suit : 'major'] || LUCKY.major;
+    const c = t.colors[Math.floor(r() * t.colors.length)];
+    return { color: c[0], colorHex: c[1], item: t.items[Math.floor(r() * t.items.length)], time: LUCKY_TIMES[Math.floor(r() * LUCKY_TIMES.length)] };
   }
 
   /* ---------- 監修ルールの自己チェック ---------- */
-  function checkRules(interpText, affirmations, scripts) {
-    const all = [interpText, ...affirmations, ...scripts.morning.map((s) => s.text), ...scripts.night.map((s) => s.text)].join('\n');
+  function checkRules(texts, affirmations) {
+    const all = texts.concat(affirmations).join('\n');
     const hits = CFG.method.avoidPhrases.filter((p) => all.includes(p));
-    const n = len(interpText);
+    const n = len(texts[0]);
     const { min, max } = CFG.method.interpretationLength;
     return {
       avoidPhraseHits: hits,
@@ -313,25 +262,17 @@
   /* ---------- 1日分の生成 ---------- */
   function generateDaily({ userId, dateJst, profile, previousCardId }) {
     const { card, rnd } = pickCard(userId, dateJst, profile.relationship, previousCardId);
-    const tone = profile.voiceTone || CFG.onboarding.defaults.voiceTone;
-    const interpMorning = composeInterpretation(card, profile, 'morning', mulberry32(hash32(seedFor(userId, dateJst) + ':text')));
-    const interpNight = composeInterpretation(card, profile, 'night', mulberry32(hash32(seedFor(userId, dateJst) + ':text')));
+    const seed = seedFor(userId, dateJst);
+    const interpMorning = composeInterpretation(card, profile, 'morning', mulberry32(hash32(seed + ':text')));
+    const interpNight = composeInterpretation(card, profile, 'night', mulberry32(hash32(seed + ':text')));
     const affirmations = pickAffirmations(card, interpMorning.wish, rnd);
-    const scripts = {};
-    ['morning', 'night'].forEach((m) => {
-      const interp = m === 'night' ? interpNight : interpMorning;
-      const raw = buildScript(card, profile, interp, affirmations, m, tone);
-      scripts[m] = fitScript(raw, tone, CFG.audio.targetSeconds);
-    });
-    const checks = checkRules(interpMorning.text, affirmations, scripts);
+    const checks = checkRules([interpMorning.text, interpNight.text, interpMorning.action], affirmations);
     return {
       cardId: card.id,
       interpretation: { morning: interpMorning.text, night: interpNight.text },
       action: interpMorning.action,
       affirmations,
-      scripts,
-      tone,
-      estimatedSeconds: { morning: Math.round(estimateSeconds(scripts.morning, tone)), night: Math.round(estimateSeconds(scripts.night, tone)) },
+      lucky: pickLucky(card, seed),
       reflected: {
         relationship: profile.relationship,
         worry: { category: interpMorning.worry.id, label: interpMorning.worry.label, from: interpMorning.worry.from },
@@ -346,8 +287,8 @@
 
   global.AKARI_GEN = {
     jstParts, formatDateJa, addDays, hash32, mulberry32, seedFor, pickCard,
-    classifyWorry, classifyWish, composeInterpretation, buildScript, fitScript,
-    estimateSeconds, checkRules, generateDaily, callName, len, sentences,
-    WORRY, WISH
+    classifyWorry, classifyWish, composeInterpretation, pickLucky,
+    checkRules, generateDaily, callName, len, sentences,
+    WORRY, WISH, LUCKY
   };
 })(window);

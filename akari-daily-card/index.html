@@ -9,7 +9,7 @@
   <meta name="format-detection" content="telephone=no">
   <meta name="apple-mobile-web-app-title" content="今日のカード">
   <title>今日のカード｜朱里（体験版）</title>
-  <meta name="description" content="朱里 監修予定の、朝に恋愛のカードを1枚引く体験版デモです。">
+  <meta name="description" content="朱里 監修予定の、黒猫のカードで恋愛の今日の1枚を引く体験版デモです。">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="manifest" href="manifest.webmanifest">
@@ -445,44 +445,71 @@
     .seg-hint { font-size: 12px; color: var(--ink-faint); margin-top: 8px; }
     .sample-btn { margin-top: 12px; }
 
-    /* ---------- カードを引く ---------- */
-    .draw-title { text-align: center; font-family: var(--serif); font-size: 19px; font-weight: 500; line-height: 1.8; letter-spacing: .04em; margin: 18px 0 6px; }
+    /* ---------- カードを引く（願いを込める → シャッフル → 扇から1枚） ---------- */
+    .draw-title { text-align: center; font-family: var(--serif); font-size: 19px; font-weight: 500; line-height: 1.8; letter-spacing: .04em; margin: 14px 0 4px; min-height: 3.6em; }
     .draw-sub { text-align: center; font-size: 13px; color: var(--ink-soft); margin: 0; min-height: 1.8em; }
-    .fan {
-      position: relative;
-      height: 300px;
-      margin: 0 -20px 0;
-      perspective: 1200px;
-      overflow: hidden; /* 端のカードが画面外にはみ出して横スクロールしないように */
-    }
-    .fan-card {
-      position: absolute;
-      left: 50%;
-      bottom: 54px;
-      width: 104px;
-      height: 156px; /* aspect-ratio 未対応の端末向け */
-      aspect-ratio: 2 / 3;
-      margin-left: -52px;
-      border: 0;
-      padding: 0;
-      background: transparent;
-      cursor: pointer;
-      transform-origin: 50% 180%;
-      transition: transform .7s var(--ease), opacity .5s, filter .3s;
-      filter: drop-shadow(0 10px 14px rgba(74, 52, 110, .22));
-      border-radius: 12px;
-    }
-    .fan-card:focus-visible { outline: 3px solid var(--fuji-500); outline-offset: 4px; }
-    .fan.is-picking .fan-card:not(.is-picked) { opacity: 0; pointer-events: none; }
-    .fan-card .flip { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .9s var(--ease); }
-    .fan-card .side { position: absolute; top: 0; right: 0; bottom: 0; left: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 12px; overflow: hidden; }
-    .fan-card .front { transform: rotateY(180deg); }
-    .fan-card.is-picked { z-index: 5; transform-origin: 50% 50%; }
-    .fan-card.is-flipped .flip { transform: rotateY(180deg); }
-    .draw-reveal { text-align: center; min-height: 96px; opacity: 0; transition: opacity .6s .2s; }
-    .draw-reveal.show { opacity: 1; }
+    .stage { position: relative; height: 360px; margin: 0 -20px; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+
+    /* 1. 山札を長押し */
+    .deck { position: absolute; left: 50%; top: 50%; width: 132px; height: 198px; margin: -112px 0 0 -66px; border: 0; padding: 0; background: transparent; cursor: pointer; touch-action: none; -webkit-touch-callout: none; border-radius: 14px; }
+    .deck .pile { position: absolute; inset: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 14px 26px -14px rgba(40, 30, 60, .55); transition: transform .3s var(--ease); }
+    .deck .pile:nth-child(1) { transform: translate(-5px, 5px) rotate(-4deg); }
+    .deck .pile:nth-child(2) { transform: translate(4px, 3px) rotate(3deg); }
+    .deck.holding .pile:nth-child(3) { transform: translateY(-3px) scale(1.02); }
+    .deck.holding { animation: tremble .18s linear infinite; }
+    @keyframes tremble { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(.6px, -.4px); } 75% { transform: translate(-.6px, .4px); } }
+    .ring { position: absolute; left: 50%; top: 50%; width: 260px; height: 260px; margin: -142px 0 0 -130px; pointer-events: none; }
+    .ring circle { fill: none; stroke-linecap: round; }
+    .ring .bg { stroke: rgba(196, 174, 221, .45); stroke-width: 3; }
+    .ring .fg { stroke: url(#ringGrad); stroke-width: 5; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset .08s linear; filter: drop-shadow(0 0 6px rgba(233, 196, 106, .8)); }
+    .aura { position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; margin: -162px 0 0 -150px; border-radius: 50%; pointer-events: none;
+      background: radial-gradient(circle, rgba(233, 196, 106, .35), rgba(196, 174, 221, .18) 45%, rgba(196, 174, 221, 0) 70%); opacity: 0; transform: scale(.6); transition: opacity .4s, transform .4s; }
+    .holding-on .aura { opacity: 1; transform: scale(1); }
+    .mote { position: absolute; width: 8px; height: 8px; pointer-events: none; background: #E9C46A;
+      clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: rise 1.4s ease-out forwards; }
+    @keyframes rise { from { opacity: 0; transform: translate(0, 0) scale(.6); } 20% { opacity: 1; } to { opacity: 0; transform: translate(var(--dx), -150px) scale(1.1) rotate(90deg); } }
+    [hidden] { display: none !important; }
+    .wish-line { position: absolute; left: 0; right: 0; top: 292px; text-align: center; font-family: var(--serif); font-size: 15px; letter-spacing: .14em; color: var(--fuji-700); opacity: 0; pointer-events: none;
+      text-shadow: 0 0 12px rgba(233, 196, 106, .9); transition: opacity .2s; }
+    .draw-reveal .teaser { margin: 8px auto 0; max-width: 300px; font-size: 13px; color: var(--ink-soft); line-height: 1.75; text-wrap: pretty; }
+    .recent { margin: 4px 0 14px; }
+    .recent-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+    .recent-row button { all: unset; flex: none; width: 64px; cursor: pointer; text-align: center; font-size: 10.5px; color: var(--ink-soft); }
+    .recent-row button:focus-visible { outline: 3px solid rgba(132, 104, 174, .55); outline-offset: 2px; border-radius: 8px; }
+    .recent-row .card-svg { border-radius: 8px; margin-bottom: 2px; box-shadow: 0 6px 12px -8px rgba(40, 30, 60, .6); }
+    .streak { display: inline-block; margin-right: 8px; padding: 0 8px; border-radius: 999px; background: #FFF3D6; color: #7A5A1C; font-weight: 700; }
+    .skip-link { display: block; margin: 0 auto; border: 0; background: transparent; color: var(--ink-soft); font: inherit; font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: 40px; }
+
+    /* 2. シャッフル */
+    .shuffle-card { position: absolute; left: 50%; top: 50%; width: 120px; height: 180px; margin: -102px 0 0 -60px; border-radius: 12px; overflow: hidden; box-shadow: 0 10px 20px -12px rgba(40, 30, 60, .6); }
+
+    /* 3. 扇（ドラッグで回せる輪） */
+    .wheel { position: absolute; inset: 0; cursor: grab; touch-action: pan-y; }
+    .wheel.dragging { cursor: grabbing; }
+    .wcard { position: absolute; left: 0; top: 0; width: 92px; height: 138px; border: 0; padding: 0; background: transparent; border-radius: 10px; cursor: pointer; will-change: transform;
+      filter: drop-shadow(0 8px 10px rgba(40, 30, 60, .28)); transition: filter .2s; }
+    .wcard .card-svg { border-radius: 10px; pointer-events: none; }
+    .wcard:focus-visible { outline: 3px solid var(--fuji-500); outline-offset: 3px; }
+    .wcard.hot { filter: drop-shadow(0 0 10px rgba(233, 196, 106, .9)) drop-shadow(0 8px 10px rgba(40, 30, 60, .28)); }
+    .wheel.picking .wcard { transition: opacity .5s, transform .6s var(--ease); }
+    .swipe-hint { position: absolute; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 12px; color: #5C5372; pointer-events: none; animation: hint 2.4s ease-in-out infinite; }
+    @keyframes hint { 0%, 100% { transform: translateX(-8px); } 50% { transform: translateX(8px); } }
+
+    /* 4. 選んだカードが抜き出されて、中央でめくれる */
+    .flyer { position: fixed; left: 0; top: 0; z-index: 30; perspective: 1400px; pointer-events: none; will-change: transform; }
+    .flyer .flip { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+    .flyer .side { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 12px; overflow: hidden; box-shadow: 0 22px 40px -18px rgba(40, 30, 60, .7); }
+    .flyer .front { transform: rotateY(180deg); }
+    .burst { position: fixed; z-index: 29; width: 420px; height: 420px; margin: -210px 0 0 -210px; border-radius: 50%; pointer-events: none;
+      background: radial-gradient(circle, rgba(255, 244, 214, .95), rgba(233, 196, 106, .45) 30%, rgba(196, 174, 221, 0) 68%); animation: burst 1.2s ease-out forwards; }
+    @keyframes burst { from { opacity: 0; transform: scale(.3); } 30% { opacity: 1; } to { opacity: 0; transform: scale(1.4); } }
+    .draw-reveal { position: relative; z-index: 31; text-align: center; min-height: 92px; opacity: 0; transition: opacity .6s .1s; pointer-events: none; }
+    .draw-reveal.show { opacity: 1; pointer-events: auto; }
     .draw-reveal .nm { font-family: var(--serif); font-size: 26px; letter-spacing: .14em; margin: 0; }
+    .draw-reveal .nm.long { font-size: 21px; letter-spacing: .06em; }
     .draw-reveal .en { font-family: var(--latin); color: var(--gold-text); letter-spacing: .24em; font-size: 12px; }
+    .draw-reveal .new { display: inline-block; margin-top: 4px; font-size: 11px; font-weight: 700; letter-spacing: .12em; color: #fff; background: #B03F2A; padding: 1px 10px; border-radius: 999px; }
+    .draw-foot { position: relative; z-index: 31; margin-top: auto; padding-top: 8px; }
 
     /* ---------- 結果 ---------- */
     .result-head { text-align: center; margin: 6px 0 14px; }
@@ -522,22 +549,6 @@
       background: var(--gold);
       clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
     }
-    .audio-cta { display: grid; grid-template-columns: 52px 1fr; gap: 14px; align-items: center; }
-    .audio-cta .orb {
-      width: 52px; height: 52px; border-radius: 50%;
-      background: radial-gradient(circle at 35% 30%, #fff, var(--fuji-200) 60%, var(--fuji-300));
-      display: grid; place-items: center; color: var(--fuji-700);
-    }
-    .audio-cta .orb svg { width: 22px; height: 22px; }
-    .audio-cta h3 { margin: 0; font-size: 16px; letter-spacing: .08em; }
-    .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-soft); }
-    .status .spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--fuji-200); border-top-color: var(--fuji-500); animation: spin .9s linear infinite; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .status.ok { color: var(--ok); }
-    .status.err { color: var(--warn); }
-    .tts-label { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--ink-faint); letter-spacing: .06em; }
-    .tts-label svg { width: 12px; height: 12px; }
-
     details.more { margin-top: 12px; border-radius: 16px; background: rgba(255, 255, 255, .6); border: 1px solid rgba(220, 205, 236, .7); }
     details.more summary {
       list-style: none; cursor: pointer;
@@ -583,72 +594,97 @@
     .sv-field textarea { min-height: 90px; font-size: 16px; }
     .sv-saved { font-size: 11.5px; color: var(--ok); min-height: 1.4em; margin-top: 4px; }
 
-    /* ---------- 音声 ---------- */
-    .audio-wrap { display: flex; flex-direction: column; flex: 1; }
-    .audio-card { display: grid; grid-template-columns: 70px 1fr; gap: 14px; align-items: center; margin-top: 4px; }
-    .audio-card .mini { width: 70px; border-radius: 10px; overflow: hidden; box-shadow: var(--shadow-card); }
-    .audio-card h2 { margin: 0; font-family: var(--serif); font-size: 21px; letter-spacing: .1em; font-weight: 600; }
-    .mode-switch { display: inline-grid; grid-auto-flow: column; gap: 4px; padding: 3px; border-radius: 999px; background: var(--fuji-100); margin-top: 8px; }
-    .mode-switch button { border: 0; background: transparent; padding: 4px 12px; border-radius: 999px; font-size: 12.5px; cursor: pointer; color: #5C5372; }
-    .mode-switch button[aria-pressed="true"] { background: #fff; color: var(--fuji-700); font-weight: 700; box-shadow: 0 1px 3px rgba(74, 52, 110, .15); }
-    .mode-switch button:disabled { opacity: .5; }
+    /* ---------- 結果：ふれて楽しむ ---------- */
+    .result-card { position: relative; cursor: zoom-in; border: 0; padding: 0; background: transparent; display: block; }
+    .zoom-hint { position: absolute; right: 8px; bottom: 8px; font-size: 11px; color: #fff; background: rgba(40, 30, 60, .55); padding: 2px 8px; border-radius: 999px; pointer-events: none; }
+    .new-badge { position: absolute; left: -8px; top: -8px; z-index: 2; font-size: 11px; font-weight: 700; letter-spacing: .1em; color: #fff; background: #B03F2A; padding: 3px 10px; border-radius: 999px; box-shadow: 0 4px 10px -4px rgba(208, 86, 62, .7); transform: rotate(-8deg); }
+    .dex-line { text-align: center; margin-top: 8px; }
+    .dex-line button { border: 0; background: transparent; font: inherit; font-size: 12.5px; color: var(--fuji-700); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: 36px; }
 
-    .caption-box {
-      flex: 1;
-      min-height: 210px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 26px 8px;
-    }
-    .caption {
-      font-family: var(--serif);
-      font-size: 20px;
-      line-height: 1.95;
-      letter-spacing: .1em;
-      margin: 0;
-      transition: opacity .35s;
-    }
-    .caption.dim { opacity: .25; }
-    .caption.idle { font-size: 15px; color: var(--ink-soft); font-family: var(--sans); letter-spacing: .06em; }
-    .caption-box.hidden-captions .caption { visibility: hidden; }
+    /* 今日のミッション（小さな行動）と肉球スタンプ */
+    .mission { position: relative; padding: 18px; border-radius: 18px; background: linear-gradient(135deg, #FFFDF8, var(--kinari-2)); border: 1px solid var(--gold-soft); overflow: hidden; }
+    .mission .eyebrow { color: var(--gold-text); }
+    .mission p { margin: 6px 0 12px; font-weight: 500; line-height: 1.85; }
+    .stamp-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 8px 18px; border-radius: 999px; border: 1.5px dashed #B03F2A; background: #fff; color: #B03F2A; font: inherit; font-weight: 700; letter-spacing: .08em; cursor: pointer; }
+    .stamp-btn svg { width: 20px; height: 20px; }
+    .stamp { position: absolute; right: 12px; top: 10px; width: 74px; height: 74px; color: var(--shu); opacity: 0; transform: scale(2.2) rotate(-25deg); pointer-events: none; }
+    .stamp.on { opacity: .9; transform: scale(1) rotate(-12deg); transition: transform .35s cubic-bezier(.2, 1.6, .4, 1), opacity .2s; }
+    .stamp svg { width: 100%; height: 100%; }
+    .mission.done .stamp-btn { border-style: solid; background: #FBEDEA; }
+    .mission .later { display: block; font-size: 12px; color: var(--ink-soft); margin-top: 6px; }
 
-    .breath {
-      width: 120px; height: 120px; margin: 0 auto 4px; position: relative;
-    }
-    .breath::before, .breath::after {
-      content: ""; position: absolute; inset: 0; border-radius: 50%;
-      background: radial-gradient(circle, rgba(196, 174, 221, .55), rgba(196, 174, 221, 0) 70%);
-      transform: scale(.6);
-    }
-    .is-playing .breath::before { animation: breathe 7.4s ease-in-out infinite; }
-    .is-playing .breath::after { animation: breathe 7.4s ease-in-out infinite 3.7s; opacity: .6; }
-    @keyframes breathe { 0%, 100% { transform: scale(.55); opacity: .5; } 45% { transform: scale(1.05); opacity: 1; } }
-    .breath .core { position: absolute; inset: 38px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, var(--fuji-200)); box-shadow: 0 0 24px rgba(148, 120, 184, .45); }
+    /* アファメーション：ふれて唱える */
+    .affirm-hint { text-align: center; font-size: 12.5px; color: var(--ink-soft); margin: -6px 0 10px; }
+    .affirm button { all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer; font-family: var(--serif); font-size: 16px; line-height: 1.75; letter-spacing: .06em;
+      padding: 12px 16px 12px 44px; position: relative; background: rgba(255, 255, 255, .7); border-radius: 14px; border: 1px solid transparent; transition: background .3s, border-color .3s, color .3s; }
+    .affirm button:focus-visible { outline: 3px solid rgba(132, 104, 174, .55); outline-offset: 2px; }
+    .affirm button::before { content: ""; position: absolute; left: 16px; top: 50%; width: 14px; height: 14px; margin-top: -7px; background: #CFC3DF;
+      clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); transition: background .3s, transform .4s; }
+    .affirm button[aria-pressed="true"] { background: #FFF8E6; border-color: var(--gold-soft); }
+    .affirm button[aria-pressed="true"]::before { background: #E0B54A; transform: scale(1.35) rotate(45deg); }
+    .affirm li { list-style: none; padding: 0; background: none; }
+    .affirm li::before { display: none; }
+    .omamori { display: none; margin-top: 14px; text-align: center; padding: 16px; border-radius: 18px; background: radial-gradient(circle at 50% 0, #FFF6DD, #FBF7EF 70%); border: 1px solid var(--gold-soft); }
+    .omamori.show { display: block; animation: pop .6s cubic-bezier(.2, 1.5, .4, 1); }
+    @keyframes pop { from { transform: scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
+    .omamori .t { font-family: var(--serif); font-size: 17px; letter-spacing: .1em; }
+    .omamori .s { font-size: 12.5px; color: var(--ink-soft); }
 
-    .progress { height: 6px; background: var(--fuji-100); border-radius: 6px; overflow: hidden; }
-    .progress > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--fuji-300), var(--fuji-500)); border-radius: 6px; transition: width .25s linear; }
-    .time-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-soft); margin-top: 6px; font-variant-numeric: tabular-nums; }
-    .controls { display: grid; grid-template-columns: 1fr 84px 1fr; align-items: center; margin: 18px 0 6px; }
-    .play-btn {
-      width: 84px; height: 84px; border-radius: 50%; border: 0; cursor: pointer;
-      background: linear-gradient(135deg, #8468AE, #654A8E);
-      color: #fff; display: grid; place-items: center;
-      box-shadow: 0 14px 28px -12px rgba(106, 79, 143, .9);
-      transition: transform .15s;
-    }
-    .play-btn:active { transform: scale(.95); }
-    .play-btn svg { width: 32px; height: 32px; }
-    .ctrl-side { display: flex; justify-content: center; }
-    .ctrl-small { border: 0; background: transparent; cursor: pointer; color: var(--ink-soft); font-size: 12px; display: grid; justify-items: center; gap: 2px; padding: 6px; min-width: 64px; }
-    .ctrl-small svg { width: 22px; height: 22px; }
-    .ctrl-small[aria-pressed="false"] { opacity: .55; }
-    .tts-under { text-align: center; margin-top: 2px; }
-    .audio-note { font-size: 11.5px; color: var(--ink-faint); text-align: center; margin: 10px 0 0; line-height: 1.7; }
-    .audio-done { text-align: center; margin-top: 10px; display: none; }
-    .audio-done.show { display: block; animation: screenIn .5s var(--ease); }
-    .audio-done p { font-family: var(--serif); letter-spacing: .08em; }
+    /* 今日のラッキー：3枚のめくりタイル */
+    .lucky { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .tile { border: 0; padding: 0; background: transparent; perspective: 800px; cursor: pointer; font: inherit; color: inherit; height: 118px; }
+    .tile .in { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .6s var(--ease); }
+    .tile.on .in { transform: rotateY(180deg); }
+    .tile .f, .tile .b { position: absolute; inset: 0; border-radius: 14px; backface-visibility: hidden; -webkit-backface-visibility: hidden; display: grid; place-items: center; padding: 8px; text-align: center; }
+    .tile .f { background: linear-gradient(160deg, #3A3160, #231D3D); color: #F3E3B5; box-shadow: inset 0 0 0 1.5px rgba(233, 196, 106, .55); font-size: 12px; letter-spacing: .1em; }
+    .tile .f b { display: block; font-family: var(--serif); font-size: 15px; font-weight: 500; margin-bottom: 2px; letter-spacing: .14em; }
+    .tile .b { transform: rotateY(180deg); background: #fff; border: 1px solid var(--fuji-200); font-size: 13px; line-height: 1.5; }
+    .tile .b small { display: block; color: var(--ink-soft); font-size: 11px; margin-bottom: 4px; letter-spacing: .1em; }
+    .swatch { display: inline-block; width: 26px; height: 26px; border-radius: 50%; margin-bottom: 4px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1); }
+    .lucky-note { font-size: 11.5px; color: var(--ink-soft); text-align: center; margin-top: 8px; }
+
+    /* 拡大表示・シェア画像 */
+    .lightbox { position: fixed; inset: 0; z-index: 60; background: rgba(24, 18, 36, .88); display: none; place-items: center; padding: 20px; }
+    .lightbox.show { display: grid; animation: fade .25s; }
+    @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+    .lightbox img { max-width: 100%; max-height: 82vh; width: auto; height: auto; border-radius: 14px; box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .7); }
+    .lightbox .cap { color: #EDE6F7; text-align: center; font-size: 13px; margin-top: 10px; }
+    .lightbox .x { position: absolute; top: calc(12px + var(--safe-top)); right: 12px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .15); color: #fff; font-size: 22px; cursor: pointer; }
+    .share-preview { width: 62%; max-width: 240px; margin: 0 auto 14px; border-radius: 14px; box-shadow: 0 16px 30px -16px rgba(40, 30, 60, .6); display: block; }
+
+    /* ホーム（再訪）：スタンプ・カウントダウン・図鑑 */
+    .stamps { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
+    .stamps i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px var(--fuji-200); color: transparent; font-style: normal; font-size: 10px; }
+    .stamps i.drawn { box-shadow: inset 0 0 0 1.5px var(--fuji-300); background: var(--fuji-50); }
+    .stamps i.done { background: #FBEDEA; box-shadow: inset 0 0 0 1.5px #EDB3A7; color: var(--shu); }
+    .stamps i.today { outline: 2px solid rgba(148, 120, 184, .35); outline-offset: 2px; }
+    .stamps i svg { width: 18px; height: 18px; }
+    .stamps-cap { text-align: center; font-size: 11.5px; color: var(--ink-soft); margin-top: 6px; }
+    .countdown { font-family: var(--latin); font-size: 22px; letter-spacing: .08em; color: var(--fuji-700); font-variant-numeric: tabular-nums; }
+    .night-ask { margin-top: 14px; text-align: center; }
+    .night-ask .row { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
+    .bar { height: 8px; border-radius: 8px; background: var(--fuji-100); overflow: hidden; }
+    .bar > i { display: block; height: 100%; background: linear-gradient(90deg, #E0B54A, var(--fuji-500)); border-radius: 8px; transition: width .6s var(--ease); }
+
+    /* 図鑑 */
+    .dex-head { text-align: center; margin: 6px 0 12px; }
+    .dex-head .num { font-family: var(--serif); font-size: 34px; color: var(--fuji-700); letter-spacing: .04em; }
+    .dex-head .num small { font-size: 16px; color: var(--ink-soft); }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 12px 0 4px; }
+    .badges span { font-size: 11.5px; padding: 2px 10px; border-radius: 999px; background: #F4F1F8; color: #6A607D; }
+    .badges span.got { background: #FFF3D6; color: #7A5A1C; box-shadow: inset 0 0 0 1px #EBCF8E; }
+    .filters { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 10px 0 12px; }
+    .filters button { border: 0; font: inherit; font-size: 12.5px; padding: 5px 12px; border-radius: 999px; background: var(--fuji-100); color: #5C5372; cursor: pointer; min-height: 34px; }
+    .filters button[aria-pressed="true"] { background: var(--fuji-700); color: #fff; }
+    .dex { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 8px; }
+    .dex button { all: unset; box-sizing: border-box; cursor: pointer; text-align: center; }
+    .dex button:focus-visible { outline: 3px solid rgba(132, 104, 174, .55); outline-offset: 2px; border-radius: 10px; }
+    .dex .slot { position: relative; border-radius: 9px; overflow: hidden; aspect-ratio: 2 / 3; background: #EFE7DA; }
+    .dex .slot .card-svg { border-radius: 9px; }
+    .dex .slot.locked { opacity: .5; filter: grayscale(.6); }
+    .dex .slot.locked::after { content: "?"; position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--serif); font-size: 22px; color: #fff; text-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
+    .dex .cap { font-size: 10.5px; line-height: 1.4; margin-top: 3px; color: var(--ink-soft); }
+    .dex .cap b { display: block; color: var(--ink); font-weight: 500; font-size: 11px; }
 
     /* ---------- ペイウォール ---------- */
     .pw { display: flex; flex-direction: column; flex: 1; }
@@ -774,18 +810,14 @@
           </div>
         </div>
         <h1 class="tagline" id="homeTitle">今日の恋に、<br>そっと目を向ける。</h1>
-        <p class="lead" data-bind="homeLead">恋のことを少しだけ教えてください。<br>あなたのための一枚と、今日の言葉、<br>ガイド音声をお届けします。</p>
+        <p class="lead" data-bind="homeLead">恋のことを少しだけ教えてください。<br>78枚の黒猫のカードから、<br>今日のあなたへの1枚をお届けします。</p>
         <button class="btn btn-primary" id="startBtn">
           <svg class="spark" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0 Q8 8 16 8 Q8 8 8 16 Q8 8 0 8 Q8 8 8 0Z" fill="currentColor"/></svg>
           今日のカードを引く
         </button>
-        <div class="home-meta" data-bind="homeMeta">
-          <span>質問6つ＋音声の設定</span><span>約3分</span>
-        </div>
+        <div class="home-meta" data-bind="homeMeta"><span>質問は6つ</span><span>約2分</span></div>
         <div class="center" style="margin-top:18px"><span class="badge-draft">体験版・文言は監修前</span></div>
-        <p class="privacy-note" data-bind="privacyNote">
-          呼び名はニックネームで大丈夫です。お相手の実名や連絡先は入力不要です。自由に書く質問は、すべてスキップできます。入力内容はこの端末の中だけに保存されます（体験版）。
-        </p>
+        <p class="privacy-note">呼び名はニックネームで大丈夫です。お相手の実名や連絡先は入力不要です。自由に書く質問は、すべてスキップできます。入力内容はこの端末の中だけに保存されます（体験版）。</p>
       </section>
 
       <!-- ホーム（再訪・今日のカードを引いた後） -->
@@ -796,7 +828,8 @@
         </div>
         <div class="day-badge">
           <div class="num" id="dayTitle"><span data-bind="dayCount">1</span><small>日目</small></div>
-          <div class="day-dots" data-bind="dayDots" aria-hidden="true"></div>
+          <div class="stamps" data-bind="stamps" aria-label="この7日間の記録"></div>
+          <div class="stamps-cap"><span data-bind="streak"></span>肉球スタンプ＝小さな行動ができた日</div>
         </div>
 
         <div class="card-panel">
@@ -808,12 +841,21 @@
               <div class="kw" data-bind="todayKw"></div>
               <div class="row-actions">
                 <button class="chip-btn" data-go="result">
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 2.5h10v11H3z"/><path d="M5.5 6h5M5.5 8.5h5M5.5 11h3"/></svg>言葉を読む
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 2.5h10v11H3z"/><path d="M5.5 6h5M5.5 8.5h5M5.5 11h3"/></svg>言葉を読む
                 </button>
-                <button class="chip-btn" data-go="audio" data-bind="todayAudioChip">
-                  <svg viewBox="0 0 16 16" fill="currentColor"><path d="M5 3.2v9.6L12.6 8z"/></svg>音声を聴く
+                <button class="chip-btn" data-go="collection">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>図鑑 <span data-bind="dexCountChip"></span>
                 </button>
               </div>
+            </div>
+          </div>
+          <div class="night-ask" data-bind="nightAsk" hidden>
+            <p class="small" style="margin:0" data-bind="nightAskText">今日の小さな行動、できましたか？</p>
+            <div class="row">
+              <button class="stamp-btn" type="button" id="nightDone">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><ellipse cx="12" cy="15.5" rx="5" ry="4"/><ellipse cx="6.5" cy="10" rx="1.9" ry="2.4"/><ellipse cx="10" cy="6.8" rx="1.9" ry="2.4"/><ellipse cx="14" cy="6.8" rx="1.9" ry="2.4"/><ellipse cx="17.5" cy="10" rx="1.9" ry="2.4"/></svg>できた！
+              </button>
+              <button class="chip-btn" type="button" id="nightNotYet">まだ</button>
             </div>
           </div>
         </div>
@@ -822,19 +864,20 @@
           <div class="tomorrow">
             <div class="mini-back"><div data-back></div><span class="lock">?</span></div>
             <div>
-              <p class="t1" data-bind="tomorrowLine">明日のカードは、明日の朝に。</p>
-              <p class="small muted">どのカードが届くかは、まだ秘密です。</p>
+              <p class="t1">明日のカードまで</p>
+              <div class="countdown" data-bind="countdown" aria-live="off">--:--:--</div>
+              <p class="small muted">日本時間の0時に、新しいカードが引けるようになります。</p>
             </div>
           </div>
         </div>
 
         <div class="home-foot">
           <button class="btn btn-primary" id="continueBtn">明日からも続ける</button>
-          <p class="small muted" style="margin:10px 0 0">毎朝のカードとガイド音声について見る</p>
+          <p class="small muted" style="margin:10px 0 0">毎朝のカードとミッションについて見る</p>
         </div>
       </section>
 
-      <!-- オンボーディング（6問＋音声設定） -->
+      <!-- オンボーディング（6問） -->
       <section class="screen" data-screen="onboarding" aria-live="polite">
         <div class="ob-progress">
           <div class="ob-bar"><i data-bind="obBar" style="width:0"></i></div>
@@ -847,17 +890,33 @@
         </div>
       </section>
 
-      <!-- カードを引く -->
+      <!-- カードを引く：願いを込める → シャッフル → 扇から1枚 -->
       <section class="screen" data-screen="draw">
-        <h1 class="draw-title" data-bind="drawTitle">深呼吸をひとつして、<br>心が向いた一枚を選んでください。</h1>
-        <p class="draw-sub" data-bind="drawSub">7枚のうち、どれでも大丈夫です</p>
-        <div class="fan" data-bind="fan" role="group" aria-label="裏向きのカード"></div>
+        <h1 class="draw-title" data-bind="drawTitle"></h1>
+        <p class="draw-sub" data-bind="drawSub"></p>
+        <div class="stage" id="stage">
+          <div class="aura" aria-hidden="true"></div>
+          <svg class="ring" viewBox="0 0 260 260" aria-hidden="true">
+            <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E9C46A"/><stop offset="1" stop-color="#9478B8"/></linearGradient></defs>
+            <circle class="bg" cx="130" cy="130" r="118"/>
+            <circle class="fg" id="ringFg" cx="130" cy="130" r="118" stroke-dasharray="741.4" stroke-dashoffset="741.4"/>
+          </svg>
+          <button class="deck" id="deck" type="button" aria-label="山札。長押しして願いを込める（Enter キーを押し続けても進みます）">
+            <div class="pile" data-back></div><div class="pile" data-back></div><div class="pile" data-back></div>
+          </button>
+          <div class="wish-line" id="wishLine" aria-hidden="true"></div>
+          <div class="wheel" id="wheel" role="listbox" aria-label="裏向きのカード。左右に回して、1枚を選んでください" hidden></div>
+          <div class="swipe-hint" id="swipeHint" hidden>← 左右になぞって回せます →</div>
+        </div>
+        <button class="skip-link" id="skipRitual" type="button">長押しせずに進む</button>
         <div class="draw-reveal" data-bind="drawReveal">
           <p class="eyebrow">今日のカード</p>
           <p class="nm" data-bind="revealName"></p>
           <div class="en" data-bind="revealEn"></div>
+          <span class="new" data-bind="revealNew" hidden>図鑑に新しく登録</span>
+          <p class="teaser" data-bind="revealTeaser"></p>
         </div>
-        <div style="margin-top:auto">
+        <div class="draw-foot">
           <button class="btn btn-primary" id="toResultBtn" style="visibility:hidden">言葉を受け取る</button>
         </div>
       </section>
@@ -869,22 +928,20 @@
           <div class="date" data-bind="resultDate"></div>
           <div style="margin-top:8px"><span class="badge-draft">体験版・文言は監修前</span></div>
         </div>
-        <div class="result-card" data-bind="resultCard"></div>
+        <button class="result-card" type="button" id="zoomBtn" aria-label="カードを拡大して見る">
+          <span class="new-badge" data-bind="resultNew" hidden>NEW</span>
+          <span data-bind="resultCard"></span>
+          <span class="zoom-hint">タップで拡大</span>
+        </button>
         <h1 class="result-name" id="resultName" data-bind="resultName"></h1>
         <div class="result-en" data-bind="resultEn"></div>
         <div class="kw-chips" data-bind="resultKw"></div>
+        <div class="dex-line"><button type="button" data-go="collection" data-bind="dexLine"></button></div>
 
         <div class="divider">MESSAGE</div>
         <div class="card-panel">
           <p class="for-you" data-bind="forYou"></p>
           <p class="interp" data-bind="interp"></p>
-          <div class="action-box">
-            <div class="eyebrow">
-              <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0 Q8 8 16 8 Q8 8 8 16 Q8 8 0 8 Q8 8 8 0Z" fill="currentColor"/></svg>
-              今日の小さな行動
-            </div>
-            <p data-bind="action"></p>
-          </div>
           <div class="akari-word placeholder" data-bind="akariWord">
             <div class="eyebrow">朱里からのひと言</div>
             <p data-bind="akariWordText">ここに、朱里さんご本人のひと言が入ります（監修後）。</p>
@@ -892,34 +949,44 @@
           </div>
         </div>
 
-        <div class="divider">AFFIRMATION</div>
-        <ul class="affirm" data-bind="affirm"></ul>
-
-        <div class="divider">GUIDE VOICE</div>
-        <div class="card-panel">
-          <div class="audio-cta">
-            <div class="orb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg></div>
-            <div>
-              <h3>ガイド音声 <span class="small muted" data-bind="audioLen">約2分15秒</span></h3>
-              <div class="status" data-bind="audioStatus" role="status" aria-live="polite"><span class="spinner"></span>音声を準備中…</div>
-            </div>
-          </div>
-          <button class="btn btn-primary" id="toAudioBtn" style="margin-top:14px" disabled>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4.5 2.8v10.4L13 8z"/></svg>
-            音声を聴く
+        <div class="divider">TODAY'S MISSION</div>
+        <div class="mission" id="mission">
+          <div class="eyebrow">今日の小さな行動</div>
+          <p data-bind="action"></p>
+          <button class="stamp-btn" type="button" id="missionBtn">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><ellipse cx="12" cy="15.5" rx="5" ry="4"/><ellipse cx="6.5" cy="10" rx="1.9" ry="2.4"/><ellipse cx="10" cy="6.8" rx="1.9" ry="2.4"/><ellipse cx="14" cy="6.8" rx="1.9" ry="2.4"/><ellipse cx="17.5" cy="10" rx="1.9" ry="2.4"/></svg>
+            <span data-bind="missionLabel">できたらスタンプ</span>
           </button>
-          <button class="btn btn-soft" id="retryAudioBtn" style="display:none">音声だけ、もう一度準備する</button>
-          <button class="btn btn-ghost" id="captionsOnlyBtn" style="display:none">字幕だけで体験する</button>
-          <div class="center" style="margin-top:8px">
-            <span class="tts-label"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6.5"/><path d="M8 7v4M8 4.8v.4" stroke-linecap="round"/></svg>デモ用の合成音声</span>
+          <span class="later" data-bind="missionLater">夜、ホームでもう一度聞きますね。</span>
+          <div class="stamp" id="stamp" aria-hidden="true">
+            <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="50" cy="50" r="37" fill="none" stroke="currentColor" stroke-width="1.5"/><g fill="currentColor"><ellipse cx="50" cy="58" rx="13" ry="10.5"/><ellipse cx="35" cy="44" rx="5" ry="6.3"/><ellipse cx="44" cy="35.5" rx="5" ry="6.3"/><ellipse cx="56" cy="35.5" rx="5" ry="6.3"/><ellipse cx="65" cy="44" rx="5" ry="6.3"/></g><text x="50" y="86" text-anchor="middle" font-size="9" font-weight="700" fill="currentColor" letter-spacing="1">DONE</text></svg>
           </div>
+        </div>
+
+        <div class="divider">AFFIRMATION</div>
+        <p class="affirm-hint" data-bind="affirmHint">ひとつずつ触れて、心の中で唱えてみましょう</p>
+        <ul class="affirm" data-bind="affirm" style="padding:0;margin:0;display:grid;gap:10px"></ul>
+        <div class="omamori" data-bind="omamori" role="status">
+          <div class="t">今日のおまもりが、そろいました</div>
+          <div class="s">3つの言葉は、今日一日あなたのそばにあります。</div>
+        </div>
+
+        <div class="divider">LUCKY</div>
+        <div class="lucky" data-bind="lucky"></div>
+        <p class="lucky-note">カードを押すと、今日のラッキーがめくれます（遊びの要素です）</p>
+
+        <div style="margin-top:22px">
+          <button class="btn btn-soft" id="shareBtn" type="button">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+            今日のカードを画像にする
+          </button>
         </div>
 
         <details class="more">
           <summary>このカードについて</summary>
           <div class="inner">
             <dl class="kv">
-              <dt>象徴</dt><dd data-bind="cardSymbols"></dd>
+              <dt>描かれているもの</dt><dd data-bind="cardSymbols"></dd>
               <dt>一般的な意味</dt><dd data-bind="cardMeaning"></dd>
               <dt>向き</dt><dd>正位置で読んでいます</dd>
             </dl>
@@ -929,7 +996,7 @@
           <summary>あなたの回答から反映したこと</summary>
           <div class="inner">
             <dl class="kv" data-bind="reflected"></dl>
-            <p class="small muted" style="margin:10px 0 0">書いていただいた文章は、そのまま表示や音声には使わず、気持ちの種類だけを読み取っています。</p>
+            <p class="small muted" style="margin:10px 0 0">書いていただいた文章は、そのまま表示には使わず、気持ちの種類だけを読み取っています。</p>
           </div>
         </details>
         <details class="more">
@@ -939,9 +1006,8 @@
             <ul class="check-list" data-bind="rulesList"></ul>
             <p style="margin:12px 0 6px">自動チェック</p>
             <ul class="check-list" data-bind="checkList"></ul>
-            <p class="small muted" style="margin:10px 0 0">監修で最初に差し替えるのは、カードの読み方、避けたい言い回し、音声の最後の一言です。</p>
             <p style="margin:16px 0 0"><b>朱里さんの言葉を記録する</b></p>
-            <p class="small muted" style="margin:2px 0 0">「ご自身なら、このカードをどう読み、フォロワーにどんな一言を添えますか？」への答えをその場で残します。一言は結果画面と音声の最後にすぐ反映され、メソッドプロンプトの具体例として書き出せます。</p>
+            <p class="small muted" style="margin:2px 0 0">「ご自身なら、このカードをどう読み、フォロワーにどんな一言を添えますか？」への答えをその場で残します。一言は結果画面とシェア画像にすぐ反映され、Markdown で書き出せます。</p>
             <div class="sv-field">
               <label for="svReading">このカードの読み方（<span data-bind="svCardName"></span>）</label>
               <textarea class="field" id="svReading" maxlength="400" placeholder="例）このカードが出た朝は、答えを急がなくていいサイン。"></textarea>
@@ -960,58 +1026,22 @@
         </div>
       </section>
 
-      <!-- ガイド音声 -->
-      <section class="screen" data-screen="audio">
-        <div class="audio-wrap" id="audioWrap">
-          <div class="audio-card">
-            <div class="mini" data-bind="audioMini"></div>
-            <div>
-              <div class="eyebrow" data-bind="audioDate"></div>
-              <h2 data-bind="audioName"></h2>
-              <div class="mode-switch" role="group" aria-label="音声の時間帯">
-                <button type="button" data-mode="morning" aria-pressed="true">朝の音声</button>
-                <button type="button" data-mode="night" aria-pressed="false">夜の音声</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="caption-box" id="captionBox">
-            <div>
-              <div class="breath" aria-hidden="true"><div class="core"></div></div>
-              <p class="caption idle" id="caption" aria-live="polite">再生ボタンを押すと、ガイド音声が始まります。<br>イヤホンがあると、より心地よく聴けます。</p>
-            </div>
-          </div>
-
-          <div class="progress" id="progressWrap" role="progressbar" aria-label="再生位置" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="progressBar"></i></div>
-          <div class="time-row"><span id="timeNow">0:00</span><span id="timeTotal">約2:15</span></div>
-
-          <div class="controls">
-            <div class="ctrl-side">
-              <button class="ctrl-small" id="restartBtn" aria-label="最初から">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg>
-                最初から
-              </button>
-            </div>
-            <button class="play-btn" id="playBtn" aria-label="再生">
-              <svg id="playIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13L18.5 12z"/></svg>
-            </button>
-            <div class="ctrl-side">
-              <button class="ctrl-small" id="captionToggle" aria-pressed="true" aria-label="字幕">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 11h4M13 11h4M7 15h10" stroke-linecap="round"/></svg>
-                字幕
-              </button>
-            </div>
-          </div>
-          <div class="tts-under">
-            <span class="tts-label"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6.5"/><path d="M8 7v4M8 4.8v.4" stroke-linecap="round"/></svg><span data-bind="ttsLabel">デモ用の合成音声</span></span>
-          </div>
-          <p class="audio-note">画面を閉じたり、ほかのアプリに切り替えると一時停止します。<br>再開すると、止まった一文の頭から続きます。</p>
-
-          <div class="audio-done" id="audioDone">
-            <p>最後まで聴いてくださって、<br>ありがとうございました。</p>
-            <button class="btn btn-primary" data-go="home">ホームへ</button>
-          </div>
+      <!-- 図鑑 -->
+      <section class="screen" data-screen="collection" aria-labelledby="dexTitle">
+        <div class="dex-head">
+          <div class="eyebrow">カード図鑑</div>
+          <div class="num" id="dexTitle"><span data-bind="dexCount">0</span><small> / 78枚</small></div>
+          <div class="bar" style="max-width:280px;margin:8px auto 0"><i data-bind="dexBar" style="width:0"></i></div>
+          <div class="badges" data-bind="badges"></div>
         </div>
+        <div class="recent" data-bind="recentWrap" hidden>
+          <div class="eyebrow" style="margin-bottom:6px">最近引いたカード</div>
+          <div class="recent-row" data-bind="recent"></div>
+        </div>
+        <div class="filters" role="group" aria-label="表示するカード" data-bind="dexFilters"></div>
+        <div class="dex" data-bind="dex"></div>
+        <p class="small muted center" style="margin-top:14px">毎日1枚ずつ、引いたカードがここに集まります。</p>
+        <div style="margin-top:12px"><button class="btn btn-soft" data-go="home">ホームへ戻る</button></div>
       </section>
 
       <!-- ペイウォール -->
@@ -1023,10 +1053,10 @@
             <div class="c" data-back></div>
           </div>
           <h1 id="pwTitle">毎朝、今日のカードを</h1>
-          <p class="body">恋愛の状況に合わせた、<br>毎日のカードとガイド音声</p>
+          <p class="body">恋愛の状況に合わせた、<br>毎日のカードと小さなミッション</p>
           <ul class="feat">
-            <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M12 8l1.2 2.6L16 11l-2 2 .5 2.8L12 14.5 9.5 15.8 10 13l-2-2 2.8-.4z" stroke-linejoin="round"/></svg></span><span>毎朝1枚、あなたの恋の状況に合わせたカードと言葉</span></li>
-            <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg></span><span>約2〜3分のガイド音声。朝は一日の始まりに、夜はふり返りに</span></li>
+            <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M12 8l1.2 2.6L16 11l-2 2 .5 2.8L12 14.5 9.5 15.8 10 13l-2-2 2.8-.4z" stroke-linejoin="round"/></svg></span><span>毎朝1枚、78枚の黒猫のカードから、あなたの恋の状況に合わせた言葉</span></li>
+            <li><span class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><ellipse cx="12" cy="15.5" rx="5" ry="4"/><ellipse cx="6.5" cy="10" rx="1.9" ry="2.4"/><ellipse cx="10" cy="6.8" rx="1.9" ry="2.4"/><ellipse cx="14" cy="6.8" rx="1.9" ry="2.4"/><ellipse cx="17.5" cy="10" rx="1.9" ry="2.4"/></svg></span><span>今日の小さなミッションと肉球スタンプ。カード図鑑を集める楽しみも</span></li>
             <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span><span>相手の気持ちを決めつけず、今日できる小さな行動を一つ</span></li>
           </ul>
           <div class="price">
@@ -1046,6 +1076,12 @@
     </main>
   </div>
 
+  <!-- 拡大表示 -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="カードの拡大表示">
+    <button class="x" type="button" id="lightboxClose" aria-label="閉じる">×</button>
+    <div><div data-bind="lightboxImg"></div><div class="cap" data-bind="lightboxCap"></div></div>
+  </div>
+
   <!-- 設定シート -->
   <div class="sheet-backdrop" id="sheetBackdrop"></div>
   <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
@@ -1058,7 +1094,6 @@
   <script src="minor-cards.js"></script>
   <script src="cards.js"></script>
   <script src="generator.js"></script>
-  <script src="voice.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
