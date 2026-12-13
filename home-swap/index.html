@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SUMIKA SWAP — 家を交換して、世界に暮らす旅へ</title>
+<style>
+  :root{
+    --green:#1f4d3f; --green-2:#2e6b57; --cream:#fbf6ec; --sand:#f1e6d0;
+    --mustard:#e0a526; --coral:#e2725b; --ink:#1d2421; --muted:#5f6b66;
+    --line:#e4dccb; --white:#fff; --radius:18px;
+    --shadow:0 10px 30px rgba(31,77,63,.12);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",system-ui,sans-serif;color:var(--ink);background:var(--cream);line-height:1.7}
+  a{color:inherit;text-decoration:none}
+  button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border-radius:999px;font-weight:700;transition:.2s}
+  .btn-primary{background:var(--green);color:#fff}
+  .btn-primary:hover{background:var(--green-2);transform:translateY(-1px)}
+  .btn-ghost{border:1.5px solid var(--green);color:var(--green)}
+  .btn-ghost:hover{background:var(--green);color:#fff}
+  .btn-accent{background:var(--mustard);color:var(--ink)}
+  .btn-accent:hover{filter:brightness(1.05);transform:translateY(-1px)}
+  .eyebrow{font-size:.8rem;letter-spacing:.18em;font-weight:700;color:var(--coral);text-transform:uppercase}
+  h2.title{font-size:clamp(1.6rem,3vw,2.4rem);line-height:1.35;margin:8px 0 14px;font-weight:800;color:var(--green)}
+  .lead{color:var(--muted);max-width:640px}
+  section{padding:90px 0}
+
+  /* header */
+  header{position:sticky;top:0;z-index:50;background:rgba(251,246,236,.9);backdrop-filter:blur(10px);border-bottom:1px solid transparent;transition:.2s}
+  header.scrolled{border-color:var(--line)}
+  .nav{display:flex;align-items:center;justify-content:space-between;height:72px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:900;font-size:1.25rem;color:var(--green);letter-spacing:.04em}
+  .logo svg{width:34px;height:34px}
+  .nav-links{display:flex;gap:28px;font-weight:600;font-size:.95rem}
+  .nav-links a{position:relative;padding:4px 0}
+  .nav-links a::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:0;background:var(--coral);transition:.2s}
+  .nav-links a:hover::after{width:100%}
+  .nav-cta{display:flex;gap:10px;align-items:center}
+  .fav-count{position:relative;padding:8px}
+  .fav-count span{position:absolute;top:0;right:0;background:var(--coral);color:#fff;font-size:.7rem;border-radius:999px;min-width:18px;height:18px;display:grid;place-items:center;padding:0 4px}
+  .menu-btn{display:none}
+
+  /* hero */
+  .hero{padding:50px 0 80px;position:relative;overflow:hidden}
+  .hero-grid{display:grid;grid-template-columns:1.05fr 1fr;gap:50px;align-items:center}
+  .hero h1{font-size:clamp(2.1rem,4.6vw,3.6rem);line-height:1.25;font-weight:900;color:var(--green);letter-spacing:-.01em}
+  .hero h1 em{font-style:normal;color:var(--coral);position:relative}
+  .hero h1 em::after{content:"";position:absolute;left:0;right:0;bottom:4px;height:10px;background:var(--mustard);opacity:.35;z-index:-1;border-radius:4px}
+  .hero p.sub{margin:18px 0 28px;font-size:1.08rem;color:var(--muted)}
+  .search{background:#fff;border-radius:22px;box-shadow:var(--shadow);padding:10px;display:grid;grid-template-columns:1.4fr 1fr .8fr auto;gap:4px}
+  .search label{display:block;padding:8px 14px;border-radius:14px;transition:.15s}
+  .search label:hover{background:var(--cream)}
+  .search small{display:block;font-size:.72rem;font-weight:700;color:var(--muted)}
+  .search input,.search select{border:none;outline:none;font:inherit;font-size:.95rem;width:100%;background:transparent;color:var(--ink)}
+  .search .btn{border-radius:16px;padding:0 24px}
+  .mode-toggle{display:inline-flex;background:var(--sand);padding:4px;border-radius:999px;margin-bottom:14px}
+  .mode-toggle button{padding:8px 16px;border-radius:999px;font-weight:700;font-size:.85rem;color:var(--muted)}
+  .mode-toggle button.on{background:#fff;color:var(--green);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  .hero-art{position:relative;height:520px}
+  .hero-art .card{position:absolute;border-radius:24px;overflow:hidden;box-shadow:var(--shadow);background:#fff}
+  .hero-art .card svg{display:block;width:100%;height:100%}
+  .hero-art .c1{width:62%;height:68%;left:0;top:6%;transform:rotate(-3deg)}
+  .hero-art .c2{width:52%;height:56%;right:0;bottom:0;transform:rotate(4deg)}
+  .swap-badge{position:absolute;left:50%;top:50%;transform:translate(-30%,-10%);width:84px;height:84px;border-radius:50%;background:var(--mustard);display:grid;place-items:center;box-shadow:var(--shadow);z-index:3;animation:spin 8s linear infinite}
+  .swap-badge svg{width:40px;height:40px}
+  @keyframes spin{to{transform:translate(-30%,-10%) rotate(360deg)}}
+  .floating-tag{position:absolute;background:#fff;padding:10px 14px;border-radius:14px;box-shadow:var(--shadow);font-size:.82rem;font-weight:700;display:flex;gap:8px;align-items:center;z-index:4}
+  .floating-tag .dot{width:10px;height:10px;border-radius:50%;background:#3bb273}
+  .t1{right:6%;top:4%}.t2{left:4%;bottom:6%}
+
+  /* stats */
+  .stats{background:var(--green);color:#fff;padding:36px 0}
+  .stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;text-align:center}
+  .stats b{display:block;font-size:2rem;font-weight:900;color:var(--mustard)}
+  .stats span{font-size:.88rem;opacity:.85}
+
+  /* how */
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:40px}
+  .step{background:#fff;border-radius:var(--radius);padding:30px;border:1px solid var(--line);position:relative;transition:.2s}
+  .step:hover{transform:translateY(-4px);box-shadow:var(--shadow)}
+  .step .num{width:44px;height:44px;border-radius:12px;background:var(--sand);display:grid;place-items:center;font-weight:900;color:var(--green);margin-bottom:16px}
+  .step h3{font-size:1.15rem;margin-bottom:6px;color:var(--green)}
+  .step p{color:var(--muted);font-size:.95rem}
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:28px}
+  .mode{border-radius:var(--radius);padding:34px;display:flex;gap:20px;align-items:flex-start}
+  .mode.m1{background:#e7f0ea}.mode.m2{background:#fbeccc}
+  .mode .ic{flex:0 0 56px;height:56px;border-radius:16px;background:#fff;display:grid;place-items:center;font-size:1.6rem}
+  .mode h3{color:var(--green);margin-bottom:4px}
+  .mode p{font-size:.95rem;color:var(--muted)}
+
+  /* listings */
+  .list-head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:26px 0}
+  .chip{padding:9px 16px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:600;font-size:.88rem;transition:.15s}
+  .chip:hover{border-color:var(--green)}
+  .chip.on{background:var(--green);border-color:var(--green);color:#fff}
+  .sort{display:flex;gap:10px;align-items:center;font-size:.9rem;color:var(--muted)}
+  .sort select{padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);font:inherit;background:#fff}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:26px}
+  .home{cursor:pointer;animation:fadeUp .4s both}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}}
+  .home .pic{position:relative;aspect-ratio:4/3;border-radius:var(--radius);overflow:hidden;background:var(--sand)}
+  .home .pic svg{width:100%;height:100%;display:block;transition:transform .5s}
+  .home:hover .pic svg{transform:scale(1.05)}
+  .heart{position:absolute;top:12px;right:12px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;transition:.15s;z-index:2}
+  .heart:hover{transform:scale(1.1)}
+  .heart svg{width:20px;height:20px;fill:none;stroke:var(--ink);stroke-width:2}
+  .heart.on svg{fill:var(--coral);stroke:var(--coral)}
+  .badge{position:absolute;left:12px;top:12px;background:#fff;font-size:.72rem;font-weight:800;padding:5px 10px;border-radius:999px;color:var(--green)}
+  .home .meta{padding:12px 4px 0}
+  .home .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .home h4{font-size:1rem;font-weight:700}
+  .home .rating{font-size:.85rem;font-weight:700;white-space:nowrap}
+  .home .sub{font-size:.86rem;color:var(--muted)}
+  .home .pts{margin-top:4px;font-size:.88rem}
+  .home .pts b{color:var(--green)}
+  .empty{grid-column:1/-1;text-align:center;padding:60px;color:var(--muted)}
+  .more{text-align:center;margin-top:40px}
+
+  /* destinations */
+  .dest-wrap{position:relative}
+  .dests{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:30px 0 10px;scrollbar-width:none}
+  .dests::-webkit-scrollbar{display:none}
+  .dest{flex:0 0 220px;height:290px;border-radius:var(--radius);position:relative;overflow:hidden;scroll-snap-align:start;cursor:pointer;color:#fff}
+  .dest svg{position:absolute;inset:0;width:100%;height:100%}
+  .dest::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.55),transparent 55%)}
+  .dest div{position:absolute;left:18px;bottom:16px;z-index:2}
+  .dest b{display:block;font-size:1.2rem}
+  .dest span{font-size:.82rem;opacity:.9}
+  .arrows{display:flex;gap:8px}
+  .arrows button{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--green);color:var(--green);font-size:1.1rem}
+  .arrows button:hover{background:var(--green);color:#fff}
+
+  /* trust */
+  .trust{background:#fff}
+  .trust-grid{display:grid;grid-template-columns:1fr 1fr;gap:60px;align-items:center}
+  .trust ul{list-style:none;margin-top:24px;display:grid;gap:18px}
+  .trust li{display:flex;gap:16px}
+  .trust li .ic{flex:0 0 46px;height:46px;border-radius:14px;background:#e7f0ea;display:grid;place-items:center;font-size:1.3rem}
+  .trust li b{display:block;color:var(--green)}
+  .trust li span{font-size:.92rem;color:var(--muted)}
+  .shield{aspect-ratio:1;border-radius:30px;background:radial-gradient(circle at 30% 30%,#2e6b57,#1f4d3f);display:grid;place-items:center;position:relative;overflow:hidden}
+  .shield svg{width:60%}
+
+  /* voices */
+  .voices{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:40px}
+  .voice{background:#fff;border-radius:var(--radius);padding:28px;border:1px solid var(--line)}
+  .voice p{font-size:.95rem;margin-bottom:18px}
+  .voice .who{display:flex;gap:12px;align-items:center;font-size:.88rem}
+  .voice .av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800}
+  .stars{color:var(--mustard);letter-spacing:2px;margin-bottom:10px}
+  .demo-note{font-size:.78rem;color:var(--muted);margin-top:16px}
+
+  /* pricing */
+  .pricing{background:var(--sand)}
+  .price-grid{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:40px;max-width:900px;margin-left:auto;margin-right:auto}
+  .plan{background:#fff;border-radius:24px;padding:36px;border:2px solid transparent;position:relative}
+  .plan.best{border-color:var(--green)}
+  .plan .tag{position:absolute;top:-14px;left:36px;background:var(--coral);color:#fff;font-size:.78rem;font-weight:800;padding:4px 12px;border-radius:999px}
+  .plan h3{color:var(--green);font-size:1.3rem}
+  .plan .price{font-size:2.4rem;font-weight:900;margin:10px 0}
+  .plan .price small{font-size:.95rem;color:var(--muted);font-weight:600}
+  .plan ul{list-style:none;margin:20px 0 28px;display:grid;gap:10px;font-size:.95rem}
+  .plan li::before{content:"✓";color:var(--green-2);font-weight:900;margin-right:10px}
+  .plan .btn{width:100%;justify-content:center}
+
+  /* faq */
+  .faq{max-width:820px;margin:40px auto 0}
+  details{background:#fff;border-radius:14px;margin-bottom:12px;border:1px solid var(--line);overflow:hidden}
+  summary{padding:20px 24px;font-weight:700;cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:"+";font-size:1.4rem;color:var(--green);transition:.2s}
+  details[open] summary::after{transform:rotate(45deg)}
+  details p{padding:0 24px 20px;color:var(--muted)}
+
+  /* cta */
+  .cta{background:var(--green);color:#fff;border-radius:30px;padding:60px;display:flex;justify-content:space-between;align-items:center;gap:30px;flex-wrap:wrap;position:relative;overflow:hidden}
+  .cta h2{font-size:clamp(1.5rem,3vw,2.2rem);line-height:1.4}
+  .cta p{opacity:.85}
+  .cta::before{content:"";position:absolute;width:320px;height:320px;border-radius:50%;background:var(--mustard);opacity:.15;right:-80px;top:-120px}
+
+  footer{background:var(--ink);color:#cfd6d2;padding:70px 0 30px;font-size:.9rem}
+  .foot-grid{display:grid;grid-template-columns:1.5fr repeat(3,1fr);gap:40px}
+  footer h5{color:#fff;margin-bottom:14px;font-size:.95rem}
+  footer ul{list-style:none;display:grid;gap:8px}
+  footer a:hover{color:var(--mustard)}
+  .foot-bottom{border-top:1px solid #333;margin-top:50px;padding-top:24px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:.82rem;opacity:.7}
+  footer .logo{color:#fff}
+
+  /* modal */
+  .overlay{position:fixed;inset:0;background:rgba(20,30,26,.55);z-index:100;display:none;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(3px)}
+  .overlay.show{display:flex;animation:fade .2s}
+  @keyframes fade{from{opacity:0}}
+  .modal{background:#fff;border-radius:26px;max-width:920px;width:100%;max-height:92vh;overflow:auto;position:relative;animation:pop .25s}
+  @keyframes pop{from{transform:scale(.96);opacity:0}}
+  .modal .close{position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.15);font-size:1.2rem;z-index:3}
+  .gallery{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr;gap:6px;height:340px}
+  .gallery div{overflow:hidden}
+  .gallery div:first-child{grid-row:1/3}
+  .gallery svg{width:100%;height:100%;display:block}
+  .m-body{padding:30px;display:grid;grid-template-columns:1.5fr 1fr;gap:30px}
+  .m-body h3{font-size:1.5rem;color:var(--green);line-height:1.4}
+  .host{display:flex;gap:12px;align-items:center;padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:16px 0}
+  .amen{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:.92rem;margin-top:10px}
+  .book{border:1px solid var(--line);border-radius:18px;padding:22px;align-self:start;position:sticky;top:10px}
+  .book .p{font-size:1.4rem;font-weight:900;color:var(--green)}
+  .book label{display:block;font-size:.78rem;font-weight:700;color:var(--muted);margin-top:12px}
+  .book input,.book select{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;margin-top:4px}
+  .book .btn{width:100%;justify-content:center;margin-top:16px}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:12px;font-size:.75rem;text-align:center}
+  .cal span{padding:6px 0;border-radius:6px}
+  .cal .h{font-weight:800;color:var(--muted)}
+  .cal .ok{background:#e7f0ea;color:var(--green);font-weight:700}
+  .cal .ng{color:#bbb;text-decoration:line-through}
+  .small-modal{max-width:440px;padding:36px}
+  .small-modal h3{color:var(--green);font-size:1.4rem;margin-bottom:6px}
+  .small-modal input{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;font:inherit;margin-top:12px}
+  .small-modal .btn{width:100%;justify-content:center;margin-top:18px}
+
+  .toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,120px);background:var(--ink);color:#fff;padding:14px 22px;border-radius:14px;z-index:200;transition:.3s;font-weight:600;box-shadow:var(--shadow)}
+  .toast.show{transform:translate(-50%,0)}
+
+  @media (max-width:900px){
+    .hero-grid,.trust-grid,.m-body{grid-template-columns:1fr}
+    .hero-art{height:360px}
+    .nav-links{display:none}
+    .nav-links.open{display:flex;flex-direction:column;position:absolute;top:72px;left:0;right:0;background:var(--cream);padding:20px 24px;border-bottom:1px solid var(--line)}
+    .menu-btn{display:block;font-size:1.5rem}
+    .nav-cta .btn-ghost{display:none}
+    .search{grid-template-columns:1fr 1fr}
+    .search .btn{grid-column:1/-1;padding:14px}
+    .steps,.voices{grid-template-columns:1fr}
+    .modes,.price-grid{grid-template-columns:1fr}
+    .stats-grid{grid-template-columns:repeat(2,1fr)}
+    .foot-grid{grid-template-columns:1fr 1fr}
+    .gallery{height:240px}
+    .cta{padding:36px}
+  }
+</style>
+</head>
+<body>
+
+<header id="hdr">
+  <div class="wrap nav">
+    <a href="#" class="logo">
+      <svg viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#1f4d3f"/><path d="M9 21 L20 11 L31 21" stroke="#e0a526" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 19v11h14V19" stroke="#fbf6ec" stroke-width="3" fill="none" stroke-linejoin="round"/><path d="M17 25h6m-2-2 2 2-2 2" stroke="#e2725b" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      SUMIKA SWAP
+    </a>
+    <nav class="nav-links" id="navLinks">
+      <a href="#homes">家を探す</a>
+      <a href="#how">しくみ</a>
+      <a href="#trust">安心・安全</a>
+      <a href="#pricing">料金</a>
+      <a href="#faq">よくある質問</a>
+    </nav>
+    <div class="nav-cta">
+      <button class="fav-count" id="favBtn" title="お気に入り">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7.5-4.6-9.5-9.2C1 8.2 3.4 4.5 7 4.5c2 0 3.5 1.1 5 3 1.5-1.9 3-3 5-3 3.6 0 6 3.7 4.5 7.3C19.5 16.4 12 21 12 21z"/></svg>
+        <span id="favNum">0</span>
+      </button>
+      <button class="btn btn-ghost" data-open="login">ログイン</button>
+      <button class="btn btn-primary" data-open="signup">無料で登録</button>
+      <button class="menu-btn" id="menuBtn" aria-label="メニュー">☰</button>
+    </div>
+  </div>
+</header>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <div class="mode-toggle" id="modeToggle">
+        <button class="on" data-mode="all">すべての交換</button>
+        <button data-mode="mutual">相互交換</button>
+        <button data-mode="points">ドングリで滞在</button>
+      </div>
+      <h1>家を交換して、<br><em>世界に暮らす</em>旅へ。</h1>
+      <p class="sub">宿泊費の代わりに、あなたの家を。世界中のホストと住まいを交換して、観光客ではなく「住人」として旅をしよう。</p>
+      <form class="search" id="searchForm">
+        <label><small>行き先</small><input id="qDest" placeholder="都市・国・エリア" list="destList"></label>
+        <label><small>チェックイン</small><input type="date" id="qDate"></label>
+        <label><small>人数</small>
+          <select id="qGuests"><option value="1">1人</option><option value="2" selected>2人</option><option value="4">3〜4人</option><option value="6">5人以上</option></select>
+        </label>
+        <button class="btn btn-primary" type="submit">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>検索
+        </button>
+      </form>
+      <datalist id="destList"></datalist>
+    </div>
+    <div class="hero-art">
+      <div class="card c1" id="heroA"></div>
+      <div class="card c2" id="heroB"></div>
+      <div class="swap-badge"><svg viewBox="0 0 24 24" fill="none" stroke="#1d2421" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg></div>
+      <div class="floating-tag t1"><span class="dot"></span>リスボンとの交換が成立しました</div>
+      <div class="floating-tag t2">🌰 +120 ドングリ獲得</div>
+    </div>
+  </div>
+</section>
+
+<div class="stats">
+  <div class="wrap stats-grid">
+    <div><b data-count="140">0</b><span>以上の国と地域</span></div>
+    <div><b data-count="95000">0</b><span>件の登録ハウス</span></div>
+    <div><b data-count="0" data-text="0円">0</b><span>交換ごとの宿泊費</span></div>
+    <div><b data-count="4.8" data-dec="1">0</b><span>平均レビュー評価</span></div>
+  </div>
+</div>
+
+<!-- HOW -->
+<section id="how">
+  <div class="wrap">
+    <div class="eyebrow">How it works</div>
+    <h2 class="title">3ステップで、はじめての家交換</h2>
+    <p class="lead">ホテルを探す代わりに、あなたと同じように旅を愛するメンバーとつながりましょう。</p>
+    <div class="steps">
+      <div class="step"><div class="num">1</div><h3>家を登録する</h3><p>写真と紹介文を載せて、あなたの住まいを紹介。一軒家でもワンルームでも、別荘でもOK。</p></div>
+      <div class="step"><div class="num">2</div><h3>メッセージを送る</h3><p>行きたい場所の家を見つけたら、ホストに連絡。日程や家のルールを相談しましょう。</p></div>
+      <div class="step"><div class="num">3</div><h3>鍵を交換して出発</h3><p>交換が確定したら、あとは旅に出るだけ。滞在中はメンバーサポートが見守ります。</p></div>
+    </div>
+    <div class="modes">
+      <div class="mode m1"><div class="ic">🔁</div><div><h3>相互交換</h3><p>同じ時期にお互いの家に泊まるクラシックな交換。家族旅行や長期滞在にぴったり。</p></div></div>
+      <div class="mode m2"><div class="ic">🌰</div><div><h3>ドングリ交換</h3><p>ゲストを迎えると「ドングリ」が貯まり、好きな時期に好きな家で使えます。日程が合わなくても大丈夫。</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- LISTINGS -->
+<section id="homes" style="padding-top:20px">
+  <div class="wrap">
+    <div class="list-head">
+      <div>
+        <div class="eyebrow">Featured homes</div>
+        <h2 class="title">いま人気の住まい</h2>
+      </div>
+      <div class="sort">並び替え
+        <select id="sortSel">
+          <option value="pop">おすすめ順</option>
+          <option value="rating">評価が高い順</option>
+          <option value="ptsAsc">ドングリが少ない順</option>
+          <option value="ptsDesc">ドングリが多い順</option>
+        </select>
+      </div>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="grid" id="grid"></div>
+    <div class="more"><button class="btn btn-ghost" id="moreBtn">もっと見る</button></div>
+  </div>
+</section>
+
+<!-- DESTINATIONS -->
+<section style="padding-top:10px">
+  <div class="wrap">
+    <div class="list-head">
+      <div><div class="eyebrow">Inspiration</div><h2 class="title">次の旅先を見つけよう</h2></div>
+      <div class="arrows"><button id="dPrev">←</button><button id="dNext">→</button></div>
+    </div>
+    <div class="dests" id="dests"></div>
+  </div>
+</section>
+
+<!-- TRUST -->
+<section class="trust" id="trust">
+  <div class="wrap trust-grid">
+    <div class="shield">
+      <svg viewBox="0 0 200 220"><path d="M100 10 L180 40 V110 C180 160 140 195 100 210 C60 195 20 160 20 110 V40 Z" fill="#fbf6ec"/><path d="M100 30 L162 54 V110 C162 148 132 176 100 188 C68 176 38 148 38 110 V54 Z" fill="#e0a526"/><path d="M68 108 L92 132 L136 86" stroke="#1f4d3f" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div>
+      <div class="eyebrow">Trust & safety</div>
+      <h2 class="title">信頼でつながる<br>コミュニティ</h2>
+      <p class="lead">安心して家を任せられるよう、いくつもの仕組みでメンバーを守っています。</p>
+      <ul>
+        <li><div class="ic">🪪</div><div><b>本人確認</b><span>すべてのメンバーに身分証の確認を実施。認証済みバッジで一目でわかります。</span></div></li>
+        <li><div class="ic">🛡️</div><div><b>住まいの保証</b><span>万が一の破損や盗難にも、年会員なら保証プログラムでカバー。</span></div></li>
+        <li><div class="ic">💬</div><div><b>24時間サポート</b><span>旅の前も最中も、困ったときはいつでもサポートチームへ。</span></div></li>
+        <li><div class="ic">⭐</div><div><b>相互レビュー</b><span>交換後はお互いにレビュー。誠実なメンバーが自然と集まります。</span></div></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- VOICES -->
+<section>
+  <div class="wrap">
+    <div class="eyebrow">Stories</div>
+    <h2 class="title">メンバーの声</h2>
+    <div class="voices">
+      <div class="voice"><div class="stars">★★★★★</div><p>「京都の町家とバルセロナのアパートを3週間交換。子どもたちが近所のパン屋さんと友達になって、まるで現地に住んでいるようでした。」</p><div class="who"><div class="av" style="background:#e2725b">M</div><div><b>Mさん</b><br><span style="color:var(--muted)">家族4人・京都</span></div></div></div>
+      <div class="voice"><div class="stars">★★★★★</div><p>「リタイア後の夫婦旅にぴったり。ドングリを貯めて、冬はポルトガル、夏は北海道で過ごしています。」</p><div class="who"><div class="av" style="background:#2e6b57">K</div><div><b>Kさん</b><br><span style="color:var(--muted)">夫婦・横浜</span></div></div></div>
+      <div class="voice"><div class="stars">★★★★☆</div><p>「リモートワークしながら1か月ずつ各地を転々と。ワークスペース付きの家で検索できるのが便利です。」</p><div class="who"><div class="av" style="background:#e0a526">S</div><div><b>Sさん</b><br><span style="color:var(--muted)">フリーランス・福岡</span></div></div></div>
+    </div>
+    <p class="demo-note">※ このページはデモです。掲載されている家・メンバー・レビューはすべて架空のものです。</p>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section class="pricing" id="pricing">
+  <div class="wrap">
+    <div style="text-align:center">
+      <div class="eyebrow">Membership</div>
+      <h2 class="title">1年間、何度でも交換し放題</h2>
+      <p class="lead" style="margin:0 auto">宿泊ごとの手数料はかかりません。登録と家の掲載は無料です。</p>
+    </div>
+    <div class="price-grid">
+      <div class="plan">
+        <h3>フリー</h3>
+        <div class="price">¥0</div>
+        <ul><li>家の掲載・プロフィール作成</li><li>家の検索・お気に入り保存</li><li>交換リクエストの受信</li><li>ウェルカムドングリ 250</li></ul>
+        <button class="btn btn-ghost" data-open="signup">無料ではじめる</button>
+      </div>
+      <div class="plan best">
+        <span class="tag">いちばん人気</span>
+        <h3>年間メンバー</h3>
+        <div class="price">¥24,000<small> / 年</small></div>
+        <ul><li>交換回数 無制限</li><li>交換リクエストの送信</li><li>住まいの保証プログラム</li><li>キャンセル時の代替宿サポート</li><li>24時間メンバーサポート</li></ul>
+        <button class="btn btn-primary" data-open="signup">メンバーになる</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section id="faq">
+  <div class="wrap">
+    <div style="text-align:center"><div class="eyebrow">FAQ</div><h2 class="title">よくある質問</h2></div>
+    <div class="faq">
+      <details open><summary>本当に宿泊費はかからないの？</summary><p>はい。メンバー同士でお金のやり取りは一切ありません。必要なのは年会費のみで、何回交換しても追加費用はかかりません。</p></details>
+      <details><summary>「ドングリ」とは何ですか？</summary><p>SUMIKA SWAP内で使えるポイントです。ゲストを迎えると1泊ごとに貯まり、相手の家に泊まるときに使えます。家の広さや立地によって1泊あたりのドングリ数が変わります。</p></details>
+      <details><summary>同じ日程で交換できる相手が見つかりません。</summary><p>ドングリ交換なら、日程を合わせる必要はありません。空いている時期に誰かを迎えてドングリを貯め、行きたいときに使いましょう。</p></details>
+      <details><summary>自分の家が狭い・地方にあっても大丈夫？</summary><p>もちろんです。ワンルームから田舎の古民家まで、どんな家にも訪れたい人がいます。地元ならではの魅力を紹介文に書いてみましょう。</p></details>
+      <details><summary>家が汚されたり壊されたりしたら？</summary><p>年間メンバーは住まいの保証プログラムの対象です。サポートチームが状況を確認し、修理費用などを補償します。</p></details>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="wrap">
+    <div class="cta">
+      <div><h2>あなたの家が、<br>次の旅のチケットになる。</h2><p>いま登録すると、ウェルカムドングリ250をプレゼント。</p></div>
+      <button class="btn btn-accent" data-open="signup">無料で家を登録する →</button>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <div class="logo" style="margin-bottom:14px">SUMIKA SWAP</div>
+        <p style="max-width:300px">旅する人と、住まいをひらく人をつなぐ、家交換コミュニティ。</p>
+      </div>
+      <div><h5>探す</h5><ul><li><a href="#homes">人気の住まい</a></li><li><a href="#homes">海辺の家</a></li><li><a href="#homes">都市のアパート</a></li><li><a href="#homes">山と森の家</a></li></ul></div>
+      <div><h5>SUMIKA SWAP</h5><ul><li><a href="#how">しくみ</a></li><li><a href="#trust">安心・安全</a></li><li><a href="#pricing">料金</a></li><li><a href="#faq">ヘルプ</a></li></ul></div>
+      <div><h5>フォロー</h5><ul><li><a href="#">Instagram</a></li><li><a href="#">YouTube</a></li><li><a href="#">ニュースレター</a></li></ul></div>
+    </div>
+    <div class="foot-bottom"><span>© 2026 SUMIKA SWAP（デモサイト）</span><span>利用規約 · プライバシー · 特定商取引法に基づく表記</span></div>
+  </div>
+</footer>
+
+<!-- detail modal -->
+<div class="overlay" id="detailOv"><div class="modal" id="detail"></div></div>
+
+<!-- auth modal -->
+<div class="overlay" id="authOv">
+  <div class="modal small-modal" id="authBox"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------- procedural house illustrations ---------- */
+function rng(seed){let s=seed%2147483647;if(s<=0)s+=2147483646;return()=>(s=s*16807%2147483647)/2147483647}
+const SKIES={beach:["#8fd3f4","#fdf1d6"],city:["#f7b267","#f4845f"],mountain:["#a1c4fd","#e6eefc"],country:["#c3e7b0","#fff6dc"],snow:["#c9d6ff","#f4f7ff"],island:["#66d1c8","#fff4d8"]};
+function houseSVG(seed,type,opt={}){
+  const r=rng(seed*97+13), [s1,s2]=SKIES[type]||SKIES.country, id='g'+seed+type+(opt.k||'');
+  const walls=["#fbf6ec","#f6d6b8","#e8efe9","#fde2c2","#f2c6c2","#dfe7f5","#fff"];
+  const roofs=["#1f4d3f","#e2725b","#7a4b3a","#2f3e46","#e0a526","#5b6c8f"];
+  const wall=walls[Math.floor(r()*walls.length)], roof=roofs[Math.floor(r()*roofs.length)];
+  let g='';
+  // backdrop by type
+  if(type==='beach'||type==='island'){
+    g+=`<circle cx="${300+r()*60}" cy="70" r="34" fill="#ffe08a"/>`;
+    g+=`<rect y="200" width="400" height="100" fill="#4fb3d9"/><path d="M0 210 Q50 200 100 210 T200 210 T300 210 T400 210" stroke="#fff" stroke-width="3" fill="none" opacity=".7"/>`;
+    g+=`<path d="M0 240 Q200 215 400 245 V300 H0Z" fill="#f3dca8"/>`;
+    if(type==='island'){g+=palm(40,250)+palm(350,255)}
+  }else if(type==='mountain'||type==='snow'){
+    g+=`<path d="M-20 220 L90 80 L170 180 L250 60 L420 230 Z" fill="${type==='snow'?'#8ea6c8':'#5c8a73'}"/>`;
+    g+=`<path d="M70 105 L90 80 L112 108 L100 104 L90 112 Z M230 88 L250 60 L272 90 L258 86 L248 96 Z" fill="#fff"/>`;
+    g+=`<rect y="225" width="400" height="80" fill="${type==='snow'?'#f4f7ff':'#7fb069'}"/>`;
+    for(let i=0;i<5;i++){const x=20+i*85+r()*20;g+=tree(x,232,type==='snow')}
+  }else if(type==='city'){
+    for(let i=0;i<9;i++){const w=30+r()*30,h=60+r()*110,x=i*48-10;g+=`<rect x="${x}" y="${230-h}" width="${w}" height="${h}" fill="#000" opacity="${.12+r()*.12}"/>`}
+    g+=`<rect y="230" width="400" height="80" fill="#cfc6b6"/>`;
+  }else{
+    g+=`<circle cx="70" cy="70" r="28" fill="#fff3b0"/>`;
+    g+=`<path d="M0 200 Q100 150 200 190 T400 180 V300 H0Z" fill="#9cc98a"/><path d="M0 235 Q150 205 400 230 V300 H0Z" fill="#7fb069"/>`;
+    g+=tree(40,232)+tree(360,236);
+  }
+  // house
+  const big=type==='city'?0:1, hx=120+r()*30, hw=150+r()*20, hh=80+r()*20, base=255;
+  if(type==='city'){
+    g+=`<rect x="110" y="60" width="180" height="200" fill="${wall}" stroke="#00000022"/>`;
+    for(let y=80;y<230;y+=38)for(let x=126;x<280;x+=40)g+=`<rect x="${x}" y="${y}" width="24" height="26" rx="3" fill="${r()>.4?'#ffe8a3':'#9bb4c9'}"/><rect x="${x-3}" y="${y+26}" width="30" height="4" fill="${roof}"/>`;
+    g+=`<rect x="185" y="226" width="30" height="34" fill="${roof}"/>`;
+  }else{
+    const roofH=48+r()*14, flat=r()>.75;
+    g+=`<rect x="${hx}" y="${base-hh}" width="${hw}" height="${hh}" fill="${wall}"/>`;
+    g+= flat? `<rect x="${hx-8}" y="${base-hh-14}" width="${hw+16}" height="16" fill="${roof}"/>`
+            : `<path d="M${hx-14} ${base-hh+2} L${hx+hw/2} ${base-hh-roofH} L${hx+hw+14} ${base-hh+2} Z" fill="${roof}"/>`;
+    g+=`<rect x="${hx+hw/2-14}" y="${base-44}" width="28" height="44" rx="3" fill="${roof}" opacity=".85"/>`;
+    g+=`<rect x="${hx+16}" y="${base-hh+18}" width="30" height="26" rx="3" fill="#ffe8a3"/><rect x="${hx+hw-46}" y="${base-hh+18}" width="30" height="26" rx="3" fill="#9bb4c9"/>`;
+    if(!flat && r()>.5) g+=`<rect x="${hx+hw-40}" y="${base-hh-roofH+10}" width="14" height="30" fill="#7a4b3a"/>`;
+    if(type==='beach'||type==='island') g+=`<rect x="${hx-20}" y="${base-4}" width="${hw+40}" height="6" fill="#c89f6b"/>`;
+    if(r()>.5) g+=`<rect x="${hx+hw+20}" y="${base-26}" width="40" height="12" rx="6" fill="#4fb3d9"/>`;
+  }
+  return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s1}"/><stop offset="1" stop-color="${s2}"/></linearGradient></defs><rect width="400" height="300" fill="url(#${id})"/>${cloud(r)}${g}</svg>`;
+}
+function tree(x,y,snow){return `<rect x="${x-3}" y="${y-8}" width="6" height="14" fill="#6b4a33"/><path d="M${x-16} ${y-6} L${x} ${y-46} L${x+16} ${y-6}Z" fill="${snow?'#3e6b5a':'#2e6b57'}"/>${snow?`<path d="M${x-7} ${y-28} L${x} ${y-46} L${x+7} ${y-28}Z" fill="#fff"/>`:''}`}
+function palm(x,y){return `<path d="M${x} ${y} Q${x+6} ${y-50} ${x+2} ${y-80}" stroke="#7a4b3a" stroke-width="6" fill="none"/><path d="M${x+2} ${y-80} q-30 -6 -42 14 M${x+2} ${y-80} q30 -8 42 12 M${x+2} ${y-80} q-12 -26 -34 -26 M${x+2} ${y-80} q14 -24 34 -22" stroke="#2e8b57" stroke-width="7" fill="none" stroke-linecap="round"/>`}
+function cloud(r){const x=40+r()*200,y=30+r()*40;return `<g fill="#fff" opacity=".85"><ellipse cx="${x}" cy="${y}" rx="30" ry="12"/><ellipse cx="${x+22}" cy="${y-8}" rx="20" ry="12"/></g>`}
+
+/* ---------- data (all fictional) ---------- */
+const TYPES={beach:"海辺",city:"都市",mountain:"山・森",country:"田舎",snow:"雪国",island:"島"};
+const HOMES=[
+ {t:"海を望む白いヴィラ",c:"ポルトガル・ラゴス",type:"beach",beds:3,g:6,pts:180,rt:4.9,rv:42,mode:"both",host:"Ana",tags:["プール","Wi-Fi","庭","ペット可"]},
+ {t:"運河沿いのアトリエアパート",c:"オランダ・アムステルダム",type:"city",beds:1,g:2,pts:140,rt:4.8,rv:61,mode:"mutual",host:"Joost",tags:["自転車2台","Wi-Fi","ワークスペース"]},
+ {t:"森に囲まれたログハウス",c:"長野・白馬",type:"snow",beds:3,g:6,pts:150,rt:4.9,rv:28,mode:"points",host:"ゆかり",tags:["薪ストーブ","駐車場","スキー倉庫"]},
+ {t:"町家リノベの一軒家",c:"京都・西陣",type:"country",beds:2,g:4,pts:160,rt:5.0,rv:35,mode:"both",host:"健太",tags:["坪庭","Wi-Fi","自転車"]},
+ {t:"ブルックリンのロフト",c:"アメリカ・ニューヨーク",type:"city",beds:2,g:4,pts:220,rt:4.7,rv:77,mode:"mutual",host:"Maya",tags:["屋上テラス","Wi-Fi","洗濯機"]},
+ {t:"ラベンダー畑の石造りの家",c:"フランス・プロヴァンス",type:"country",beds:4,g:8,pts:200,rt:4.9,rv:22,mode:"both",host:"Claire",tags:["プール","庭","駐車場","子ども歓迎"]},
+ {t:"ターコイズの海の小さな家",c:"沖縄・石垣島",type:"island",beds:2,g:4,pts:130,rt:4.8,rv:19,mode:"points",host:"大地",tags:["シュノーケル","庭","駐車場"]},
+ {t:"フィヨルドを見下ろすキャビン",c:"ノルウェー・ベルゲン",type:"mountain",beds:2,g:5,pts:170,rt:4.9,rv:31,mode:"mutual",host:"Ingrid",tags:["サウナ","暖炉","駐車場"]},
+ {t:"下町のレトロマンション",c:"東京・谷中",type:"city",beds:1,g:3,pts:110,rt:4.7,rv:54,mode:"both",host:"さくら",tags:["Wi-Fi","ワークスペース","洗濯機"]},
+ {t:"ユーカリ林の中のエコハウス",c:"オーストラリア・バイロンベイ",type:"beach",beds:3,g:6,pts:190,rt:4.8,rv:26,mode:"points",host:"Liam",tags:["サーフボード","ソーラー","庭"]},
+ {t:"ドロミテの山小屋",c:"イタリア・コルティナ",type:"snow",beds:3,g:6,pts:210,rt:5.0,rv:18,mode:"mutual",host:"Marco",tags:["暖炉","スキー倉庫","駐車場"]},
+ {t:"ワイナリー近くのファームハウス",c:"ニュージーランド・マールボロ",type:"country",beds:4,g:8,pts:150,rt:4.9,rv:14,mode:"both",host:"Grace",tags:["庭","ペット可","子ども歓迎"]},
+ {t:"エーゲ海の白い小さな家",c:"ギリシャ・ナクソス島",type:"island",beds:2,g:4,pts:160,rt:4.8,rv:39,mode:"both",host:"Eleni",tags:["テラス","Wi-Fi","海まで3分"]},
+ {t:"湖畔のシャレー",c:"カナダ・バンフ",type:"mountain",beds:3,g:6,pts:180,rt:4.7,rv:23,mode:"points",host:"Noah",tags:["カヌー","暖炉","駐車場"]},
+ {t:"旧市街のアパルトマン",c:"スペイン・バルセロナ",type:"city",beds:2,g:4,pts:170,rt:4.8,rv:58,mode:"mutual",host:"Lucía",tags:["バルコニー","Wi-Fi","エレベーター"]},
+ {t:"古民家ステイ（茅葺き）",c:"岐阜・飛騨",type:"mountain",beds:3,g:6,pts:120,rt:4.9,rv:12,mode:"both",host:"誠",tags:["囲炉裏","駐車場","畑"]},
+];
+HOMES.forEach((h,i)=>{h.id=i;h.seed=i+3});
+const DESTS=[["リスボン","1,240件","beach"],["京都","860件","country"],["パリ","2,310件","city"],["バリ島","540件","island"],["バンクーバー","720件","mountain"],["北海道","430件","snow"],["メルボルン","990件","city"],["トスカーナ","650件","country"]];
+
+/* ---------- state ---------- */
+const favs=new Set(JSON.parse(localStorage.getItem('sumikaFavs')||'[]'));
+let filter='all', mode='all', sort='pop', shown=8, query='', guests=1, favOnly=false;
+
+/* ---------- render ---------- */
+const $=s=>document.querySelector(s);
+function heartSVG(){return '<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.5-9.2C1 8.2 3.4 4.5 7 4.5c2 0 3.5 1.1 5 3 1.5-1.9 3-3 5-3 3.6 0 6 3.7 4.5 7.3C19.5 16.4 12 21 12 21z"/></svg>'}
+function modeLabel(m){return m==='mutual'?'相互交換':m==='points'?'ドングリ交換':'相互・ドングリ'}
+function renderChips(){
+  const all=[["all","すべて"],...Object.entries(TYPES)];
+  $('#chips').innerHTML=all.map(([k,v])=>`<button class="chip ${filter===k?'on':''}" data-f="${k}">${v}</button>`).join('')+
+    `<button class="chip ${favOnly?'on':''}" data-f="fav">♥ お気に入り</button>`;
+}
+function filtered(){
+  let l=HOMES.filter(h=>(filter==='all'||h.type===filter)
+    &&(mode==='all'||h.mode===mode||h.mode==='both')
+    &&(!favOnly||favs.has(h.id))
+    &&h.g>=guests
+    &&(!query||(h.c+h.t).toLowerCase().includes(query.toLowerCase())));
+  const f={pop:(a,b)=>b.rv-a.rv,rating:(a,b)=>b.rt-a.rt||b.rv-a.rv,ptsAsc:(a,b)=>a.pts-b.pts,ptsDesc:(a,b)=>b.pts-a.pts}[sort];
+  return l.sort(f);
+}
+function renderGrid(){
+  const l=filtered();
+  $('#grid').innerHTML=l.length?l.slice(0,shown).map((h,i)=>`
+    <article class="home" data-id="${h.id}" style="animation-delay:${i*40}ms">
+      <div class="pic">${houseSVG(h.seed,h.type)}
+        <span class="badge">${modeLabel(h.mode)}</span>
+        <button class="heart ${favs.has(h.id)?'on':''}" data-fav="${h.id}" aria-label="お気に入り">${heartSVG()}</button>
+      </div>
+      <div class="meta">
+        <div class="row"><h4>${h.c}</h4><span class="rating">★ ${h.rt.toFixed(1)}</span></div>
+        <div class="sub">${h.t}</div>
+        <div class="sub">寝室${h.beds} · 最大${h.g}名</div>
+        <div class="pts"><b>🌰 ${h.pts}</b> ドングリ / 泊</div>
+      </div>
+    </article>`).join(''):`<div class="empty">条件に合う住まいが見つかりませんでした。<br>条件を変えてもう一度お試しください。</div>`;
+  $('#moreBtn').style.display=l.length>shown?'':'none';
+  $('#favNum').textContent=favs.size;
+}
+function renderDests(){
+  $('#dests').innerHTML=DESTS.map(([n,c,t],i)=>`<div class="dest" data-q="${n}">${houseSVG(i+40,t,{k:'d'})}<div><b>${n}</b><span>${c}の住まい</span></div></div>`).join('');
+  $('#destList').innerHTML=[...new Set(HOMES.map(h=>h.c.split('・')[0]).concat(HOMES.map(h=>h.c.split('・')[1])))].map(v=>`<option value="${v}">`).join('');
+}
+function openDetail(id){
+  const h=HOMES[id];
+  const today=new Date(); const r=rng(h.seed*7);
+  let cal=['日','月','火','水','木','金','土'].map(d=>`<span class="h">${d}</span>`).join('');
+  const first=new Date(today.getFullYear(),today.getMonth()+1,1);
+  for(let i=0;i<first.getDay();i++)cal+='<span></span>';
+  const days=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
+  for(let d=1;d<=days;d++)cal+=`<span class="${r()>.35?'ok':'ng'}">${d}</span>`;
+  $('#detail').innerHTML=`
+    <button class="close" data-close>✕</button>
+    <div class="gallery"><div>${houseSVG(h.seed,h.type,{k:'a'})}</div><div>${houseSVG(h.seed+100,h.type,{k:'b'})}</div><div>${houseSVG(h.seed+200,h.type,{k:'c'})}</div></div>
+    <div class="m-body">
+      <div>
+        <span class="eyebrow">${TYPES[h.type]} · ${modeLabel(h.mode)}</span>
+        <h3>${h.t}</h3>
+        <div style="color:var(--muted)">${h.c} · ★ ${h.rt.toFixed(1)}（${h.rv}件のレビュー）</div>
+        <div class="host"><div class="av" style="width:48px;height:48px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-weight:800">${h.host[0]}</div>
+          <div><b>ホスト：${h.host}</b><br><span style="font-size:.85rem;color:var(--muted)">🪪 本人確認済み · 返信率 98%</span></div></div>
+        <p>${h.c.split('・')[1]}の暮らしをそのまま体験できる、${TYPES[h.type]}エリアの住まいです。寝室${h.beds}室、最大${h.g}名まで滞在可能。近所のおすすめのお店や散歩道をまとめたガイドブックをご用意しています。</p>
+        <h4 style="margin-top:20px;color:var(--green)">設備・特徴</h4>
+        <div class="amen">${h.tags.map(t=>`<span>✓ ${t}</span>`).join('')}<span>✓ キッチン</span><span>✓ リネン・タオル</span></div>
+        <h4 style="margin-top:20px;color:var(--green)">来月の空き状況</h4>
+        <div class="cal">${cal}</div>
+      </div>
+      <form class="book" id="bookForm">
+        <div class="p">🌰 ${h.pts} <small style="font-size:.85rem;color:var(--muted)">ドングリ / 泊</small></div>
+        <label>チェックイン<input type="date" required id="bIn"></label>
+        <label>チェックアウト<input type="date" required id="bOut"></label>
+        <label>交換の種類<select id="bMode">${h.mode!=='points'?'<option>相互交換</option>':''}${h.mode!=='mutual'?'<option>ドングリで滞在</option>':''}</select></label>
+        <div id="bTotal" style="margin-top:12px;font-size:.9rem;color:var(--muted)"></div>
+        <button class="btn btn-primary" type="submit">交換をリクエスト</button>
+        <button class="btn btn-ghost" type="button" data-fav="${h.id}" style="margin-top:8px">${favs.has(h.id)?'♥ お気に入り済み':'♡ お気に入りに追加'}</button>
+      </form>
+    </div>`;
+  show('detailOv');
+  const calc=()=>{const a=new Date($('#bIn').value),b=new Date($('#bOut').value),n=(b-a)/864e5;
+    $('#bTotal').textContent=n>0?`${n}泊 · 合計 🌰 ${n*h.pts} ドングリ`:''};
+  $('#bIn').onchange=$('#bOut').onchange=calc;
+  $('#bookForm').onsubmit=e=>{e.preventDefault();
+    if(new Date($('#bOut').value)<=new Date($('#bIn').value))return toast('チェックアウト日を確認してください');
+    hide('detailOv');toast(`${h.host}さんに交換リクエストを送りました（デモ）`)};
+}
+function openAuth(kind){
+  const sign=kind==='signup';
+  $('#authBox').innerHTML=`<button class="close" data-close>✕</button>
+    <h3>${sign?'無料でメンバー登録':'おかえりなさい'}</h3>
+    <p style="color:var(--muted);font-size:.9rem">${sign?'登録するとウェルカムドングリ250がもらえます。':'登録済みのニックネームでログイン'}</p>
+    <form id="authForm">
+      <input placeholder="ニックネーム" required id="aName">
+      <button class="btn btn-primary" type="submit">${sign?'登録する':'ログイン'}</button>
+    </form>
+    <p class="demo-note">※ デモのため入力内容はどこにも送信されません。</p>`;
+  show('authOv');
+  $('#authForm').onsubmit=e=>{e.preventDefault();hide('authOv');
+    toast(sign?`ようこそ、${$('#aName').value}さん！🌰 250 ドングリをプレゼント`:`${$('#aName').value}さん、ログインしました`)};
+}
+function show(id){$('#'+id).classList.add('show');document.body.style.overflow='hidden'}
+function hide(id){$('#'+id).classList.remove('show');document.body.style.overflow=''}
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2800)}
+function toggleFav(id){favs.has(id)?favs.delete(id):favs.add(id);localStorage.setItem('sumikaFavs',JSON.stringify([...favs]));
+  toast(favs.has(id)?'お気に入りに追加しました':'お気に入りから削除しました');renderGrid()}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const fav=e.target.closest('[data-fav]');
+  if(fav){e.stopPropagation();const id=+fav.dataset.fav;toggleFav(id);
+    if(fav.closest('#detail'))fav.textContent=favs.has(id)?'♥ お気に入り済み':'♡ お気に入りに追加';return}
+  const home=e.target.closest('.home');if(home)return openDetail(+home.dataset.id);
+  const chip=e.target.closest('.chip');if(chip){const f=chip.dataset.f;if(f==='fav')favOnly=!favOnly;else filter=f;shown=8;renderChips();renderGrid();return}
+  const op=e.target.closest('[data-open]');if(op)return openAuth(op.dataset.open);
+  if(e.target.closest('[data-close]')||e.target.classList.contains('overlay'))return document.querySelectorAll('.overlay.show').forEach(o=>hide(o.id));
+  const d=e.target.closest('.dest');if(d){$('#qDest').value=d.dataset.q;query='';filter='all';renderChips();renderGrid();
+    document.getElementById('homes').scrollIntoView();toast(`「${d.dataset.q}」の住まいを準備中です（デモ）`)}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.overlay.show').forEach(o=>hide(o.id))});
+$('#sortSel').onchange=e=>{sort=e.target.value;renderGrid()};
+$('#moreBtn').onclick=()=>{shown+=8;renderGrid()};
+$('#favBtn').onclick=()=>{favOnly=true;renderChips();renderGrid();document.getElementById('homes').scrollIntoView()};
+$('#menuBtn').onclick=()=>$('#navLinks').classList.toggle('open');
+$('#navLinks').onclick=()=>$('#navLinks').classList.remove('open');
+$('#modeToggle').onclick=e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.mode;
+  document.querySelectorAll('#modeToggle button').forEach(x=>x.classList.toggle('on',x===b));renderGrid()};
+$('#searchForm').onsubmit=e=>{e.preventDefault();query=$('#qDest').value.trim();guests=+$('#qGuests').value;filter='all';favOnly=false;shown=8;
+  renderChips();renderGrid();document.getElementById('homes').scrollIntoView();
+  toast(`${filtered().length}件の住まいが見つかりました`)};
+$('#dPrev').onclick=()=>$('#dests').scrollBy({left:-480,behavior:'smooth'});
+$('#dNext').onclick=()=>$('#dests').scrollBy({left:480,behavior:'smooth'});
+addEventListener('scroll',()=>$('#hdr').classList.toggle('scrolled',scrollY>10));
+
+/* counters */
+const io=new IntersectionObserver(es=>es.forEach(en=>{if(!en.isIntersecting)return;io.unobserve(en.target);
+  const el=en.target,to=+el.dataset.count,dec=+(el.dataset.dec||0),t0=performance.now();
+  if(el.dataset.text){el.textContent=el.dataset.text;return}
+  (function step(t){const p=Math.min(1,(t-t0)/1400),v=to*(1-Math.pow(1-p,3));
+    el.textContent=dec?v.toFixed(dec):Math.round(v).toLocaleString()+(p===1&&to>1000?'+':'');if(p<1)requestAnimationFrame(step)})(t0)}));
+document.querySelectorAll('[data-count]').forEach(el=>io.observe(el));
+
+/* init */
+$('#heroA').innerHTML=houseSVG(7,'beach',{k:'h1'});
+$('#heroB').innerHTML=houseSVG(11,'snow',{k:'h2'});
+$('#qDate').valueAsDate=new Date(Date.now()+30*864e5);
+renderChips();renderGrid();renderDests();
+</script>
+</body>
+</html>
