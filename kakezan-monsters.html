@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>かけざんモンスター</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:"Hiragino Maru Gothic ProN","Rounded Mplus 1c","Yu Gothic",sans-serif;background:#1d2b53;color:#22304f;
+  display:flex;justify-content:center;align-items:stretch;overflow:hidden;user-select:none}
+#app{position:relative;width:100%;max-width:560px;height:100%;background:linear-gradient(#8fd3ff,#d8f3ff 55%,#9be28a 55%,#6cc45c);overflow:hidden}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;padding:14px;overflow-y:auto}
+.screen.on{display:flex}
+h1{font-size:2.1em;color:#fff;text-shadow:0 3px 0 #2b4fa8,0 6px 10px rgba(0,0,0,.25);text-align:center;margin-top:8px;line-height:1.2}
+h2{font-size:1.35em;color:#fff;text-shadow:0 2px 0 #2b4fa8;margin:6px 0 10px;text-align:center}
+.btn{font:inherit;font-weight:bold;font-size:1.15em;border:none;border-radius:18px;padding:14px 20px;margin:6px;color:#fff;
+  background:#ff7a3d;box-shadow:0 5px 0 #c44f1c;cursor:pointer;min-width:200px}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #c44f1c}
+.btn.blue{background:#3d8bff;box-shadow:0 5px 0 #1f5ac4}
+.btn.green{background:#35b56a;box-shadow:0 5px 0 #1f8046}
+.btn.gray{background:#8892a6;box-shadow:0 5px 0 #5b6477}
+.btn.small{font-size:.95em;min-width:0;padding:10px 14px}
+.btn:disabled{opacity:.45;pointer-events:none}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%}
+.card{background:rgba(255,255,255,.9);border:4px solid transparent;border-radius:18px;padding:6px;text-align:center;cursor:pointer;
+  box-shadow:0 4px 0 rgba(0,0,0,.15);font-weight:bold;font-size:.9em}
+.card.sel{border-color:#ff7a3d;background:#fff6d8;transform:scale(1.04)}
+.card svg{width:100%;height:auto;display:block}
+.card.lock{filter:grayscale(1) brightness(.25);opacity:.55;pointer-events:none}
+.tag{display:inline-block;font-size:.75em;color:#fff;border-radius:10px;padding:2px 8px;margin-top:2px}
+.panel{background:rgba(255,255,255,.92);border-radius:18px;padding:12px;width:100%;box-shadow:0 4px 0 rgba(0,0,0,.15)}
+.row{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.lvsel .btn{min-width:0;flex:1}
+.lvsel .btn.off{background:#b9c2d3;box-shadow:0 5px 0 #8892a6}
+/* quiz */
+#qText{font-size:3.2em;font-weight:bold;text-align:center;margin:8px 0;color:#22304f}
+#choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+#choices button{font:inherit;font-size:2em;font-weight:bold;padding:18px 0;border:none;border-radius:18px;background:#fff;color:#22304f;
+  box-shadow:0 5px 0 #b9c2d3;cursor:pointer}
+#choices button.ok{background:#35b56a;color:#fff;box-shadow:0 5px 0 #1f8046}
+#choices button.ng{background:#e5484d;color:#fff;box-shadow:0 5px 0 #a02a2e}
+#stars{font-size:2em;letter-spacing:6px;text-align:center}
+#stars span{opacity:.25;filter:grayscale(1)}#stars span.on{opacity:1;filter:none}
+#qMsg{min-height:1.6em;text-align:center;font-weight:bold;font-size:1.1em}
+#qWild{width:150px;margin:0 auto}
+#qWild svg{width:100%;filter:brightness(0);opacity:.75}
+/* battle */
+#battle{padding:0}
+#field{position:relative;flex:1;width:100%;min-height:300px}
+.mon{position:absolute;width:44%;max-width:230px;transition:transform .25s}
+.mon svg{width:100%;display:block;filter:drop-shadow(0 8px 4px rgba(0,0,0,.25))}
+#wild{right:5%;top:6%}
+#mine{left:4%;bottom:2%}
+#mine svg{transform:scaleX(-1)}
+#trainer{position:absolute;left:1%;bottom:0;width:20%;max-width:95px;opacity:.95}
+#mine{left:17%}
+.hp{position:absolute;background:#fff;border-radius:14px;padding:6px 10px;width:46%;box-shadow:0 3px 0 rgba(0,0,0,.2);font-weight:bold;font-size:.85em}
+#wildHp{left:3%;top:5%}#myHp{right:3%;bottom:6%}
+.bar{height:10px;background:#dde3ee;border-radius:6px;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:#35b56a;transition:width .5s,background .5s}
+#bMsg{width:100%;background:#fff;border-top:4px solid #22304f;padding:10px 14px;font-weight:bold;font-size:1.05em;min-height:3.4em}
+#moves{width:100%;background:#22304f;padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#moves .btn{margin:0;min-width:0;font-size:1em;padding:12px 6px}
+#moves .btn.wide{grid-column:1/3}
+.lunge-r{transform:translate(40%,-25%)}.lunge-l{transform:translate(-40%,25%)}
+@keyframes shake{0%,100%{translate:0}20%{translate:-10px}40%{translate:10px}60%{translate:-8px}80%{translate:8px}}
+.hit{animation:shake .4s}.hit svg{filter:brightness(2.5) saturate(0)}
+.faint{transform:translateY(40%) scale(.6);opacity:0;transition:all .7s}
+.fx{position:absolute;font-size:3.5em;pointer-events:none;animation:pop .6s forwards}
+@keyframes pop{0%{transform:scale(.2);opacity:1}70%{transform:scale(1.5);opacity:1}100%{transform:scale(1.8);opacity:0}}
+#ball{position:absolute;width:56px;height:56px;left:14%;bottom:20%;display:none;z-index:5}
+@keyframes wob{0%,100%{rotate:0deg}25%{rotate:-25deg}75%{rotate:25deg}}
+.wob{animation:wob .5s 3}
+.shrink{transform:scale(0) !important;opacity:0;transition:all .45s}
+/* hub */
+#hubPartner{width:190px}#hubPartner svg{width:100%}
+#hubTrainer{width:100px}
+.confetti{position:absolute;top:-20px;font-size:1.6em;animation:fall 2.4s linear forwards;pointer-events:none}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+</style>
+</head>
+<body>
+<div id="app">
+
+<div class="screen on" id="title">
+  <h1>かけざん<br>モンスター</h1>
+  <div id="titleMons" class="row" style="margin:10px 0;width:100%;flex-wrap:nowrap"></div>
+  <div class="panel" style="text-align:center;margin-bottom:10px">
+    <b>かけざんを 5もん といて、<br>モンスターを つかまえよう!</b>
+    <div style="margin-top:8px;font-size:.9em">むずかしさ</div>
+    <div class="row lvsel" id="lvsel"></div>
+  </div>
+  <button class="btn green" id="btnContinue" style="display:none">▶ つづきから</button>
+  <button class="btn" id="btnNew">★ さいしょから</button>
+</div>
+
+<div class="screen" id="pickTrainer">
+  <h2>だれに なる?</h2>
+  <div class="grid" id="trainerGrid"></div>
+  <button class="btn" id="btnTrainerOk" disabled style="margin-top:14px">きめた!</button>
+</div>
+
+<div class="screen" id="pickStarter">
+  <h2>さいしょの なかまを えらぼう</h2>
+  <div class="grid" id="starterGrid"></div>
+  <div class="panel" id="starterInfo" style="margin-top:12px;text-align:center;min-height:3em">ひとりだけ えらべるよ</div>
+  <button class="btn" id="btnStarterOk" disabled style="margin-top:10px">きみに きめた!</button>
+</div>
+
+<div class="screen" id="hub">
+  <h2 id="hubTitle"></h2>
+  <div class="row"><div id="hubTrainer"></div><div id="hubPartner"></div></div>
+  <div class="panel" style="text-align:center;margin:8px 0" id="hubInfo"></div>
+  <button class="btn" id="btnSearch">🌿 モンスターを さがす</button>
+  <button class="btn blue" id="btnTeam">📖 なかま ずかん</button>
+  <button class="btn gray small" id="btnToTitle">タイトルへ</button>
+</div>
+
+<div class="screen" id="team">
+  <h2>なかま ずかん <span id="teamCount"></span></h2>
+  <div class="panel" style="text-align:center;margin-bottom:10px;font-size:.9em">タッチすると、いっしょに たたかう なかまを かえられるよ</div>
+  <div class="grid" id="teamGrid"></div>
+  <button class="btn blue" id="btnTeamBack" style="margin-top:14px">もどる</button>
+</div>
+
+<div class="screen" id="quiz">
+  <h2 id="qTitle">やせいの モンスターが あらわれた!</h2>
+  <div id="qWild"></div>
+  <div class="panel">
+    <div style="text-align:center;font-weight:bold">5もん といて パワーを ためよう!</div>
+    <div id="stars"></div>
+    <div id="qText"></div>
+    <div id="qMsg"></div>
+  </div>
+  <div id="choices" style="margin-top:12px"></div>
+</div>
+
+<div class="screen" id="battle">
+  <div id="field">
+    <div class="hp" id="wildHp"></div>
+    <div class="mon" id="wild"></div>
+    <div id="trainer"></div>
+    <div class="mon" id="mine"></div>
+    <div class="hp" id="myHp"></div>
+    <div id="ball"></div>
+  </div>
+  <div id="bMsg"></div>
+  <div id="moves"></div>
+</div>
+
+</div>
+<script>
+/* ============ オリジナルモンスターの え (SVG) ============ */
+const TYPES={
+  fire:{n:'ほのお',col:'#f2603a',e:'🔥',move:'ほのおアタック'},
+  water:{n:'みず',col:'#3d8bff',e:'💧',move:'みずでっぽう'},
+  grass:{n:'くさ',col:'#35b56a',e:'🍃',move:'はっぱカッター'},
+  elec:{n:'でんき',col:'#e0a800',e:'⚡',move:'ビリビリ'},
+  rock:{n:'いわ',col:'#8d7558',e:'🪨',move:'いわおとし'},
+  ice:{n:'こおり',col:'#3cb6d6',e:'❄️',move:'こおりのつぶ'},
+  ghost:{n:'おばけ',col:'#7a5cc7',e:'👻',move:'おどろかす'},
+  sky:{n:'そら',col:'#7d93d8',e:'🌪️',move:'かぜおこし'}
+};
+const STRONG={fire:['grass','ice'],water:['fire','rock'],grass:['water','rock'],elec:['water','sky'],rock:['elec','fire'],ice:['grass','sky'],ghost:[],sky:['grass']};
+const MONS=[
+ {id:0,n:'ホノマル',t:'fire',c:'#ff8a4a',c2:'#ffe2a6',body:'round',ears:'point',top:'flame',tail:'flame',eyes:'big',mouth:'smile'},
+ {id:1,n:'シズポン',t:'water',c:'#58b4ff',c2:'#e3f5ff',body:'drop',ears:'fin',tail:'fish',eyes:'big',mouth:'o'},
+ {id:2,n:'ハッパン',t:'grass',c:'#7bd45c',c2:'#edfac8',body:'round',ears:'round',top:'sprout',tail:'leaf',eyes:'big',mouth:'smile'},
+ {id:3,n:'ビリコ',t:'elec',c:'#ffd84a',c2:'#fff6c4',body:'tall',ears:'antenna',top:'none',tail:'bolt',eyes:'round',mouth:'smile'},
+ {id:4,n:'ゴロイワ',t:'rock',c:'#b29a80',c2:'#d9c8b2',body:'rock',ears:'horn',tail:'none',eyes:'angry',mouth:'fang'},
+ {id:5,n:'ユキダマ',t:'ice',c:'#c9efff',c2:'#ffffff',body:'round',ears:'long',top:'crystal',tail:'puff',eyes:'sleepy',mouth:'smile'},
+ {id:6,n:'モクモン',t:'sky',c:'#eef1ff',c2:'#cfd8ff',body:'wide',ears:'none',top:'cloud',tail:'puff',wings:true,eyes:'round',mouth:'beak'},
+ {id:7,n:'オバケロ',t:'ghost',c:'#a487ea',c2:'#d9ccff',body:'ghost',ears:'horn',tail:'none',eyes:'big',mouth:'fang'},
+ {id:8,n:'ツタロー',t:'grass',c:'#45b884',c2:'#c9f2d8',body:'tall',ears:'long',top:'sprout',tail:'leaf',eyes:'sleepy',mouth:'smile'},
+ {id:9,n:'アワガメ',t:'water',c:'#4f86e8',c2:'#bfe0ff',body:'wide',ears:'round',top:'none',tail:'fish',eyes:'round',mouth:'smile',shell:true},
+ {id:10,n:'メラドン',t:'fire',c:'#e5503f',c2:'#ffc98a',body:'wide',ears:'horn',top:'flame',tail:'flame',wings:true,eyes:'angry',mouth:'fang'},
+ {id:11,n:'カミナリュウ',t:'elec',c:'#ffb52e',c2:'#fff0b8',body:'drop',ears:'horn',top:'bolt',tail:'bolt',wings:true,eyes:'angry',mouth:'fang'}
+];
+function shade(hex,f){const n=parseInt(hex.slice(1),16);const ch=s=>Math.max(0,Math.min(255,Math.round(((n>>s)&255)*f)));
+  return '#'+[16,8,0].map(s=>ch(s).toString(16).padStart(2,'0')).join('')}
+function monSVG(m){
+  const o=shade(m.c,.55),st=`stroke="${o}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"`;
+  const B={round:{ty:64,fy:108},tall:{ty:58,fy:96},wide:{ty:84,fy:120},drop:{ty:70,fy:124},ghost:{ty:64,fy:108},rock:{ty:62,fy:110}}[m.body];
+  const ty=B.ty,fy=B.fy,mir=s=>s+`<g transform="translate(200,0) scale(-1,1)">${s}</g>`;
+  let s='';
+  // しっぽ
+  const tails={
+    flame:`<path d="M150 140 Q178 140 176 112" fill="none" ${st}/><path d="M176 122 Q160 100 176 78 Q180 94 192 96 Q196 116 176 122Z" fill="#ffb020" stroke="#d9480f" stroke-width="4" stroke-linejoin="round"/>`,
+    leaf:`<path d="M150 145 Q170 145 172 125" fill="none" ${st}/><path d="M172 128 Q150 100 178 78 Q200 104 172 128Z" fill="#4caf50" stroke="#2e7d32" stroke-width="4" stroke-linejoin="round"/>`,
+    fish:`<path d="M150 140 L185 118 L178 142 L188 166Z" fill="${m.c2}" ${st}/>`,
+    bolt:`<path d="M148 142 L170 132 L164 118 L190 100 L180 124 L190 130 L160 152Z" fill="#ffe14a" stroke="#c98a00" stroke-width="4" stroke-linejoin="round"/>`,
+    puff:`<circle cx="160" cy="148" r="15" fill="${m.c2}" ${st}/>`,none:''};
+  s+=tails[m.tail||'none'];
+  if(m.wings)s+=mir(`<path d="M52 118 Q10 80 14 126 Q22 122 26 134 Q34 128 40 142 Q48 134 56 140Z" fill="${m.c2}" ${st}/>`);
+  // みみ
+  const ears={
+    point:mir(`<path d="M60 ${ty+18} L50 ${ty-28} L90 ${ty+2}Z" fill="${m.c}" ${st}/><path d="M62 ${ty+6} L58 ${ty-12} L74 ${ty}Z" fill="${m.c2}"/>`),
+    round:mir(`<circle cx="60" cy="${ty+4}" r="19" fill="${m.c}" ${st}/><circle cx="60" cy="${ty+4}" r="9" fill="${m.c2}"/>`),
+    horn:mir(`<path d="M70 ${ty+8} Q56 ${ty-22} 76 ${ty-32} Q76 ${ty-8} 92 ${ty}Z" fill="${m.c2}" ${st}/>`),
+    long:mir(`<ellipse cx="70" cy="${ty-14}" rx="12" ry="32" transform="rotate(-18 70 ${ty-14})" fill="${m.c}" ${st}/>`),
+    antenna:mir(`<path d="M82 ${ty+6} Q72 ${ty-20} 62 ${ty-26}" fill="none" ${st}/><circle cx="60" cy="${ty-28}" r="9" fill="#ff7a3d" ${st}/>`),
+    fin:mir(`<path d="M50 ${fy-8} L16 ${fy-24} L24 ${fy+2} L14 ${fy+22} L50 ${fy+14}Z" fill="${m.c2}" ${st}/>`),none:''};
+  s+=ears[m.ears||'none'];
+  // あし
+  if(m.body!=='ghost')s+=mir(`<ellipse cx="74" cy="172" rx="20" ry="11" fill="${m.c}" ${st}/>`);
+  // からだ
+  const bodies={
+    round:`<ellipse cx="100" cy="115" rx="60" ry="56" fill="${m.c}" ${st}/><ellipse cx="100" cy="138" rx="36" ry="26" fill="${m.c2}"/>`,
+    tall:`<rect x="56" y="54" width="88" height="118" rx="42" fill="${m.c}" ${st}/><ellipse cx="100" cy="140" rx="28" ry="24" fill="${m.c2}"/>`,
+    wide:`<ellipse cx="100" cy="126" rx="72" ry="46" fill="${m.c}" ${st}/><ellipse cx="100" cy="146" rx="44" ry="20" fill="${m.c2}"/>`,
+    drop:`<path d="M100 36 C128 78 160 104 160 132 A60 44 0 0 1 40 132 C40 104 72 78 100 36Z" fill="${m.c}" ${st}/><ellipse cx="100" cy="150" rx="34" ry="18" fill="${m.c2}"/>`,
+    ghost:`<path d="M44 120 A56 60 0 0 1 156 120 L156 174 L137 160 L118 176 L100 160 L82 176 L63 160 L44 174Z" fill="${m.c}" ${st}/><ellipse cx="100" cy="140" rx="30" ry="14" fill="${m.c2}" opacity=".6"/>`,
+    rock:`<path d="M54 80 L100 54 L150 76 L164 130 L136 172 L64 172 L38 128Z" fill="${m.c}" ${st}/><path d="M70 86 L100 68 L118 80 L92 96Z" fill="${m.c2}" opacity=".7"/><path d="M128 140 L146 132 L138 158Z" fill="${o}" opacity=".35"/>`};
+  s+=bodies[m.body];
+  if(m.shell)s+=`<path d="M52 110 Q100 60 148 110" fill="#2f5fb5" stroke="#1d3d7a" stroke-width="5"/><path d="M76 96 L84 108 M100 86 L100 102 M124 96 L116 108" stroke="#9cc4ff" stroke-width="4" stroke-linecap="round"/>`;
+  // あたまの かざり
+  const tops={
+    flame:`<path d="M100 ${ty+6} Q76 ${ty-8} 92 ${ty-36} Q98 ${ty-22} 106 ${ty-44} Q126 ${ty-14} 100 ${ty+6}Z" fill="#ffb020" stroke="#d9480f" stroke-width="4" stroke-linejoin="round"/>`,
+    sprout:`<path d="M100 ${ty+4} L100 ${ty-18}" stroke="#2e7d32" stroke-width="5" stroke-linecap="round"/><path d="M100 ${ty-18} Q70 ${ty-22} 68 ${ty-44} Q98 ${ty-44} 100 ${ty-18} Q102 ${ty-44} 132 ${ty-44} Q130 ${ty-22} 100 ${ty-18}Z" fill="#4caf50" stroke="#2e7d32" stroke-width="4" stroke-linejoin="round"/>`,
+    crystal:`<path d="M100 ${ty+6} L84 ${ty-14} L100 ${ty-42} L116 ${ty-14}Z" fill="#7fdcff" stroke="#2a8fb5" stroke-width="4" stroke-linejoin="round"/>`,
+    bolt:`<path d="M96 ${ty-4} L86 ${ty-24} L98 ${ty-24} L92 ${ty-46} L116 ${ty-18} L104 ${ty-18} L110 ${ty-4}Z" fill="#fff06a" stroke="#c98a00" stroke-width="4" stroke-linejoin="round"/>`,
+    cloud:`<g fill="#fff" stroke="#8fa0d8" stroke-width="4"><circle cx="84" cy="${ty-2}" r="13"/><circle cx="116" cy="${ty-2}" r="13"/><circle cx="100" cy="${ty-10}" r="16"/></g>`,none:''};
+  s+=tops[m.top||'none'];
+  // かお
+  const ex=m.body==='wide'?26:22;
+  const eye=x=>({
+    big:`<ellipse cx="${x}" cy="${fy}" rx="11" ry="13" fill="#22304f"/><circle cx="${x+3}" cy="${fy-5}" r="4.5" fill="#fff"/><circle cx="${x-3}" cy="${fy+5}" r="2" fill="#fff"/>`,
+    round:`<circle cx="${x}" cy="${fy}" r="8" fill="#22304f"/><circle cx="${x+2}" cy="${fy-3}" r="3" fill="#fff"/>`,
+    sleepy:`<path d="M${x-9} ${fy} Q${x} ${fy+9} ${x+9} ${fy}" fill="none" stroke="#22304f" stroke-width="5" stroke-linecap="round"/>`,
+    angry:`<circle cx="${x}" cy="${fy+2}" r="8" fill="#22304f"/><circle cx="${x+2}" cy="${fy}" r="3" fill="#fff"/><path d="M${x-12} ${fy-14} L${x+12} ${fy-6}" stroke="#22304f" stroke-width="5" stroke-linecap="round" transform="${x>100?`translate(${2*x},0) scale(-1,1)`:''}"/>`
+  })[m.eyes];
+  s+=eye(100-ex)+eye(100+ex);
+  const my=fy+18;
+  s+={smile:`<path d="M90 ${my} Q100 ${my+10} 110 ${my}" fill="none" stroke="#22304f" stroke-width="4" stroke-linecap="round"/>`,
+      o:`<ellipse cx="100" cy="${my+3}" rx="6" ry="7" fill="#22304f"/>`,
+      fang:`<path d="M86 ${my} Q100 ${my+10} 114 ${my}" fill="none" stroke="#22304f" stroke-width="4" stroke-linecap="round"/><path d="M92 ${my+3} L95 ${my+11} L98 ${my+5}Z M102 ${my+5} L105 ${my+11} L108 ${my+3}Z" fill="#fff" stroke="#22304f" stroke-width="2"/>`,
+      beak:`<path d="M92 ${my-2} L108 ${my-2} L100 ${my+10}Z" fill="#ffb020" stroke="#c97a00" stroke-width="3" stroke-linejoin="round"/>`}[m.mouth];
+  s+=`<ellipse cx="${100-ex-14}" cy="${fy+14}" rx="7" ry="4" fill="#ff8fa3" opacity=".55"/><ellipse cx="${100+ex+14}" cy="${fy+14}" rx="7" ry="4" fill="#ff8fa3" opacity=".55"/>`;
+  return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">${s}</svg>`;
+}
+/* ============ トレーナー (6にん) ============ */
+const TRAINERS=[
+ {n:'ソラ',skin:'#ffd9b3',hair:'#3b2a20',style:'cap',shirt:'#e5484d',pants:'#2b4fa8',acc:'#ffd84a'},
+ {n:'ハナ',skin:'#ffe0c2',hair:'#7a3e1d',style:'pig',shirt:'#ff8fc7',pants:'#7a5cc7',acc:'#fff'},
+ {n:'リク',skin:'#e9b98a',hair:'#1c1c1c',style:'spiky',shirt:'#35b56a',pants:'#3a3a3a',acc:'#fff'},
+ {n:'ミオ',skin:'#ffd9b3',hair:'#1f2a5a',style:'bob',shirt:'#3d8bff',pants:'#f2f2f2',acc:'#ffd84a'},
+ {n:'カイ',skin:'#c98d5e',hair:'#5a3a1d',style:'cap',shirt:'#ffb020',pants:'#22304f',acc:'#35b56a'},
+ {n:'ユメ',skin:'#ffe0c2',hair:'#d98a2b',style:'long',shirt:'#7a5cc7',pants:'#ff8fc7',acc:'#fff'}
+];
+function trainerSVG(t){
+  const st='stroke="#22304f" stroke-width="3" stroke-linejoin="round"';
+  let back='',front='';
+  if(t.style==='pig')back=`<circle cx="24" cy="46" r="12" fill="${t.hair}" ${st}/><circle cx="96" cy="46" r="12" fill="${t.hair}" ${st}/>`;
+  if(t.style==='long')back=`<path d="M30 40 Q22 90 34 104 L86 104 Q98 90 90 40Z" fill="${t.hair}" ${st}/>`;
+  if(t.style==='bob')back=`<path d="M30 36 Q26 72 36 78 L84 78 Q94 72 90 36Z" fill="${t.hair}" ${st}/>`;
+  front={
+    cap:`<path d="M32 38 Q60 2 88 38Z" fill="${t.shirt}" ${st}/><path d="M84 36 L108 40 L86 44Z" fill="${t.shirt}" ${st}/><circle cx="60" cy="24" r="5" fill="${t.acc}"/>`,
+    pig:`<path d="M31 42 Q34 12 60 12 Q86 12 89 42 Q70 26 60 30 Q46 26 31 42Z" fill="${t.hair}" ${st}/>`,
+    spiky:`<path d="M30 44 L28 20 L42 28 L46 8 L58 24 L70 6 L76 26 L92 18 L90 44 Q60 26 30 44Z" fill="${t.hair}" ${st}/>`,
+    bob:`<path d="M31 44 Q30 12 60 12 Q90 12 89 44 Q74 28 60 28 Q44 28 31 44Z" fill="${t.hair}" ${st}/><circle cx="84" cy="26" r="5" fill="${t.acc}" ${st}/>`,
+    long:`<path d="M31 44 Q30 12 60 12 Q90 12 89 44 Q80 24 56 26 Q40 28 31 44Z" fill="${t.hair}" ${st}/>`
+  }[t.style];
+  return `<svg viewBox="0 0 120 170" xmlns="http://www.w3.org/2000/svg">${back}
+  <rect x="42" y="118" width="15" height="38" rx="6" fill="${t.pants}" ${st}/><rect x="63" y="118" width="15" height="38" rx="6" fill="${t.pants}" ${st}/>
+  <ellipse cx="48" cy="158" rx="12" ry="7" fill="#fff" ${st}/><ellipse cx="72" cy="158" rx="12" ry="7" fill="#fff" ${st}/>
+  <path d="M38 80 Q60 70 82 80 L86 124 L34 124Z" fill="${t.shirt}" ${st}/>
+  <rect x="22" y="82" width="14" height="34" rx="7" fill="${t.shirt}" ${st} transform="rotate(14 29 84)"/><rect x="84" y="82" width="14" height="34" rx="7" fill="${t.shirt}" ${st} transform="rotate(-14 91 84)"/>
+  <path d="M52 92 L60 100 L68 92" fill="none" stroke="${t.acc}" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="60" cy="48" r="30" fill="${t.skin}" ${st}/>${front}
+  <circle cx="49" cy="52" r="4" fill="#22304f"/><circle cx="71" cy="52" r="4" fill="#22304f"/>
+  <path d="M52 63 Q60 70 68 63" fill="none" stroke="#22304f" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="42" cy="60" r="4" fill="#ff8fa3" opacity=".6"/><circle cx="78" cy="60" r="4" fill="#ff8fa3" opacity=".6"/></svg>`;
+}
+const BALL=`<svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="27" fill="#5b4bd6" stroke="#22304f" stroke-width="4"/><path d="M5 22 Q30 36 55 22 L56 34 Q30 48 4 34Z" fill="#ffd84a" stroke="#22304f" stroke-width="3"/><path d="M30 22 l3.5 7 7.5 1 -5.5 5.5 1.5 7.5 -7 -3.8 -7 3.8 1.5 -7.5 -5.5 -5.5 7.5 -1Z" fill="#fff" stroke="#22304f" stroke-width="2"/><circle cx="20" cy="14" r="5" fill="#fff" opacity=".5"/></svg>`;
+
+/* ============ ゲームのじょうたい ============ */
+const $=id=>document.getElementById(id), sleep=ms=>new Promise(r=>setTimeout(r,ms)), rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const KEY='kakezanMonsters1';
+const LEVELS=[{n:'かんたん',a:[1,5],b:[1,9]},{n:'ふつう',a:[2,9],b:[2,9]},{n:'むずかしい',a:[6,12],b:[3,12]}];
+let S=load()||null, diff=+(localStorage.getItem(KEY+'diff')||0);
+let pickT=-1,pickM=-1,wild=null,stars=0,busy=false,myHp=0,wildHpV=0;
+function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
+function save(){localStorage.setItem(KEY,JSON.stringify(S))}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id))}
+function partner(){return S.team.find(t=>t.id===S.active)}
+const maxHp=lv=>40+8*(lv-1);
+
+/* おと */
+let AC;function beep(f,d=.12,type='square',v=.08,when=0){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+  const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;
+  g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+when+d);o.connect(g);g.connect(AC.destination);o.start(AC.currentTime+when);o.stop(AC.currentTime+when+d)}catch(e){}}
+const sfx={ok:()=>{beep(660,.1);beep(990,.18,'square',.08,.1)},ng:()=>beep(160,.3,'sawtooth'),hit:()=>beep(120,.15,'sawtooth',.12),
+  win:()=>[523,659,784,1047].forEach((f,i)=>beep(f,.2,'square',.08,i*.13)),click:()=>beep(440,.05)};
+
+/* ============ タイトル ============ */
+function initTitle(){
+  $('titleMons').innerHTML=[0,1,2].map(i=>`<div style="width:30%">${monSVG(MONS[i])}</div>`).join('');
+  $('lvsel').innerHTML=LEVELS.map((l,i)=>`<button class="btn small ${i===diff?'':'off'}" data-i="${i}">${l.n}</button>`).join('');
+  $('lvsel').querySelectorAll('button').forEach(b=>b.onclick=()=>{diff=+b.dataset.i;localStorage.setItem(KEY+'diff',diff);sfx.click();initTitle()});
+  $('btnContinue').style.display=S?'':'none';
+  show('title');
+}
+$('btnContinue').onclick=()=>{sfx.click();initHub()};
+$('btnNew').onclick=()=>{
+  if(S&&!confirm('さいしょから はじめると、いままでの なかまが きえるよ。いい?'))return;
+  sfx.click();pickT=-1;pickM=-1;
+  $('trainerGrid').innerHTML=TRAINERS.map((t,i)=>`<div class="card" data-i="${i}">${trainerSVG(t)}${t.n}</div>`).join('');
+  $('trainerGrid').querySelectorAll('.card').forEach(c=>c.onclick=()=>{pickT=+c.dataset.i;sfx.click();
+    $('trainerGrid').querySelectorAll('.card').forEach(x=>x.classList.toggle('sel',x===c));$('btnTrainerOk').disabled=false});
+  $('btnTrainerOk').disabled=true;show('pickTrainer');
+};
+$('btnTrainerOk').onclick=()=>{
+  sfx.click();
+  $('starterGrid').innerHTML=[0,1,2].map(i=>monCard(MONS[i])).join('');
+  $('starterGrid').querySelectorAll('.card').forEach(c=>c.onclick=()=>{pickM=+c.dataset.i;sfx.click();const m=MONS[pickM];
+    $('starterGrid').querySelectorAll('.card').forEach(x=>x.classList.toggle('sel',x===c));
+    $('starterInfo').innerHTML=`<b>${m.n}</b> … ${TYPES[m.t].e} ${TYPES[m.t].n}タイプ<br>とくいわざ:${TYPES[m.t].move}`;$('btnStarterOk').disabled=false});
+  $('starterInfo').textContent='ひとりだけ えらべるよ';$('btnStarterOk').disabled=true;show('pickStarter');
+};
+$('btnStarterOk').onclick=()=>{S={trainer:pickT,team:[{id:pickM,lv:1}],active:pickM,wins:0};save();sfx.win();initHub()};
+function monCard(m,extra=''){return `<div class="card" data-i="${m.id}">${monSVG(m)}${m.n}<br><span class="tag" style="background:${TYPES[m.t].col}">${TYPES[m.t].n}</span>${extra}</div>`}
+
+/* ============ ひろば ============ */
+function initHub(){
+  const p=partner(),m=MONS[p.id],t=TRAINERS[S.trainer];
+  $('hubTitle').textContent=`${t.n} と ${m.n}`;
+  $('hubTrainer').innerHTML=trainerSVG(t);$('hubPartner').innerHTML=monSVG(m);
+  const all=S.team.length>=MONS.length;
+  $('hubInfo').innerHTML=`${m.n} Lv.${p.lv} ${TYPES[m.t].e}<br>つかまえた かず:<b>${S.team.length} / ${MONS.length}</b>`+(all?'<br>🏆 ぜんぶ つかまえた! すごい!':'');
+  show('hub');
+}
+$('btnToTitle').onclick=()=>{sfx.click();initTitle()};
+$('btnTeam').onclick=()=>{sfx.click();initTeam()};
+$('btnTeamBack').onclick=()=>{sfx.click();initHub()};
+function initTeam(){
+  $('teamCount').textContent=`${S.team.length}/${MONS.length}`;
+  $('teamGrid').innerHTML=MONS.map(m=>{const o=S.team.find(t=>t.id===m.id);
+    return o?monCard(m,` <span class="tag" style="background:#22304f">Lv.${o.lv}</span>`):`<div class="card lock">${monSVG(m)}???</div>`}).join('');
+  $('teamGrid').querySelectorAll('.card:not(.lock)').forEach(c=>{c.classList.toggle('sel',+c.dataset.i===S.active);
+    c.onclick=()=>{S.active=+c.dataset.i;save();sfx.ok();initTeam()}});
+  show('team');
+}
+
+/* ============ かけざん 5もん ============ */
+let qDone=0,qFirst=true,qAns=0,onQuizDone=null;
+$('btnSearch').onclick=()=>{
+  sfx.click();
+  const not=MONS.filter(m=>!S.team.some(t=>t.id===m.id));
+  // まだの モンスターを さきに。レアは あとから
+  const pool=not.length?not.filter(m=>m.id<3+4+S.team.length*2):MONS;
+  const m=(pool.length?pool:not)[rnd(0,(pool.length?pool:not).length-1)];
+  wild={m,lv:1+Math.floor(S.wins/2)};wildHpV=wildMax();myHp=maxHp(partner().lv);
+  $('qTitle').textContent='やせいの モンスターが あらわれた!';
+  startQuiz(()=>startBattle(true));
+};
+const wildMax=()=>32+7*(wild.lv-1);
+function startQuiz(cb){onQuizDone=cb;qDone=0;stars=0;$('qWild').innerHTML=monSVG(wild.m);drawStars();show('quiz');nextQ()}
+function drawStars(){$('stars').innerHTML=[0,1,2,3,4].map(i=>`<span class="${i<qDone?'on':''}">⭐</span>`).join('')}
+function nextQ(){
+  const L=LEVELS[diff];let a=rnd(...L.a),b=rnd(...L.b);if(Math.random()<.5&&diff<2)[a,b]=[b,a];
+  qAns=a*b;qFirst=true;$('qText').textContent=`${a} × ${b} = ?`;$('qMsg').textContent=`${qDone+1}もんめ`;
+  const set=new Set([qAns]);const cand=[a*(b+1),a*(b-1),(a+1)*b,(a-1)*b,qAns+1,qAns-1,qAns+10,qAns+2];
+  while(set.size<4){const c=cand.length?cand.splice(rnd(0,cand.length-1),1)[0]:rnd(1,99);if(c>0)set.add(c)}
+  const arr=[...set].sort(()=>Math.random()-.5);
+  $('choices').innerHTML=arr.map(v=>`<button>${v}</button>`).join('');
+  $('choices').querySelectorAll('button').forEach(b=>b.onclick=()=>answer(b,a,b2=>b2));
+  $('choices').dataset.q=`${a} × ${b}`;
+}
+async function answer(btn){
+  if(busy)return;const v=+btn.textContent;
+  if(v===qAns){busy=true;btn.classList.add('ok');sfx.ok();qDone++;if(qFirst)stars++;drawStars();
+    $('qMsg').textContent=['せいかい!','すごい!','やったね!','そのちょうし!','かんぺき!'][rnd(0,4)];
+    await sleep(700);busy=false;
+    if(qDone>=5){stars=Math.max(stars,1);onQuizDone()}else nextQ();
+  }else{btn.classList.add('ng');btn.disabled=true;sfx.ng();qFirst=false;
+    $('qMsg').textContent=`おしい! ${$('choices').dataset.q} = ${qAns} だよ。${qAns} を おしてね`;}
+}
+
+/* ============ バトル ============ */
+function hpBox(el,name,lv,hp,max){const r=Math.max(0,hp)/max;
+  el.innerHTML=`${name} <span style="float:right">Lv.${lv}</span><div class="bar"><i style="width:${r*100}%;background:${r>.5?'#35b56a':r>.2?'#f2b01e':'#e5484d'}"></i></div><div style="text-align:right;font-size:.85em">${Math.max(0,Math.ceil(hp))} / ${max}</div>`}
+function drawHp(){const p=partner();hpBox($('wildHp'),wild.m.n,wild.lv,wildHpV,wildMax());hpBox($('myHp'),MONS[p.id].n,p.lv,myHp,maxHp(p.lv))}
+const say=async(t,ms=1100)=>{$('bMsg').textContent=t;await sleep(ms)};
+function startBattle(fresh){
+  const p=partner(),m=MONS[p.id];
+  $('wild').className='mon';$('mine').className='mon';$('wild').innerHTML=monSVG(wild.m);$('mine').innerHTML=monSVG(m);
+  $('trainer').innerHTML=trainerSVG(TRAINERS[S.trainer]);$('ball').style.display='none';$('ball').innerHTML=BALL;
+  drawHp();show('battle');
+  $('bMsg').textContent=fresh?`やせいの ${wild.m.n} だ! いけっ、${m.n}!`:`${m.n} は げんきに なった! もういちど!`;
+  drawMoves();
+}
+function drawMoves(){
+  const m=MONS[partner().id],T=TYPES[m.t];
+  $('moves').innerHTML=`<button class="btn blue" data-k="0">たいあたり</button>
+   <button class="btn green" data-k="1">${T.e} ${T.move}</button>
+   <button class="btn wide" data-k="2" ${stars<1?'disabled':''}>⭐ ひっさつ かけざんパワー (のこり ${'⭐'.repeat(stars)||'0'})</button>`;
+  $('moves').querySelectorAll('button').forEach(b=>b.onclick=()=>turn(+b.dataset.k));
+}
+function fx(target,emoji){const r=$(target),f=document.createElement('div');f.className='fx';f.textContent=emoji;
+  f.style.left=(r.offsetLeft+r.offsetWidth/2-30)+'px';f.style.top=(r.offsetTop+r.offsetHeight/2-40)+'px';$('field').appendChild(f);setTimeout(()=>f.remove(),650)}
+function mult(at,df){return STRONG[at].includes(df)?1.5:STRONG[df].includes(at)?0.7:1}
+async function turn(k){
+  if(busy)return;busy=true;$('moves').querySelectorAll('button').forEach(b=>b.disabled=true);
+  const p=partner(),m=MONS[p.id],T=TYPES[m.t];
+  const name=['たいあたり',T.move,'ひっさつ かけざんパワー'][k];
+  let base=[8,13,26][k],mu=k===0?1:mult(m.t,wild.m.t),miss=k===1&&Math.random()<.12;
+  if(k===2)stars--;
+  await say(`${m.n} の ${name}!`,700);
+  $('mine').classList.add('lunge-r');await sleep(220);$('mine').classList.remove('lunge-r');
+  if(miss){await say('あっ、はずれた!')}
+  else{
+    const dmg=Math.round(base*(1+.15*(p.lv-1))*mu*(.9+Math.random()*.25));
+    wildHpV-=dmg;sfx.hit();fx('wild',k===2?'🌟':k===1?T.e:'💥');$('wild').classList.add('hit');drawHp();await sleep(450);$('wild').classList.remove('hit');
+    await say(`${dmg} ダメージ!`+(mu>1?' こうかは ばつぐんだ!':mu<1?' あまり きいて いない…':''),900);
+  }
+  if(wildHpV<=0){$('wild').classList.add('faint');await say(`${wild.m.n} は たおれた!`,1000);busy=false;return capturePhase()}
+  // あいての こうげき
+  const WT=TYPES[wild.m.t];
+  await say(`やせいの ${wild.m.n} の ${WT.move}!`,700);
+  $('wild').classList.add('lunge-l');await sleep(220);$('wild').classList.remove('lunge-l');
+  if(Math.random()<.15){await say(`${m.n} は ひらりと よけた!`)}
+  else{
+    const d=Math.round((6+2*wild.lv)*mult(wild.m.t,m.t)*(.85+Math.random()*.3));
+    myHp-=d;sfx.hit();fx('mine',WT.e);$('mine').classList.add('hit');drawHp();await sleep(450);$('mine').classList.remove('hit');
+    await say(`${m.n} は ${d} ダメージを うけた!`,900);
+  }
+  busy=false;
+  if(myHp<=0){
+    $('mine').classList.add('faint');await say(`${m.n} は つかれて しまった…`,1200);
+    $('moves').innerHTML=`<button class="btn wide green">かけざんで げんきを あげる!</button>`;
+    $('moves').querySelector('button').onclick=()=>{sfx.click();myHp=maxHp(p.lv);$('qTitle').textContent=`${m.n} を げんきに しよう!`;startQuiz(()=>startBattle(false))};
+    return;
+  }
+  $('bMsg').textContent='どうする?';drawMoves();
+}
+/* ============ つかまえる ============ */
+function capturePhase(){
+  $('wild').className='mon';$('wild').style.opacity=.9;
+  $('bMsg').textContent='いまだ! スターボールを なげよう!';
+  $('moves').innerHTML=`<button class="btn wide">🌟 スターボールを なげる!</button>`;
+  $('moves').querySelector('button').onclick=throwBall;
+}
+async function throwBall(){
+  if(busy)return;busy=true;$('moves').innerHTML='';
+  const ball=$('ball'),w=$('wild'),f=$('field');
+  ball.style.display='block';ball.className='';ball.style.left='14%';ball.style.bottom='20%';ball.style.top='';
+  const x0=ball.offsetLeft,y0=ball.offsetTop,x1=w.offsetLeft+w.offsetWidth/2-28,y1=w.offsetTop+w.offsetHeight/2-28;
+  ball.style.bottom='auto';beep(500,.4,'sine',.08);
+  for(let i=0;i<=24;i++){const t=i/24;ball.style.left=(x0+(x1-x0)*t)+'px';ball.style.top=(y0+(y1-y0)*t-Math.sin(t*Math.PI)*f.offsetHeight*.3)+'px';ball.style.rotate=(t*720)+'deg';await sleep(22)}
+  ball.style.rotate='';w.classList.add('shrink');sfx.hit();await sleep(500);
+  ball.style.top=(w.offsetTop+w.offsetHeight-60)+'px';ball.style.transition='top .3s';await sleep(350);ball.style.transition='';
+  $('bMsg').textContent='……';ball.classList.add('wob');for(let i=0;i<3;i++){beep(300,.08);await sleep(500)}
+  ball.classList.remove('wob');fx('ball','✨');sfx.win();
+  const p=partner(),isNew=!S.team.some(t=>t.id===wild.m.id);
+  if(isNew)S.team.push({id:wild.m.id,lv:wild.lv});
+  S.wins++;if(p.lv<30)p.lv++;save();confetti();
+  await say(`やったー! ${wild.m.n} を つかまえた!`,1500);
+  await say(`${MONS[p.id].n} は Lv.${p.lv} に なった!`+(isNew?'':' (もう なかまに いるよ)'),1300);
+  busy=false;
+  $('moves').innerHTML=`<button class="btn wide green">つぎへ</button>`;
+  $('moves').querySelector('button').onclick=()=>{$('wild').style.opacity='';sfx.click();initHub()};
+}
+function confetti(){for(let i=0;i<24;i++){const c=document.createElement('div');c.className='confetti';c.textContent=['⭐','🎉','✨','🌟'][i%4];
+  c.style.left=rnd(0,95)+'%';c.style.animationDelay=(Math.random()*.6)+'s';$('app').appendChild(c);setTimeout(()=>c.remove(),3200)}}
+
+initTitle();
+</script>
+</body>
+</html>
