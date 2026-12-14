@@ -175,13 +175,25 @@ const MONS=[
  {id:8,n:'ツタロー',t:'grass',c:'#45b884',c2:'#c9f2d8',body:'tall',ears:'long',top:'sprout',tail:'leaf',eyes:'sleepy',mouth:'smile'},
  {id:9,n:'アワガメ',t:'water',c:'#4f86e8',c2:'#bfe0ff',body:'wide',ears:'round',top:'none',tail:'fish',eyes:'round',mouth:'smile',shell:true},
  {id:10,n:'メラドン',t:'fire',c:'#e5503f',c2:'#ffc98a',body:'wide',ears:'horn',top:'flame',tail:'flame',wings:true,eyes:'angry',mouth:'fang'},
- {id:11,n:'カミナリュウ',t:'elec',c:'#ffb52e',c2:'#fff0b8',body:'drop',ears:'horn',top:'bolt',tail:'bolt',wings:true,eyes:'angry',mouth:'fang'}
+ {id:11,n:'カミナリュウ',t:'elec',c:'#ffb52e',c2:'#fff0b8',body:'drop',ears:'horn',top:'bolt',tail:'bolt',wings:true,eyes:'angry',mouth:'fang'},
+ {id:12,n:'ヒノコロ',t:'fire',c:'#ffb36b',c2:'#fff0d0',body:'pear',ears:'long',top:'flame',tail:'puff',eyes:'sleepy',mouth:'smile'},
+ {id:13,n:'アメフリ',t:'water',c:'#7fd0e8',c2:'#effbff',body:'round',ears:'antenna',top:'drop',tail:'fish',pat:'spots',eyes:'round',mouth:'o'},
+ {id:14,n:'ハナミン',t:'grass',c:'#ffc1dd',c2:'#ffffff',body:'pear',ears:'round',top:'flower',tail:'leaf',eyes:'big',mouth:'smile'},
+ {id:15,n:'デンデン',t:'elec',c:'#b8f04a',c2:'#f4ffd0',body:'square',ears:'antenna',top:'bolt',tail:'none',pat:'stripes',eyes:'round',mouth:'smile'},
+ {id:16,n:'イシコツ',t:'rock',c:'#8f9bb0',c2:'#c9d2e0',body:'square',ears:'horn',top:'none',tail:'none',pat:'spots',eyes:'angry',mouth:'fang'},
+ {id:17,n:'ツララン',t:'ice',c:'#8fd4f5',c2:'#e8f8ff',body:'drop',ears:'point',top:'crystal',tail:'none',eyes:'angry',mouth:'fang'},
+ {id:18,n:'フワピー',t:'sky',c:'#ffe9a8',c2:'#ffffff',body:'round',ears:'none',top:'star',tail:'puff',wings:true,eyes:'big',mouth:'beak'},
+ {id:19,n:'ヨルモン',t:'ghost',c:'#6a6ec4',c2:'#b8baf0',body:'pear',ears:'point',top:'star',tail:'none',wings:true,eyes:'sleepy',mouth:'fang'},
+ {id:20,n:'キノボー',t:'grass',c:'#d98a5c',c2:'#ffe8cf',body:'square',ears:'round',top:'sprout',tail:'none',pat:'spots',eyes:'big',mouth:'o'},
+ {id:21,n:'ナミザエ',t:'water',c:'#2fb0a8',c2:'#c6f5ee',body:'tall',ears:'fin',top:'drop',tail:'fish',pat:'stripes',eyes:'angry',mouth:'fang'},
+ {id:22,n:'アツガン',t:'fire',c:'#c0504a',c2:'#ffb070',body:'rock',ears:'horn',top:'flame',tail:'flame',eyes:'angry',mouth:'fang'},
+ {id:23,n:'ホシリュウ',t:'sky',c:'#8a7bea',c2:'#ffe9a8',body:'pear',ears:'horn',top:'star',tail:'bolt',wings:true,pat:'stripes',eyes:'angry',mouth:'fang'}
 ];
 function shade(hex,f){const n=parseInt(hex.slice(1),16);const ch=s=>Math.max(0,Math.min(255,Math.round(((n>>s)&255)*f)));
   return '#'+[16,8,0].map(s=>ch(s).toString(16).padStart(2,'0')).join('')}
 function monSVG(m){
   const o=shade(m.c,.55),st=`stroke="${o}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"`;
-  const B={round:{ty:64,fy:108},tall:{ty:58,fy:96},wide:{ty:84,fy:120},drop:{ty:70,fy:124},ghost:{ty:64,fy:108},rock:{ty:62,fy:110}}[m.body];
+  const B={round:{ty:64,fy:108},tall:{ty:58,fy:96},wide:{ty:84,fy:120},drop:{ty:70,fy:124},ghost:{ty:64,fy:108},rock:{ty:62,fy:110},pear:{ty:54,fy:102},square:{ty:68,fy:108}}[m.body];
   const ty=B.ty,fy=B.fy,mir=s=>s+`<g transform="translate(200,0) scale(-1,1)">${s}</g>`;
   let s='';
   // しっぽ
@@ -211,15 +223,22 @@ function monSVG(m){
     wide:`<ellipse cx="100" cy="126" rx="72" ry="46" fill="${m.c}" ${st}/><ellipse cx="100" cy="146" rx="44" ry="20" fill="${m.c2}"/>`,
     drop:`<path d="M100 36 C128 78 160 104 160 132 A60 44 0 0 1 40 132 C40 104 72 78 100 36Z" fill="${m.c}" ${st}/><ellipse cx="100" cy="150" rx="34" ry="18" fill="${m.c2}"/>`,
     ghost:`<path d="M44 120 A56 60 0 0 1 156 120 L156 174 L137 160 L118 176 L100 160 L82 176 L63 160 L44 174Z" fill="${m.c}" ${st}/><ellipse cx="100" cy="140" rx="30" ry="14" fill="${m.c2}" opacity=".6"/>`,
+    pear:`<path d="M100 50 C130 50 140 85 150 115 C165 160 135 176 100 176 C65 176 35 160 50 115 C60 85 70 50 100 50Z" fill="${m.c}" ${st}/><ellipse cx="100" cy="146" rx="34" ry="22" fill="${m.c2}"/>`,
+    square:`<rect x="48" y="66" width="104" height="106" rx="24" fill="${m.c}" ${st}/><ellipse cx="100" cy="146" rx="34" ry="19" fill="${m.c2}"/>`,
     rock:`<path d="M54 80 L100 54 L150 76 L164 130 L136 172 L64 172 L38 128Z" fill="${m.c}" ${st}/><path d="M70 86 L100 68 L118 80 L92 96Z" fill="${m.c2}" opacity=".7"/><path d="M128 140 L146 132 L138 158Z" fill="${o}" opacity=".35"/>`};
   s+=bodies[m.body];
   if(m.shell)s+=`<path d="M52 110 Q100 60 148 110" fill="#2f5fb5" stroke="#1d3d7a" stroke-width="5"/><path d="M76 96 L84 108 M100 86 L100 102 M124 96 L116 108" stroke="#9cc4ff" stroke-width="4" stroke-linecap="round"/>`;
+  if(m.pat==='spots')s+=`<g fill="${shade(m.c,.78)}"><circle cx="72" cy="${fy-30}" r="6"/><circle cx="130" cy="${fy-28}" r="8"/><circle cx="134" cy="${fy+32}" r="6"/></g>`;
+  if(m.pat==='stripes')s+=`<path d="M88 ${fy-36} L88 ${fy-26} M100 ${fy-40} L100 ${fy-26} M112 ${fy-36} L112 ${fy-26}" stroke="${o}" stroke-width="5" stroke-linecap="round"/>`;
   // あたまの かざり
   const tops={
     flame:`<path d="M100 ${ty+6} Q76 ${ty-8} 92 ${ty-36} Q98 ${ty-22} 106 ${ty-44} Q126 ${ty-14} 100 ${ty+6}Z" fill="#ffb020" stroke="#d9480f" stroke-width="4" stroke-linejoin="round"/>`,
     sprout:`<path d="M100 ${ty+4} L100 ${ty-18}" stroke="#2e7d32" stroke-width="5" stroke-linecap="round"/><path d="M100 ${ty-18} Q70 ${ty-22} 68 ${ty-44} Q98 ${ty-44} 100 ${ty-18} Q102 ${ty-44} 132 ${ty-44} Q130 ${ty-22} 100 ${ty-18}Z" fill="#4caf50" stroke="#2e7d32" stroke-width="4" stroke-linejoin="round"/>`,
     crystal:`<path d="M100 ${ty+6} L84 ${ty-14} L100 ${ty-42} L116 ${ty-14}Z" fill="#7fdcff" stroke="#2a8fb5" stroke-width="4" stroke-linejoin="round"/>`,
     bolt:`<path d="M96 ${ty-4} L86 ${ty-24} L98 ${ty-24} L92 ${ty-46} L116 ${ty-18} L104 ${ty-18} L110 ${ty-4}Z" fill="#fff06a" stroke="#c98a00" stroke-width="4" stroke-linejoin="round"/>`,
+    flower:`<g fill="#ff6fa5" stroke="#c2336b" stroke-width="3">${[0,72,144,216,288].map(a=>`<circle cx="100" cy="${ty-28}" r="9" transform="rotate(${a} 100 ${ty-14})"/>`).join('')}</g><circle cx="100" cy="${ty-14}" r="8" fill="#ffd84a" stroke="#c98a00" stroke-width="3"/>`,
+    star:`<path d="M100 ${ty-44} l7 14 15 2 -11 11 3 15 -14 -7.5 -14 7.5 3 -15 -11 -11 15 -2Z" fill="#ffe14a" stroke="#c98a00" stroke-width="4" stroke-linejoin="round"/>`,
+    drop:`<path d="M100 ${ty-44} C112 ${ty-26} 118 ${ty-18} 118 ${ty-10} A18 16 0 0 1 82 ${ty-10} C82 ${ty-18} 88 ${ty-26} 100 ${ty-44}Z" fill="#6cc4ff" stroke="#1f6fc4" stroke-width="4" stroke-linejoin="round"/>`,
     cloud:`<g fill="#fff" stroke="#8fa0d8" stroke-width="4"><circle cx="84" cy="${ty-2}" r="13"/><circle cx="116" cy="${ty-2}" r="13"/><circle cx="100" cy="${ty-10}" r="16"/></g>`,none:''};
   s+=tops[m.top||'none'];
   // かお
