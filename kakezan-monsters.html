@@ -87,7 +87,7 @@ h2{font-size:1.35em;color:#fff;text-shadow:0 2px 0 #2b4fa8;margin:6px 0 10px;tex
   <h1>かけざん<br>モンスター</h1>
   <div id="titleMons" class="row" style="margin:10px 0;width:100%;flex-wrap:nowrap"></div>
   <div class="panel" style="text-align:center;margin-bottom:10px">
-    <b>かけざんを 5もん といて、<br>モンスターを つかまえよう!</b>
+    <b><span id="subject">かけざん</span>を 5もん といて、<br>モンスターを つかまえよう!</b>
     <div style="margin-top:8px;font-size:.9em">むずかしさ</div>
     <div class="row lvsel" id="lvsel"></div>
   </div>
@@ -421,7 +421,16 @@ const BALL=`<svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="27" fill="#5b4bd
 
 /* ============ ゲームのじょうたい ============ */
 const $=id=>document.getElementById(id), sleep=ms=>new Promise(r=>setTimeout(r,ms)), rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
-const KEY='kakezanMonsters1';
+const plusMinus=new URLSearchParams(location.search).get('mode')==='plus-minus';
+const KEY=plusMinus?'plusMinusMonsters1':'kakezanMonsters1';
+const skillName=plusMinus?'けいさん':'かけざん';
+if(plusMinus){
+  document.title='たしざん・ひきざんモンスター';
+  document.querySelector('#title h1').innerHTML='たしざん・ひきざん<br>モンスター';
+  document.querySelector('#title h1').style.fontSize='min(9vw, 2.1em)';
+  $('subject').textContent='たしざんと ひきざん';
+  $('qText').style.fontSize='min(11vw, 3.2em)';
+}
 const LEVELS=[{n:'かんたん',a:[1,5],b:[1,9]},{n:'ふつう',a:[2,9],b:[2,9]},{n:'むずかしい',a:[6,12],b:[3,12]}];
 let S=load()||null, diff=+(localStorage.getItem(KEY+'diff')||0);
 let pickT=-1,pickM=-1,wild=null,stars=0,busy=false,myHp=0,wildHpV=0;
@@ -487,7 +496,7 @@ function initTeam(){
   show('team');
 }
 
-/* ============ かけざん 5もん ============ */
+/* ============ けいさん 5もん ============ */
 let qDone=0,qFirst=true,qAns=0,onQuizDone=null;
 $('btnSearch').onclick=()=>{
   sfx.click();
@@ -500,17 +509,45 @@ $('btnSearch').onclick=()=>{
   startQuiz(()=>startBattle(true));
 };
 const wildMax=()=>32+7*(wild.lv-1);
-function startQuiz(cb){onQuizDone=cb;qDone=0;stars=0;$('qWild').innerHTML=monSVG(wild.m);drawStars();show('quiz');nextQ()}
+let operations=[];
+function startQuiz(cb){
+  if(plusMinus)operations=['+','+','−','−',rnd(0,1)?'+':'−'];
+  onQuizDone=cb;qDone=0;stars=0;$('qWild').innerHTML=monSVG(wild.m);drawStars();show('quiz');nextQ()}
 function drawStars(){$('stars').innerHTML=[0,1,2,3,4].map(i=>`<span class="${i<qDone?'on':''}">⭐</span>`).join('')}
-function nextQ(){
+function arithmeticQuestion(){
+  const max=[10,20,100][diff];
+  const total=rnd([2,11,21][diff],max);
+  const op=operations.splice(rnd(0,operations.length-1),1)[0];
+  const part=rnd(1,op==='+'?total-1:total);
+  const a=op==='+'?total-part:total;
+  const answer=op==='+'?total:total-part;
+  const options=new Set([answer]);
+  const offsets=[-1,1,-2,2,-3,3,-10,10];
+  while(options.size<4){
+    const value=answer+offsets.splice(rnd(0,offsets.length-1),1)[0];
+    if(value>=0&&value<=max)options.add(value);
+  }
+  return {expression:`${a} ${op} ${part}`,answer,options};
+}
+function multiplicationQuestion(){
   const L=LEVELS[diff];let a=rnd(...L.a),b=rnd(...L.b);if(Math.random()<.5&&diff<2)[a,b]=[b,a];
-  qAns=a*b;qFirst=true;$('qText').textContent=`${a} × ${b} = ?`;$('qMsg').textContent=`${qDone+1}もんめ`;
-  const set=new Set([qAns]);const cand=[a*(b+1),a*(b-1),(a+1)*b,(a-1)*b,qAns+1,qAns-1,qAns+10,qAns+2];
-  while(set.size<4){const c=cand.length?cand.splice(rnd(0,cand.length-1),1)[0]:rnd(1,99);if(c>0)set.add(c)}
-  const arr=[...set].sort(()=>Math.random()-.5);
+  const answer=a*b,options=new Set([answer]);
+  const cand=[a*(b+1),a*(b-1),(a+1)*b,(a-1)*b,answer+1,answer-1,answer+10,answer+2];
+  while(options.size<4){const c=cand.length?cand.splice(rnd(0,cand.length-1),1)[0]:rnd(1,99);if(c>0)options.add(c)}
+  return {expression:`${a} × ${b}`,answer,options};
+}
+function nextQ(){
+  const question=plusMinus?arithmeticQuestion():multiplicationQuestion();
+  qAns=question.answer;qFirst=true;
+  $('qText').textContent=question.expression+' = ?';$('qMsg').textContent=`${qDone+1}もんめ`;
+  const arr=[...question.options];
+  for(let i=arr.length-1;i>0;i--){
+    const j=rnd(0,i);
+    [arr[i],arr[j]]=[arr[j],arr[i]];
+  }
   $('choices').innerHTML=arr.map(v=>`<button>${v}</button>`).join('');
-  $('choices').querySelectorAll('button').forEach(b=>b.onclick=()=>answer(b,a,b2=>b2));
-  $('choices').dataset.q=`${a} × ${b}`;
+  $('choices').querySelectorAll('button').forEach(b=>b.onclick=()=>answer(b));
+  $('choices').dataset.q=question.expression;
 }
 async function answer(btn){
   if(busy)return;const v=+btn.textContent;
@@ -539,7 +576,7 @@ function drawMoves(){
   const m=MONS[partner().id],T=TYPES[m.t];
   $('moves').innerHTML=`<button class="btn blue" data-k="0">たいあたり</button>
    <button class="btn green" data-k="1">${T.e} ${T.move}</button>
-   <button class="btn wide" data-k="2" ${stars<1?'disabled':''}>⭐ ひっさつ かけざんパワー (のこり ${'⭐'.repeat(stars)||'0'})</button>`;
+   <button class="btn wide" data-k="2" ${stars<1?'disabled':''}>⭐ ひっさつ ${skillName}パワー (のこり ${'⭐'.repeat(stars)||'0'})</button>`;
   $('moves').querySelectorAll('button').forEach(b=>b.onclick=()=>turn(+b.dataset.k));
 }
 function fx(target,emoji){const r=$(target),f=document.createElement('div');f.className='fx';f.textContent=emoji;
@@ -548,7 +585,7 @@ function mult(at,df){return STRONG[at].includes(df)?1.5:STRONG[df].includes(at)?
 async function turn(k){
   if(busy)return;busy=true;$('moves').querySelectorAll('button').forEach(b=>b.disabled=true);
   const p=partner(),m=MONS[p.id],T=TYPES[m.t];
-  const name=['たいあたり',T.move,'ひっさつ かけざんパワー'][k];
+  const name=['たいあたり',T.move,`ひっさつ ${skillName}パワー`][k];
   let base=[8,13,26][k],mu=k===0?1:mult(m.t,wild.m.t),miss=k===1&&Math.random()<.12;
   if(k===2)stars--;
   await say(`${m.n} の ${name}!`,700);
@@ -573,7 +610,7 @@ async function turn(k){
   busy=false;
   if(myHp<=0){
     $('mine').classList.add('faint');await say(`${m.n} は つかれて しまった…`,1200);
-    $('moves').innerHTML=`<button class="btn wide green">かけざんで げんきを あげる!</button>`;
+    $('moves').innerHTML=`<button class="btn wide green">${skillName}で げんきを あげる!</button>`;
     $('moves').querySelector('button').onclick=()=>{sfx.click();myHp=maxHp(p.lv);$('qTitle').textContent=`${m.n} を げんきに しよう!`;startQuiz(()=>startBattle(false))};
     return;
   }
