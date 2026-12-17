@@ -10,7 +10,7 @@ html,body{height:100%}
 body{font-family:"Hiragino Maru Gothic ProN","Rounded Mplus 1c","Yu Gothic",sans-serif;background:#1d2b53;color:#22304f;
   display:flex;justify-content:center;align-items:stretch;overflow:hidden;user-select:none}
 #app{position:relative;width:100%;max-width:560px;height:100%;background:linear-gradient(#8fd3ff,#d8f3ff 55%,#9be28a 55%,#6cc45c);overflow:hidden}
-.screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;padding:14px;overflow-y:auto}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;padding:48px 14px 14px;overflow-y:auto}
 .screen.on{display:flex}
 h1{font-size:2.1em;color:#fff;text-shadow:0 3px 0 #2b4fa8,0 6px 10px rgba(0,0,0,.25);text-align:center;margin-top:8px;line-height:1.2}
 h2{font-size:1.35em;color:#fff;text-shadow:0 2px 0 #2b4fa8;margin:6px 0 10px;text-align:center}
@@ -39,6 +39,7 @@ h2{font-size:1.35em;color:#fff;text-shadow:0 2px 0 #2b4fa8;margin:6px 0 10px;tex
 #choices button{font:inherit;font-size:2em;font-weight:bold;padding:18px 0;border:none;border-radius:18px;background:#fff;color:#22304f;
   box-shadow:0 5px 0 #b9c2d3;cursor:pointer}
 #choices button.ok{background:#35b56a;color:#fff;box-shadow:0 5px 0 #1f8046}
+#choices button:disabled:not(.ng){opacity:.5}
 #choices button.ng{background:#e5484d;color:#fff;box-shadow:0 5px 0 #a02a2e}
 #stars{font-size:2em;letter-spacing:6px;text-align:center}
 #stars span{opacity:.25;filter:grayscale(1)}#stars span.on{opacity:1;filter:none}
@@ -434,6 +435,7 @@ if(plusMinus){
 const LEVELS=[{n:'かんたん',a:[1,5],b:[1,9]},{n:'ふつう',a:[2,9],b:[2,9]},{n:'むずかしい',a:[6,12],b:[3,12]}];
 let S=load()||null, diff=+(localStorage.getItem(KEY+'diff')||0);
 let pickT=-1,pickM=-1,wild=null,stars=0,busy=false,myHp=0,wildHpV=0;
+const THINK_MS=10000;
 function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id))}
@@ -555,8 +557,19 @@ async function answer(btn){
     $('qMsg').textContent=['せいかい!','すごい!','やったね!','そのちょうし!','かんぺき!'][rnd(0,4)];
     await sleep(700);busy=false;
     if(qDone>=5){stars=Math.max(stars,1);onQuizDone()}else nextQ();
-  }else{btn.classList.add('ng');btn.disabled=true;sfx.ng();qFirst=false;
-    $('qMsg').textContent=`おしい! ${$('choices').dataset.q} = ${qAns} だよ。${qAns} を おしてね`;}
+  }else{
+    // まちがえたら答えは出さずに、10びょう かんがえるタイム
+    busy=true;btn.classList.add('ng');btn.disabled=true;sfx.ng();qFirst=false;
+    const btns=[...$('choices').querySelectorAll('button')];
+    btns.forEach(b=>b.disabled=true);
+    const until=Date.now()+THINK_MS;
+    for(let left=THINK_MS;left>0;left=until-Date.now()){
+      $('qMsg').textContent=`ちがうよ。${Math.ceil(left/1000)}びょう かんがえよう`;
+      await sleep(Math.min(250,left));
+    }
+    btns.forEach(b=>{if(!b.classList.contains('ng'))b.disabled=false});
+    $('qMsg').textContent='もういちど えらんでね';busy=false;
+  }
 }
 
 /* ============ バトル ============ */
@@ -648,5 +661,7 @@ function confetti(){for(let i=0;i<24;i++){const c=document.createElement('div');
 
 initTitle();
 </script>
+<!-- ゲーム一覧に戻るボタン -->
+<a id="backToList" href="index.html" aria-label="ゲーム一覧に戻る" style="position:fixed;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));z-index:2147483647;padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.45);font:bold 13px/1.2 system-ui,-apple-system,'Hiragino Sans',sans-serif;text-decoration:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;">← ゲーム一覧</a>
 </body>
 </html>
