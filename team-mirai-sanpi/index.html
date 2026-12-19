@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>賛否判断の記録（提案用プロトタイプ）</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --ink: #1d2433; --sub: #5b6474; --line: #e2e6ec;
+    --accent: #0f766e; --accent-soft: #e6f4f2;
+    --yes: #1d7a46; --yes-soft: #e5f4ea;
+    --no: #b42318; --no-soft: #fdeceb;
+    --abs: #8a6d00; --abs-soft: #fbf3d6;
+    --pend: #475467; --pend-soft: #eef0f3;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.6; }
+  header { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  .bar { max-width: 1080px; margin: 0 auto; padding: 12px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .bar h1 { font-size: 18px; margin: 0; flex: 1 1 auto; }
+  .bar h1 small { display: block; font-size: 12px; font-weight: normal; color: var(--sub); }
+  .notice { background: #fff8e6; color: #6b4e00; font-size: 12px; text-align: center; padding: 6px 12px; border-bottom: 1px solid #f1e2b3; }
+  main { max-width: 1080px; margin: 0 auto; padding: 16px; }
+  button, .btn { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 7px 14px; border-radius: 8px; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { color: var(--no); }
+  button:hover { filter: brightness(0.97); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; padding: 6px 12px; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .toolbar input[type=search] { flex: 1 1 220px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 14px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .stat b { font-size: 22px; display: block; }
+  .stat span { font-size: 12px; color: var(--sub); }
+  .list { display: grid; gap: 10px; }
+  .item { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; }
+  .item:hover { border-color: var(--accent); }
+  .item h3 { margin: 0; font-size: 16px; }
+  .meta { font-size: 12px; color: var(--sub); }
+  .chip { display: inline-block; font-size: 12px; font-weight: bold; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+  .chip.yes { background: var(--yes-soft); color: var(--yes); }
+  .chip.no { background: var(--no-soft); color: var(--no); }
+  .chip.abstain { background: var(--abs-soft); color: var(--abs); }
+  .chip.pending { background: var(--pend-soft); color: var(--pend); }
+  .chip.sample { background: #f1ecff; color: #5b3fc4; font-weight: normal; }
+  .summary { grid-column: 1 / -1; font-size: 14px; color: #333; margin: 0; }
+  .scale { grid-column: 1 / -1; display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--pend-soft); }
+  .scale .p { background: var(--yes); } .scale .c { background: var(--no); }
+  .empty { text-align: center; color: var(--sub); padding: 40px 0; }
+  /* detail */
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 12px; }
+  .panel h2 { margin: 0 0 4px; font-size: 20px; }
+  .panel h4 { margin: 18px 0 8px; font-size: 14px; color: var(--accent); border-left: 3px solid var(--accent); padding-left: 8px; }
+  .verdict { display: flex; align-items: center; gap: 12px; margin: 12px 0; flex-wrap: wrap; }
+  .verdict .chip { font-size: 16px; padding: 4px 16px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 700px) { .cols { grid-template-columns: 1fr; } }
+  .pts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .pts li { padding: 8px 10px; border-radius: 8px; font-size: 14px; display: flex; gap: 8px; }
+  .pts.pro li { background: var(--yes-soft); } .pts.con li { background: var(--no-soft); }
+  .w { font-size: 12px; white-space: nowrap; color: var(--sub); }
+  .balance { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .balance .track { flex: 1; display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--pend-soft); }
+  .voices { display: flex; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+  .voices span { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; }
+  .timeline { list-style: none; padding: 0; margin: 0; border-left: 2px solid var(--line); }
+  .timeline li { position: relative; padding: 0 0 12px 16px; font-size: 14px; }
+  .timeline li::before { content: ""; position: absolute; left: -6px; top: 7px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+  .trigger { background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; font-size: 14px; }
+  a { color: var(--accent); }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  /* form */
+  form .row { display: grid; gap: 4px; margin-bottom: 12px; }
+  form label { font-size: 13px; font-weight: bold; }
+  form .hint { font-size: 12px; color: var(--sub); font-weight: normal; }
+  form input, form textarea, form select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; width: 100%; background: #fff; }
+  form textarea { min-height: 70px; resize: vertical; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  @media (max-width: 700px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+  .rep { display: grid; grid-template-columns: 110px 1fr 90px 36px; gap: 6px; margin-bottom: 6px; }
+  .rep.src { grid-template-columns: 1fr 1fr 36px; }
+  .rep button { padding: 4px; }
+  .stance-pick { display: flex; gap: 8px; flex-wrap: wrap; }
+  .stance-pick label { font-weight: normal; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; display: flex; gap: 6px; align-items: center; }
+  .stance-pick input { width: auto; }
+  .about { font-size: 14px; }
+  .about ol { padding-left: 20px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  body.public .edit-only { display: none !important; }
+</style>
+</head>
+<body>
+<div class="notice">提案用の非公式プロトタイプです。表示中の議案・判断はすべて架空のサンプルで、実在の政党・議員の判断ではありません。</div>
+<header>
+  <div class="bar">
+    <h1>賛否判断の記録<small>なぜ賛成・反対したのかを、あとから誰でもたどれるように</small></h1>
+    <div class="seg" role="group" aria-label="表示モード">
+      <button id="modeEdit" aria-pressed="true">記録する側</button>
+      <button id="modePublic" aria-pressed="false">公開ページ</button>
+    </div>
+    <button id="aboutBtn">この試作について</button>
+  </div>
+</header>
+<main id="app"></main>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const KEY = 'sanpi-records-v1';
+  const STANCE = {
+    yes: { label: '賛成', cls: 'yes' },
+    no: { label: '反対', cls: 'no' },
+    abstain: { label: '棄権', cls: 'abstain' },
+    pending: { label: '検討中', cls: 'pending' },
+  };
+  const app = document.getElementById('app');
+  const state = { view: 'list', id: null, q: '', filter: 'all', mode: 'edit' };
+
+  const SAMPLES = [
+    {
+      id: 's1', sample: true,
+      title: '（架空）行政手続オンライン一元化法案', number: 'サンプル第1号', house: '衆議院', committee: '内閣委員会',
+      submittedAt: '2026-10-02', decidedAt: '2026-11-14', stance: 'yes',
+      summary: 'オンライン申請の窓口を一本化する方向性に賛成。ただし紙の手続きを残す附帯決議を求める。',
+      points: [
+        { side: 'pro', text: '申請者の手間が減り、自治体職員の転記作業も減る', weight: 3 },
+        { side: 'pro', text: 'API公開の規定があり、民間サービスとの連携がしやすい', weight: 2 },
+        { side: 'con', text: 'デジタルに不慣れな人への支援策が法案本文にない', weight: 2 },
+        { side: 'con', text: '自治体システム改修費の負担割合があいまい', weight: 1 },
+      ],
+      sources: [
+        { label: '法案要綱（サンプル）', url: '' },
+        { label: '委員会での政府答弁メモ（サンプル）', url: '' },
+      ],
+      voices: { pro: 412, con: 96, other: 58 },
+      process: 'AIインタビューで集めた意見を担当チームが要約 → 政策会議で議論 → 党首決裁',
+      reviewTrigger: '施行後1年で、紙の手続きの利用者が不利益を受けている事例が一定数確認された場合',
+      history: [
+        { at: '2026-10-20', stance: 'pending', note: '要綱を確認。論点整理を開始' },
+        { at: '2026-11-14', stance: 'yes', note: '附帯決議の文案がまとまったため賛成で確定' },
+      ],
+    },
+    {
+      id: 's2', sample: true,
+      title: '（架空）公共データ利用料改定法案', number: 'サンプル第2号', house: '参議院', committee: '総務委員会',
+      submittedAt: '2026-10-09', decidedAt: '2026-11-21', stance: 'no',
+      summary: '公共データの利用料を引き上げる内容で、オープンデータの方針と逆行するため反対。',
+      points: [
+        { side: 'pro', text: 'データ整備の財源を確保できる', weight: 1 },
+        { side: 'con', text: 'スタートアップや研究者の利用が減るおそれ', weight: 3 },
+        { side: 'con', text: '料金の算定根拠が公開されていない', weight: 2 },
+      ],
+      sources: [{ label: '有識者ヒアリング資料（サンプル）', url: '' }],
+      voices: { pro: 31, con: 288, other: 40 },
+      process: '担当議員が論点メモを作成 → オンラインで党員に意見募集 → 政策会議',
+      reviewTrigger: '算定根拠が公開され、無償枠が設けられる修正が入った場合',
+      history: [
+        { at: '2026-10-25', stance: 'pending', note: '関係団体ヒアリングを実施' },
+        { at: '2026-11-21', stance: 'no', note: '修正協議が不調のため反対で確定' },
+      ],
+    },
+    {
+      id: 's3', sample: true,
+      title: '（架空）地域交通サービス再編促進法案', number: 'サンプル第3号', house: '衆議院', committee: '国土交通委員会',
+      submittedAt: '2026-11-18', decidedAt: '', stance: 'pending',
+      summary: '自動運転バスの実証を後押しする点は評価。地方負担の扱いを確認中。',
+      points: [
+        { side: 'pro', text: '交通空白地の移動手段を確保できる', weight: 3 },
+        { side: 'con', text: '事故時の責任分担が政省令に委ねられている', weight: 2 },
+      ],
+      sources: [],
+      voices: { pro: 120, con: 44, other: 12 },
+      process: '論点整理中',
+      reviewTrigger: '',
+      history: [{ at: '2026-11-30', stance: 'pending', note: '記録を作成' }],
+    },
+  ];
+
+  const load = () => {
+    try { const d = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(d)) return d; } catch (e) {}
+    return structuredClone(SAMPLES);
+  };
+  let records = load();
+  const save = () => localStorage.setItem(KEY, JSON.stringify(records));
+
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const safeUrl = (u) => /^https?:\/\//i.test(u || '') ? u : '';
+  const chip = (st) => `<span class="chip ${STANCE[st].cls}">${STANCE[st].label}</span>`;
+  const weights = (r) => {
+    let p = 0, c = 0;
+    (r.points || []).forEach((x) => { if (x.side === 'pro') p += +x.weight || 1; else c += +x.weight || 1; });
+    return { p, c, t: p + c };
+  };
+  const toast = (msg) => { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800); };
+  const go = (view, id = null) => { state.view = view; state.id = id; render(); window.scrollTo(0, 0); };
+
+  // ---------- list ----------
+  function renderList() {
+    const q = state.q.trim().toLowerCase();
+    const rows = records
+      .filter((r) => state.filter === 'all' || r.stance === state.filter)
+      .filter((r) => !q || [r.title, r.number, r.committee, r.summary, ...(r.points || []).map((p) => p.text)].join(' ').toLowerCase().includes(q))
+      .sort((a, b) => (b.decidedAt || b.submittedAt || '').localeCompare(a.decidedAt || a.submittedAt || ''));
+    const count = (s) => records.filter((r) => r.stance === s).length;
+    const withReason = records.filter((r) => (r.points || []).length && r.reviewTrigger).length;
+
+    app.innerHTML = `
+      <div class="stats">
+        <div class="stat"><b>${records.length}</b><span>記録した議案</span></div>
+        <div class="stat"><b style="color:var(--yes)">${count('yes')}</b><span>賛成</span></div>
+        <div class="stat"><b style="color:var(--no)">${count('no')}</b><span>反対</span></div>
+        <div class="stat"><b>${count('pending') + count('abstain')}</b><span>検討中・棄権</span></div>
+        <div class="stat"><b>${records.length ? Math.round(withReason / records.length * 100) : 0}%</b><span>理由と見直し条件まで記録済み</span></div>
+      </div>
+      <div class="toolbar">
+        <input type="search" id="q" placeholder="議案名・論点で検索" value="${esc(state.q)}">
+        <div class="seg" role="group" aria-label="絞り込み">
+          ${['all', 'yes', 'no', 'abstain', 'pending'].map((f) => `<button data-f="${f}" aria-pressed="${state.filter === f}">${f === 'all' ? 'すべて' : STANCE[f].label}</button>`).join('')}
+        </div>
+        <button class="primary edit-only" id="newBtn">＋ 判断を記録</button>
+      </div>
+      <div class="list">
+        ${rows.length ? rows.map((r) => {
+          const w = weights(r);
+          return `<div class="item" data-id="${esc(r.id)}" tabindex="0">
+            <div>
+              <h3>${esc(r.title)}</h3>
+              <div class="meta">${esc(r.number)}　${esc(r.house)} ${esc(r.committee)}　${r.decidedAt ? '判断 ' + esc(r.decidedAt) : '提出 ' + esc(r.submittedAt)}　論点 ${(r.points || []).length}件 ${r.sample ? '<span class="chip sample">サンプル</span>' : ''}</div>
+            </div>
+            <div>${chip(r.stance)}</div>
+            <p class="summary">${esc(r.summary)}</p>
+            ${w.t ? `<div class="scale" title="賛成側の論点の重み ${w.p} / 反対側 ${w.c}"><div class="p" style="width:${w.p / w.t * 100}%"></div><div class="c" style="width:${w.c / w.t * 100}%"></div></div>` : ''}
+          </div>`;
+        }).join('') : '<div class="empty">該当する記録はありません</div>'}
+      </div>
+      <div class="actions edit-only">
+        <button id="exportJson">JSONで書き出し</button>
+        <label class="btn">JSONを読み込み<input type="file" id="importJson" accept="application/json" hidden></label>
+        <button id="resetBtn" class="danger">サンプルに戻す</button>
+      </div>`;
+
+    const qEl = document.getElementById('q');
+    qEl.addEventListener('input', (e) => { state.q = e.target.value; const pos = e.target.selectionStart; renderList(); const n = document.getElementById('q'); n.focus(); n.setSelectionRange(pos, pos); });
+    app.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => { state.filter = b.dataset.f; renderList(); });
+    app.querySelectorAll('.item').forEach((el) => {
+      el.onclick = () => go('detail', el.dataset.id);
+      el.onkeydown = (e) => { if (e.key === 'Enter') go('detail', el.dataset.id); };
+    });
+    const nb = document.getElementById('newBtn'); if (nb) nb.onclick = () => go('form');
+    document.getElementById('exportJson').onclick = () => download('sanpi-records.json', JSON.stringify(records, null, 2), 'application/json');
+    document.getElementById('importJson').onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      try {
+        const d = JSON.parse(await f.text());
+        if (!Array.isArray(d)) throw new Error();
+        records = d.filter((r) => r && r.id && r.title && STANCE[r.stance]); save(); renderList(); toast(`${records.length}件を読み込みました`);
+      } catch (err) { toast('読み込めない形式です'); }
+    };
+    document.getElementById('resetBtn').onclick = () => {
+      if (confirm('記録をすべて消して、サンプルに戻しますか？')) { records = structuredClone(SAMPLES); save(); renderList(); toast('サンプルに戻しました'); }
+    };
+  }
+
+  // ---------- detail ----------
+  function renderDetail() {
+    const r = records.find((x) => x.id === state.id);
+    if (!r) return go('list');
+    const w = weights(r);
+    const pros = (r.points || []).filter((p) => p.side === 'pro');
+    const cons = (r.points || []).filter((p) => p.side === 'con');
+    const v = r.voices || {};
+    const vt = (+v.pro || 0) + (+v.con || 0) + (+v.other || 0);
+    const pts = (arr) => arr.length ? arr.map((p) => `<li><span>${esc(p.text)}</span><span class="w">${'●'.repeat(+p.weight || 1)}${'○'.repeat(3 - (+p.weight || 1))}</span></li>`).join('') : '<li class="meta">なし</li>';
+
+    app.innerHTML = `
+      <button id="back">← 一覧へ</button>
+      <div class="panel" style="margin-top:12px">
+        <div class="meta">${esc(r.number)}　${esc(r.house)} ${esc(r.committee)}　提出 ${esc(r.submittedAt) || '—'} ${r.sample ? '<span class="chip sample">サンプル</span>' : ''}</div>
+        <h2>${esc(r.title)}</h2>
+        <div class="verdict">${chip(r.stance)}<span class="meta">${r.decidedAt ? esc(r.decidedAt) + ' に判断' : '判断前'}</span></div>
+        <p>${esc(r.summary)}</p>
+
+        <h4>論点の天秤</h4>
+        <div class="balance"><span style="color:var(--yes)">賛成側 ${w.p}</span>
+          <div class="track">${w.t ? `<div style="background:var(--yes);width:${w.p / w.t * 100}%"></div><div style="background:var(--no);width:${w.c / w.t * 100}%"></div>` : ''}</div>
+          <span style="color:var(--no)">反対側 ${w.c}</span></div>
+        <div class="cols" style="margin-top:10px">
+          <div><div class="meta">賛成につながる論点</div><ul class="pts pro">${pts(pros)}</ul></div>
+          <div><div class="meta">反対につながる論点</div><ul class="pts con">${pts(cons)}</ul></div>
+        </div>
+
+        <h4>寄せられた声</h4>
+        ${vt ? `<div class="voices"><span>賛成 ${+v.pro || 0}件</span><span>反対 ${+v.con || 0}件</span><span>その他 ${+v.other || 0}件</span><span>計 ${vt}件</span></div>
+          <div class="meta" style="margin-top:4px">声の多さは判断材料の一つで、多数決ではありません。</div>` : '<div class="meta">未集計</div>'}
+
+        <h4>判断の進め方</h4>
+        <p>${esc(r.process) || '<span class="meta">未記入</span>'}</p>
+
+        <h4>根拠資料</h4>
+        ${(r.sources || []).length ? `<ul>${r.sources.map((s) => `<li>${safeUrl(s.url) ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a>` : esc(s.label)}</li>`).join('')}</ul>` : '<div class="meta">未登録</div>'}
+
+        <h4>この条件が変わったら見直す</h4>
+        <div class="trigger">${esc(r.reviewTrigger) || '<span class="meta">未記入（公開前に記入を推奨）</span>'}</div>
+
+        <h4>判断の履歴</h4>
+        <ul class="timeline">${(r.history || []).map((h) => `<li><b>${esc(h.at)}</b> ${chip(h.stance)}<br>${esc(h.note)}</li>`).join('')}</ul>
+
+        <div class="actions">
+          <button class="primary edit-only" id="edit">編集・判断を更新</button>
+          <button id="md">Markdownで書き出し</button>
+          <button id="copy">公開用テキストをコピー</button>
+          <button class="danger edit-only" id="del">削除</button>
+        </div>
+      </div>`;
+    document.getElementById('back').onclick = () => go('list');
+    const ed = document.getElementById('edit'); if (ed) ed.onclick = () => go('form', r.id);
+    document.getElementById('md').onclick = () => download(`${r.title}.md`, toMarkdown(r), 'text/markdown');
+    document.getElementById('copy').onclick = async () => {
+      try { await navigator.clipboard.writeText(toMarkdown(r)); toast('コピーしました'); } catch (e) { toast('コピーできませんでした'); }
+    };
+    const del = document.getElementById('del');
+    if (del) del.onclick = () => { if (confirm('この記録を削除しますか？')) { records = records.filter((x) => x.id !== r.id); save(); go('list'); toast('削除しました'); } };
+  }
+
+  function toMarkdown(r) {
+    const w = weights(r);
+    const L = [];
+    L.push(`# ${r.title}`, '', `- 議案: ${r.number}（${r.house} ${r.committee}）`, `- 判断: **${STANCE[r.stance].label}**${r.decidedAt ? `（${r.decidedAt}）` : ''}`, '', r.summary, '', `## 論点（賛成側 ${w.p} / 反対側 ${w.c}）`);
+    (r.points || []).forEach((p) => L.push(`- [${p.side === 'pro' ? '賛' : '否'}・重み${p.weight}] ${p.text}`));
+    const v = r.voices || {};
+    L.push('', '## 寄せられた声', `賛成 ${v.pro || 0} / 反対 ${v.con || 0} / その他 ${v.other || 0}`);
+    L.push('', '## 判断の進め方', r.process || '—');
+    L.push('', '## 根拠資料');
+    (r.sources || []).forEach((s) => L.push(`- ${s.url ? `[${s.label || s.url}](${s.url})` : s.label}`));
+    L.push('', '## 見直す条件', r.reviewTrigger || '—', '', '## 履歴');
+    (r.history || []).forEach((h) => L.push(`- ${h.at} ${STANCE[h.stance].label}: ${h.note}`));
+    return L.join('\n') + '\n';
+  }
+
+  function download(name, text, type) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name.replace(/[\\/:*?"<>|]/g, '_');
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  // ---------- form ----------
+  function renderForm() {
+    const orig = state.id ? records.find((x) => x.id === state.id) : null;
+    const r = orig ? structuredClone(orig) : {
+      id: 'r' + Date.now().toString(36), title: '', number: '', house: '衆議院', committee: '', submittedAt: '', decidedAt: '',
+      stance: 'pending', summary: '', points: [{ side: 'pro', text: '', weight: 2 }, { side: 'con', text: '', weight: 2 }],
+      sources: [], voices: { pro: 0, con: 0, other: 0 }, process: '', reviewTrigger: '', history: [],
+    };
+    const pointRow = (p = { side: 'pro', text: '', weight: 2 }) => `<div class="rep pt">
+        <select name="side"><option value="pro" ${p.side === 'pro' ? 'selected' : ''}>賛成側</option><option value="con" ${p.side === 'con' ? 'selected' : ''}>反対側</option></select>
+        <input name="text" value="${esc(p.text)}" placeholder="論点（例：申請者の手間が減る）">
+        <select name="weight">${[1, 2, 3].map((n) => `<option value="${n}" ${+p.weight === n ? 'selected' : ''}>重み${n}</option>`).join('')}</select>
+        <button type="button" class="rm" aria-label="削除">×</button></div>`;
+    const srcRow = (s = { label: '', url: '' }) => `<div class="rep src">
+        <input name="label" value="${esc(s.label)}" placeholder="資料名"><input name="url" value="${esc(s.url)}" placeholder="https://…">
+        <button type="button" class="rm" aria-label="削除">×</button></div>`;
+
+    app.innerHTML = `
+      <button id="back">← ${orig ? '詳細へ' : '一覧へ'}</button>
+      <form class="panel" id="f" style="margin-top:12px">
+        <h2>${orig ? '判断を更新' : '判断を記録'}</h2>
+        <p class="meta">5分で書ける量を目安にしています。判断が変わったら、ここで判断を変えて「変更理由」を書くと履歴に残ります。</p>
+        <div class="row"><label>議案名</label><input name="title" required value="${esc(r.title)}"></div>
+        <div class="grid3">
+          <div class="row"><label>議案番号</label><input name="number" value="${esc(r.number)}"></div>
+          <div class="row"><label>院</label><select name="house">${['衆議院', '参議院'].map((h) => `<option ${r.house === h ? 'selected' : ''}>${h}</option>`).join('')}</select></div>
+          <div class="row"><label>委員会</label><input name="committee" value="${esc(r.committee)}"></div>
+        </div>
+        <div class="grid2">
+          <div class="row"><label>提出日</label><input type="date" name="submittedAt" value="${esc(r.submittedAt)}"></div>
+          <div class="row"><label>判断日 <span class="hint">検討中なら空欄</span></label><input type="date" name="decidedAt" value="${esc(r.decidedAt)}"></div>
+        </div>
+        <div class="row"><label>判断</label>
+          <div class="stance-pick">${Object.entries(STANCE).map(([k, s]) => `<label><input type="radio" name="stance" value="${k}" ${r.stance === k ? 'checked' : ''}>${s.label}</label>`).join('')}</div>
+        </div>
+        <div class="row" id="changeRow" hidden><label>変更理由 <span class="hint">判断を変えた理由。履歴に残ります</span></label><input name="changeNote"></div>
+        <div class="row"><label>判断の要旨 <span class="hint">一覧に出る1〜2文</span></label><textarea name="summary">${esc(r.summary)}</textarea></div>
+        <div class="row"><label>論点 <span class="hint">賛成につながる点・反対につながる点を両方書く。重み3が最重要</span></label>
+          <div id="pts">${(r.points || []).map(pointRow).join('')}</div>
+          <div><button type="button" id="addPt">＋ 論点を追加</button></div>
+        </div>
+        <div class="row"><label>寄せられた声（件数）</label>
+          <div class="grid3">
+            <input type="number" min="0" name="vpro" value="${+(r.voices || {}).pro || 0}" aria-label="賛成" placeholder="賛成">
+            <input type="number" min="0" name="vcon" value="${+(r.voices || {}).con || 0}" aria-label="反対" placeholder="反対">
+            <input type="number" min="0" name="voth" value="${+(r.voices || {}).other || 0}" aria-label="その他" placeholder="その他">
+          </div>
+          <span class="hint">左から 賛成 / 反対 / その他</span>
+        </div>
+        <div class="row"><label>判断の進め方 <span class="hint">誰が、どの順で決めたか</span></label><textarea name="process">${esc(r.process)}</textarea></div>
+        <div class="row"><label>根拠資料</label><div id="srcs">${(r.sources || []).map(srcRow).join('')}</div><div><button type="button" id="addSrc">＋ 資料を追加</button></div></div>
+        <div class="row"><label>この条件が変わったら見直す <span class="hint">判断を固定しないための一文</span></label><textarea name="reviewTrigger">${esc(r.reviewTrigger)}</textarea></div>
+        <div class="actions"><button class="primary" type="submit">保存</button><button type="button" id="cancel">キャンセル</button></div>
+      </form>`;
+
+    const f = document.getElementById('f');
+    const back = () => orig ? go('detail', orig.id) : go('list');
+    document.getElementById('back').onclick = back;
+    document.getElementById('cancel').onclick = back;
+    const bindRm = () => f.querySelectorAll('.rm').forEach((b) => b.onclick = () => b.parentElement.remove());
+    document.getElementById('addPt').onclick = () => { document.getElementById('pts').insertAdjacentHTML('beforeend', pointRow()); bindRm(); };
+    document.getElementById('addSrc').onclick = () => { document.getElementById('srcs').insertAdjacentHTML('beforeend', srcRow()); bindRm(); };
+    bindRm();
+    const changeRow = document.getElementById('changeRow');
+    f.querySelectorAll('input[name=stance]').forEach((el) => el.onchange = () => { changeRow.hidden = !orig || el.value === orig.stance; });
+
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      const fd = new FormData(f);
+      const stance = fd.get('stance');
+      const today = new Date().toISOString().slice(0, 10);
+      const next = {
+        ...r,
+        title: fd.get('title').trim(), number: fd.get('number').trim(), house: fd.get('house'), committee: fd.get('committee').trim(),
+        submittedAt: fd.get('submittedAt'), decidedAt: fd.get('decidedAt'), stance, summary: fd.get('summary').trim(),
+        points: [...f.querySelectorAll('#pts .rep')].map((row) => ({ side: row.querySelector('[name=side]').value, text: row.querySelector('[name=text]').value.trim(), weight: +row.querySelector('[name=weight]').value })).filter((p) => p.text),
+        sources: [...f.querySelectorAll('#srcs .rep')].map((row) => ({ label: row.querySelector('[name=label]').value.trim(), url: row.querySelector('[name=url]').value.trim() })).filter((s) => s.label || s.url),
+        voices: { pro: +fd.get('vpro') || 0, con: +fd.get('vcon') || 0, other: +fd.get('voth') || 0 },
+        process: fd.get('process').trim(), reviewTrigger: fd.get('reviewTrigger').trim(),
+        sample: false,
+      };
+      next.history = [...(r.history || [])];
+      if (!orig) next.history.push({ at: today, stance, note: '記録を作成' });
+      else if (orig.stance !== stance) next.history.push({ at: today, stance, note: fd.get('changeNote').trim() || '（変更理由の記入なし）' });
+      if (orig) records = records.map((x) => x.id === orig.id ? next : x); else records.push(next);
+      save(); toast('保存しました'); go('detail', next.id);
+    };
+  }
+
+  function renderAbout() {
+    app.innerHTML = `
+      <button id="back">← 一覧へ</button>
+      <div class="panel about" style="margin-top:12px">
+        <h2>この試作について</h2>
+        <p>議案ごとに「賛成・反対」だけでなく、<b>どの論点をどれだけ重く見たか</b>、<b>誰がどう決めたか</b>、<b>何が変われば見直すか</b>を残す仕組みの試作です。資料で説明するより先に、触れるものを用意しました。</p>
+        <h4>いま動くこと</h4>
+        <ol>
+          <li>判断の記録・編集（論点の重み付き天秤、寄せられた声、根拠資料、見直し条件）</li>
+          <li>判断を変えると、変更理由つきで履歴に残る</li>
+          <li>「公開ページ」表示で、有権者から見た画面を確認</li>
+          <li>Markdown / JSON の書き出しと読み込み（データはこのブラウザ内のみに保存）</li>
+        </ol>
+        <h4>月40時間で進めるなら（案）</h4>
+        <ol>
+          <li><b>1か月目</b>：実際の議案3〜5件で記録を試し、項目を削る・足す（記録側の負担を5分以内に）</li>
+          <li><b>2か月目</b>：保存先をGitHubなどの共有リポジトリにして、変更履歴を外から検証できるようにする</li>
+          <li><b>3か月目</b>：AIインタビューで集めた意見の要約を「寄せられた声」に自動で入れる</li>
+        </ol>
+        <p class="meta">サンプルの議案・判断はすべて架空です。実在の政党・議員の判断を示すものではありません。</p>
+      </div>`;
+    document.getElementById('back').onclick = () => go('list');
+  }
+
+  function render() {
+    document.body.classList.toggle('public', state.mode === 'public');
+    if (state.mode === 'public' && state.view === 'form') state.view = state.id ? 'detail' : 'list';
+    ({ list: renderList, detail: renderDetail, form: renderForm, about: renderAbout })[state.view]();
+  }
+
+  const setMode = (m) => {
+    state.mode = m;
+    document.getElementById('modeEdit').setAttribute('aria-pressed', m === 'edit');
+    document.getElementById('modePublic').setAttribute('aria-pressed', m === 'public');
+    render();
+  };
+  document.getElementById('modeEdit').onclick = () => setMode('edit');
+  document.getElementById('modePublic').onclick = () => setMode('public');
+  document.getElementById('aboutBtn').onclick = () => go('about');
+  render();
+})();
+</script>
+</body>
+</html>
