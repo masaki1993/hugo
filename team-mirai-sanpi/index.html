@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>賛否判断の記録（提案用プロトタイプ）</title>
+<title>法案審議の論点抽出と賛否判断の記録（提案用プロトタイプ）</title>
 <style>
   :root {
     --bg: #f6f7f9; --card: #fff; --ink: #1d2433; --sub: #5b6474; --line: #e2e6ec;
@@ -12,18 +12,22 @@
     --no: #b42318; --no-soft: #fdeceb;
     --abs: #8a6d00; --abs-soft: #fbf3d6;
     --pend: #475467; --pend-soft: #eef0f3;
+    --mid: #b54708; --mid-soft: #fff1e0;
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.6; }
   header { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
-  .bar { max-width: 1080px; margin: 0 auto; padding: 12px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-  .bar h1 { font-size: 18px; margin: 0; flex: 1 1 auto; }
+  .bar { max-width: 1080px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .bar h1 { font-size: 17px; margin: 0; flex: 1 1 240px; }
   .bar h1 small { display: block; font-size: 12px; font-weight: normal; color: var(--sub); }
+  nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  nav button[aria-current="true"] { border-color: var(--accent); color: var(--accent); font-weight: bold; }
   .notice { background: #fff8e6; color: #6b4e00; font-size: 12px; text-align: center; padding: 6px 12px; border-bottom: 1px solid #f1e2b3; }
   main { max-width: 1080px; margin: 0 auto; padding: 16px; }
   button, .btn { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 7px 14px; border-radius: 8px; cursor: pointer; }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   button.danger { color: var(--no); }
+  button.small { padding: 3px 10px; font-size: 12px; }
   button:hover { filter: brightness(0.97); }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .seg button { border: 0; border-radius: 0; padding: 6px 12px; }
@@ -41,28 +45,37 @@
   .meta { font-size: 12px; color: var(--sub); }
   .chip { display: inline-block; font-size: 12px; font-weight: bold; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
   .chip.yes { background: var(--yes-soft); color: var(--yes); }
-  .chip.no { background: var(--no-soft); color: var(--no); }
+  .chip.no, .chip.high { background: var(--no-soft); color: var(--no); }
   .chip.abstain { background: var(--abs-soft); color: var(--abs); }
-  .chip.pending { background: var(--pend-soft); color: var(--pend); }
+  .chip.pending, .chip.plain { background: var(--pend-soft); color: var(--pend); }
+  .chip.mid { background: var(--mid-soft); color: var(--mid); }
   .chip.sample { background: #f1ecff; color: #5b3fc4; font-weight: normal; }
+  .chip.axis { background: var(--accent-soft); color: var(--accent); font-weight: normal; }
   .summary { grid-column: 1 / -1; font-size: 14px; color: #333; margin: 0; }
-  .scale { grid-column: 1 / -1; display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--pend-soft); }
-  .scale .p { background: var(--yes); } .scale .c { background: var(--no); }
   .empty { text-align: center; color: var(--sub); padding: 40px 0; }
-  /* detail */
   .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 12px; }
   .panel h2 { margin: 0 0 4px; font-size: 20px; }
-  .panel h4 { margin: 18px 0 8px; font-size: 14px; color: var(--accent); border-left: 3px solid var(--accent); padding-left: 8px; }
+  .panel h4 { margin: 20px 0 8px; font-size: 14px; color: var(--accent); border-left: 3px solid var(--accent); padding-left: 8px; }
   .verdict { display: flex; align-items: center; gap: 12px; margin: 12px 0; flex-wrap: wrap; }
   .verdict .chip { font-size: 16px; padding: 4px 16px; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  @media (max-width: 700px) { .cols { grid-template-columns: 1fr; } }
   .pts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-  .pts li { padding: 8px 10px; border-radius: 8px; font-size: 14px; display: flex; gap: 8px; }
+  .pts li { padding: 8px 10px; border-radius: 8px; font-size: 14px; display: flex; gap: 8px; justify-content: space-between; }
   .pts.pro li { background: var(--yes-soft); } .pts.con li { background: var(--no-soft); }
   .w { font-size: 12px; white-space: nowrap; color: var(--sub); }
-  .balance { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-  .balance .track { flex: 1; display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--pend-soft); }
+  .axrow { display: grid; grid-template-columns: 190px 50px 1fr 70px; gap: 8px; align-items: center; font-size: 13px; margin-bottom: 4px; }
+  .axbar { position: relative; height: 12px; background: var(--pend-soft); border-radius: 6px; }
+  .axbar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: #98a2b3; }
+  .axbar i { position: absolute; top: 0; bottom: 0; border-radius: 6px; }
+  .score { font-size: 22px; font-weight: bold; }
+  .issue { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+  .issue h5 { margin: 4px 0 6px; font-size: 15px; }
+  .issue .q { background: var(--bg); border-left: 3px solid var(--accent); padding: 8px 12px; font-size: 14px; white-space: pre-wrap; margin: 8px 0; }
+  .issue ul { margin: 4px 0; padding-left: 20px; font-size: 14px; }
+  .pre { white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--bg); font-size: 13px; }
   .voices { display: flex; gap: 8px; flex-wrap: wrap; font-size: 13px; }
   .voices span { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; }
   .timeline { list-style: none; padding: 0; margin: 0; border-left: 2px solid var(--line); }
@@ -71,38 +84,55 @@
   .trigger { background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; font-size: 14px; }
   a { color: var(--accent); }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
-  /* form */
-  form .row { display: grid; gap: 4px; margin-bottom: 12px; }
-  form label { font-size: 13px; font-weight: bold; }
-  form .hint { font-size: 12px; color: var(--sub); font-weight: normal; }
-  form input, form textarea, form select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; width: 100%; background: #fff; }
-  form textarea { min-height: 70px; resize: vertical; }
+  .row { display: grid; gap: 4px; margin-bottom: 12px; }
+  label { font-size: 13px; font-weight: bold; }
+  .hint { font-size: 12px; color: var(--sub); font-weight: normal; }
+  input, textarea, select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; width: 100%; background: #fff; }
+  input[type=radio], input[type=checkbox] { width: auto; }
+  textarea { min-height: 70px; resize: vertical; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
-  @media (max-width: 700px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
-  .rep { display: grid; grid-template-columns: 110px 1fr 90px 36px; gap: 6px; margin-bottom: 6px; }
-  .rep.src { grid-template-columns: 1fr 1fr 36px; }
+  .rep { display: grid; gap: 6px; margin-bottom: 6px; }
+  .rep.pt { grid-template-columns: 110px 1fr 90px 36px; }
+  .rep.two { grid-template-columns: 1fr 1fr 36px; }
+  .rep.ax { grid-template-columns: 1.2fr 70px 1.6fr 1.6fr 36px; }
   .rep button { padding: 4px; }
+  .issue-ed { border: 1px dashed var(--line); border-radius: 10px; padding: 10px; margin-bottom: 8px; display: grid; gap: 6px; }
+  .issue-ed .top { display: grid; grid-template-columns: 110px 130px 1fr 160px 36px; gap: 6px; }
   .stance-pick { display: flex; gap: 8px; flex-wrap: wrap; }
   .stance-pick label { font-weight: normal; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; display: flex; gap: 6px; align-items: center; }
-  .stance-pick input { width: auto; }
+  .cand { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; display: grid; grid-template-columns: 24px 1fr; gap: 8px; }
+  .cand .ex { font-size: 13px; color: #333; }
   .about { font-size: 14px; }
   .about ol { padding-left: 20px; }
-  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .steps { counter-reset: s; }
+  .steps > .panel > h3 { margin: 0 0 8px; font-size: 16px; }
+  .steps > .panel > h3::before { counter-increment: s; content: counter(s); display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; margin-right: 8px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 10; }
   .toast.show { opacity: 1; }
   body.public .edit-only { display: none !important; }
+  @media (max-width: 700px) {
+    .cols, .grid2, .grid3, .rep.ax, .issue-ed .top { grid-template-columns: 1fr; }
+    .axrow { grid-template-columns: 1fr 40px; } .axrow .axbar { grid-column: 1 / -1; }
+    .rep.pt { grid-template-columns: 1fr 1fr; }
+  }
 </style>
 </head>
 <body>
-<div class="notice">提案用の非公式プロトタイプです。表示中の議案・判断はすべて架空のサンプルで、実在の政党・議員の判断ではありません。</div>
+<div class="notice">提案用の非公式プロトタイプです。「未確認」と書かれた項目は一次情報で裏取りしていません。政党の公式見解ではありません。</div>
 <header>
   <div class="bar">
-    <h1>賛否判断の記録<small>なぜ賛成・反対したのかを、あとから誰でもたどれるように</small></h1>
+    <h1>法案審議の論点抽出と賛否判断の記録<small>目的関数で論点を絞り、なぜその判断をしたかを残す</small></h1>
+    <nav>
+      <button data-nav="list">記録一覧</button>
+      <button data-nav="extract" class="edit-only">論点抽出</button>
+      <button data-nav="objective">目的関数</button>
+      <button data-nav="about">この試作について</button>
+    </nav>
     <div class="seg" role="group" aria-label="表示モード">
-      <button id="modeEdit" aria-pressed="true">記録する側</button>
+      <button id="modeEdit" aria-pressed="true">政調側</button>
       <button id="modePublic" aria-pressed="false">公開ページ</button>
     </div>
-    <button id="aboutBtn">この試作について</button>
   </div>
 </header>
 <main id="app"></main>
@@ -110,130 +140,187 @@
 
 <script>
 (() => {
-  const KEY = 'sanpi-records-v1';
+  const KEY = 'sanpi-records-v2', KEY_AX = 'sanpi-axes-v1';
   const STANCE = {
-    yes: { label: '賛成', cls: 'yes' },
-    no: { label: '反対', cls: 'no' },
-    abstain: { label: '棄権', cls: 'abstain' },
-    pending: { label: '検討中', cls: 'pending' },
+    yes: { label: '賛成', cls: 'yes' }, no: { label: '反対', cls: 'no' },
+    abstain: { label: '棄権', cls: 'abstain' }, pending: { label: '検討中', cls: 'pending' },
   };
+  const PRIO = { high: { label: '優先度 高', cls: 'high' }, mid: { label: '優先度 中', cls: 'mid' } };
+  const ISTATUS = { new: '追加論点', asked: '質疑済み' };
+  const SCORES = [[2, '大きく前進'], [1, '前進'], [0, '中立・不明'], [-1, '後退'], [-2, '大きく後退']];
   const app = document.getElementById('app');
-  const state = { view: 'list', id: null, q: '', filter: 'all', mode: 'edit' };
+  const state = { view: 'list', id: null, q: '', filter: 'all', mode: 'edit', draft: null, ex: { text: '', cands: null, json: '' } };
+
+  // 配点は会話履歴にあった試作値。根拠は公開マニフェスト「くらしと行政」とされる（未確認）。
+  const DEFAULT_AXES = [
+    { id: 'a1', name: '行政手続の負担軽減', weight: 30, criteria: '国民・企業の手間が減るか', keywords: '届出,届け出,申請,添付,書類,提出,省略,手数料' },
+    { id: 'a2', name: 'データ連携・自動化', weight: 25, criteria: '既存情報を再利用できるか', keywords: '情報の提供,情報を提供,電子情報処理組織,連携,照会,データベース,電磁的' },
+    { id: 'a3', name: '政策の効果検証', weight: 20, criteria: '成果を定量的に測定できるか', keywords: '検討,見直し,報告,公表,評価,施行の状況' },
+    { id: 'a4', name: '透明性・説明責任', weight: 15, criteria: '処理状況や判断根拠を確認できるか', keywords: '通知,閲覧,開示,公表,理由,記録' },
+    { id: 'a5', name: '制度の継続的改善', weight: 10, criteria: '問題発生後に改善できるか', keywords: '訂正,変更,見直し,政令,省令,必要な措置' },
+  ];
+  const FLAGS = [
+    [/過料|罰金|拘禁/, '罰則・過料'], [/日以内|期限|遅滞なく/, '期限'], [/みなす/, 'みなし規定'],
+    [/(政令|省令)で定め/, '政省令への委任'], [/訂正/, '訂正'], [/通知/, '通知'],
+  ];
 
   const SAMPLES = [
     {
-      id: 's1', sample: true,
-      title: '（架空）行政手続オンライン一元化法案', number: 'サンプル第1号', house: '衆議院', committee: '内閣委員会',
-      submittedAt: '2026-10-02', decidedAt: '2026-11-14', stance: 'yes',
-      summary: 'オンライン申請の窓口を一本化する方向性に賛成。ただし紙の手続きを残す附帯決議を求める。',
+      id: 's1', sample: true, unverified: true,
+      title: '法人等の実質的支配者に係る情報の把握等に関する法律案', number: '第222回国会 閣法第19号', house: '衆議院', committee: '内閣委員会（未確認）',
+      submittedAt: '2026-10-23', decidedAt: '', stance: 'yes',
+      summary: '法人の実質的支配者の情報を国に届け出る制度の創設。透明化の方向性は政策方針に合う。届出が未完了になった場合の救済と、負担軽減の測り方に追加で確認したい点が残る。',
+      note: '法案名・番号・提出日（2026-10-23）・成立日（2026-12-11）は報道で確認。賛否、委員会名、条文番号、質疑の内容は会話履歴からの転記で未確認。軸ごとの評価は試作の仮置き。',
+      axisScores: { a1: 1, a2: 1, a3: 0, a4: 0, a5: 0 },
       points: [
-        { side: 'pro', text: '申請者の手間が減り、自治体職員の転記作業も減る', weight: 3 },
-        { side: 'pro', text: 'API公開の規定があり、民間サービスとの連携がしやすい', weight: 2 },
-        { side: 'con', text: 'デジタルに不慣れな人への支援策が法案本文にない', weight: 2 },
-        { side: 'con', text: '自治体システム改修費の負担割合があいまい', weight: 1 },
+        { side: 'pro', text: '行政機関が持つ情報の活用と添付書類の省略で、手続の負担が減る方向', weight: 3 },
+        { side: 'pro', text: '法人の支配関係が見えるようになり、不正利用を防ぎやすくなる', weight: 2 },
+        { side: 'con', text: '金融機関経由の届出が失敗したときの責任と救済が不明確', weight: 2 },
+        { side: 'con', text: '効果の指標が届出率と閲覧数で、企業側の負担の減り方を測れない', weight: 2 },
+      ],
+      issues: [
+        {
+          priority: 'high', status: 'new', title: '同意したのに届出が完了しなかった場合、誰が責任を負うのか', articles: '第5条・第7条・第10条・第27条', axes: ['a1', 'a4'],
+          body: '新設法人には成立から30日以内の届出義務がある。金融機関等を通じた情報提供で届出を済ませる仕組みもある。企業が同意したあと金融機関側の障害で法務省に届かず、企業は完了したと思ったまま期限が過ぎる場合がありうる。第7条は実際に情報提供があった場合に同意日の届出とみなす。第27条は正当な理由のない未届出に100万円以下の過料を定める。',
+          question: '法人が期限内に情報提供に同意したにもかかわらず、金融機関等のシステム障害によって情報提供が完了しなかった場合、誰が、いつ、当該法人に通知するのでしょうか。\nまた、法人が届出の完了状況を無料でリアルタイムに確認できる仕組みを整備する考えはありますか。',
+          proposals: ['届出完了の自動通知', '未完了時の自動アラート', '無料の進捗確認機能', 'システム障害時の救済基準の明文化'],
+        },
+        {
+          priority: 'high', status: 'new', title: 'デジタル化によって、本当に企業の負担が減ったのか', articles: '第5条・第6条・第11条', axes: ['a1', 'a2', 'a3'],
+          body: '行政機関が保有する情報の活用や添付書類の省略が可能になる。政府は効果の指標として届出率や行政機関による閲覧数を挙げている。ただし閲覧したあとも企業に同じ書類を求めている可能性は残る。',
+          question: '行政機関による情報の閲覧件数が増加したとしても、申請者が従来と同じ資料を提出しているのであれば、行政手続の負担軽減という目的は達成されません。\n政府は、同一情報の再提出率や、法人が手続に要する時間の削減幅を、政策の成果指標として設定する考えはありますか。',
+          proposals: [],
+        },
+        {
+          priority: 'mid', status: 'new', title: '誤った情報が訂正された場合、過去に閲覧した行政機関にも反映されるのか', articles: '第8条・第9条・第11条・第13条・第14条', axes: ['a4', 'a5'],
+          body: '誤った株主構成が登録され、行政機関がそれを取得して許認可の審査を進め、その後に登録が訂正される場合がありうる。政府は訂正後の情報を速やかに閲覧できると答弁している。すでに閲覧した機関への訂正通知については明確になっていない。',
+          question: '実質的支配者情報が訂正された場合、訂正前の情報を取得し、現在も許認可等の審査を行っている行政機関に対して、自動的に訂正情報を通知する仕組みを設けるのでしょうか。\nまた、古い情報に基づく行政処分を防止するため、処分前に最新情報を再確認する運用を求める考えはありますか。',
+          proposals: ['訂正情報の自動通知', 'データのバージョン管理', '許認可判断前の最新情報の再照会', '誤った情報に基づく判断の追跡・是正'],
+        },
+      ],
+      kpis: [
+        { name: '同一情報の再提出率', purpose: '重複手続の実態' },
+        { name: '1法人当たりの手続時間', purpose: '企業側の負担' },
+        { name: '自動連携による届出完了率', purpose: '自動化の実効性' },
+        { name: '年間削減作業時間', purpose: '社会全体の経済効果' },
+        { name: '差し戻し率', purpose: 'システムの使いやすさ' },
+      ],
+      compare: [
+        { asked: '法人の届出負担の軽減', added: '情報送信失敗時の救済措置' },
+        { asked: '重複提出の削減', added: '実際の再提出率の測定' },
+        { asked: '制度導入後の効果検証', added: '企業の作業時間削減の定量化' },
+        { asked: '登録情報の誤りへの対応', added: '訂正後の関係機関への自動通知' },
+        { asked: '行政機関による利用状況の公表', added: 'データ連携の実効性の検証' },
       ],
       sources: [
-        { label: '法案要綱（サンプル）', url: '' },
-        { label: '委員会での政府答弁メモ（サンプル）', url: '' },
+        { label: '成立を報じた記事（商事法務 CODE）', url: 'https://code.shojihomu.jp/document/01a26536bab432546f2a57ac' },
+        { label: '内閣法制局 国会提出法律案', url: 'https://www.clb.go.jp/recent-laws/diet_bill/detail/id=5388' },
       ],
-      voices: { pro: 412, con: 96, other: 58 },
-      process: 'AIインタビューで集めた意見を担当チームが要約 → 政策会議で議論 → 党首決裁',
-      reviewTrigger: '施行後1年で、紙の手続きの利用者が不利益を受けている事例が一定数確認された場合',
-      history: [
-        { at: '2026-10-20', stance: 'pending', note: '要綱を確認。論点整理を開始' },
-        { at: '2026-11-14', stance: 'yes', note: '附帯決議の文案がまとまったため賛成で確定' },
-      ],
+      voices: { pro: 0, con: 0, other: 0 },
+      process: '公開マニフェストと条文を照合して論点を抽出し、実際の質疑・政府答弁と突き合わせた（会話履歴での試行）。',
+      reviewTrigger: '施行後、届出の未完了による過料の事例が出た場合。または再提出率などの負担指標が公表され、負担が減っていないと分かった場合。',
+      history: [{ at: '2026-12-19', stance: 'yes', note: '会話履歴から転記して記録を作成' }],
     },
     {
       id: 's2', sample: true,
-      title: '（架空）公共データ利用料改定法案', number: 'サンプル第2号', house: '参議院', committee: '総務委員会',
+      title: '（架空）公共データ利用料改定法案', number: '架空サンプル', house: '参議院', committee: '総務委員会',
       submittedAt: '2026-10-09', decidedAt: '2026-11-21', stance: 'no',
-      summary: '公共データの利用料を引き上げる内容で、オープンデータの方針と逆行するため反対。',
+      summary: '公共データの利用料を引き上げる内容で、データ活用の方針と逆行するため反対。',
+      note: '反対の例と、寄せられた声の表示を見るための架空の議案。',
+      axisScores: { a1: -1, a2: -2, a3: 0, a4: -1, a5: 0 },
       points: [
         { side: 'pro', text: 'データ整備の財源を確保できる', weight: 1 },
         { side: 'con', text: 'スタートアップや研究者の利用が減るおそれ', weight: 3 },
         { side: 'con', text: '料金の算定根拠が公開されていない', weight: 2 },
       ],
-      sources: [{ label: '有識者ヒアリング資料（サンプル）', url: '' }],
+      issues: [{ priority: 'high', status: 'asked', title: '料金の算定根拠が公開されていない', articles: '第4条', axes: ['a4'], body: '料金は省令で定めるとされ、算定方法が法案にない。', question: '利用料の算定根拠と、無償枠を設けない理由をお示しください。', proposals: ['算定根拠の公開', '研究・非営利向けの無償枠'] }],
+      kpis: [], compare: [], sources: [],
       voices: { pro: 31, con: 288, other: 40 },
-      process: '担当議員が論点メモを作成 → オンラインで党員に意見募集 → 政策会議',
+      process: '担当議員が論点メモを作成 → オンラインで意見募集 → 政策会議',
       reviewTrigger: '算定根拠が公開され、無償枠が設けられる修正が入った場合',
       history: [
         { at: '2026-10-25', stance: 'pending', note: '関係団体ヒアリングを実施' },
         { at: '2026-11-21', stance: 'no', note: '修正協議が不調のため反対で確定' },
       ],
     },
-    {
-      id: 's3', sample: true,
-      title: '（架空）地域交通サービス再編促進法案', number: 'サンプル第3号', house: '衆議院', committee: '国土交通委員会',
-      submittedAt: '2026-11-18', decidedAt: '', stance: 'pending',
-      summary: '自動運転バスの実証を後押しする点は評価。地方負担の扱いを確認中。',
-      points: [
-        { side: 'pro', text: '交通空白地の移動手段を確保できる', weight: 3 },
-        { side: 'con', text: '事故時の責任分担が政省令に委ねられている', weight: 2 },
-      ],
-      sources: [],
-      voices: { pro: 120, con: 44, other: 12 },
-      process: '論点整理中',
-      reviewTrigger: '',
-      history: [{ at: '2026-11-30', stance: 'pending', note: '記録を作成' }],
-    },
   ];
 
-  const load = () => {
-    try { const d = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(d)) return d; } catch (e) {}
-    return structuredClone(SAMPLES);
-  };
-  let records = load();
+  const SAMPLE_TEXT = `（架空の条文です。抽出の動きを試すためのもの）
+第一条　この法律は、法人の実質的支配者に関する情報を国が把握することにより、法人の不正な利用を防止することを目的とする。
+第五条　対象法人は、その成立の日から三十日以内に、実質的支配者に関する事項を法務大臣に届け出なければならない。
+第六条　前条の届出には、行政機関が既に保有する情報については、添付書類の提出を省略することができる。
+第七条　対象法人の同意を得て特定事業者が情報の提供を行ったときは、当該同意の日に第五条の届出があったものとみなす。
+第九条　対象法人は、届け出た事項に誤りがあるときは、遅滞なく、その訂正を申し出なければならない。
+第十一条　行政機関の長は、許認可等の事務に必要な限度で、電子情報処理組織を使用して届出情報を閲覧することができる。
+第二十条　この法律に定めるもののほか、届出の手続その他必要な事項は、法務省令で定める。
+第二十七条　正当な理由がなく第五条の届出をしなかった者は、百万円以下の過料に処する。
+附則第三条　政府は、この法律の施行後五年を目途として、施行の状況について検討を加え、必要な措置を講ずるものとする。`;
+
+  const loadJ = (k) => { try { const d = JSON.parse(localStorage.getItem(k)); if (Array.isArray(d)) return d; } catch (e) {} return null; };
+  let records = loadJ(KEY) || structuredClone(SAMPLES);
+  let axes = loadJ(KEY_AX) || structuredClone(DEFAULT_AXES);
   const save = () => localStorage.setItem(KEY, JSON.stringify(records));
+  const saveAx = () => localStorage.setItem(KEY_AX, JSON.stringify(axes));
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const safeUrl = (u) => /^https?:\/\//i.test(u || '') ? u : '';
   const chip = (st) => `<span class="chip ${STANCE[st].cls}">${STANCE[st].label}</span>`;
-  const weights = (r) => {
-    let p = 0, c = 0;
-    (r.points || []).forEach((x) => { if (x.side === 'pro') p += +x.weight || 1; else c += +x.weight || 1; });
-    return { p, c, t: p + c };
-  };
+  const axName = (id) => (axes.find((a) => a.id === id) || {}).name || '';
+  const lines = (s) => String(s || '').split('\n').map((x) => x.trim()).filter(Boolean);
   const toast = (msg) => { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800); };
   const go = (view, id = null) => { state.view = view; state.id = id; render(); window.scrollTo(0, 0); };
+  const copy = async (text) => { try { await navigator.clipboard.writeText(text); toast('コピーしました'); } catch (e) { toast('コピーできませんでした'); } };
+  const today = () => new Date().toISOString().slice(0, 10);
+
+  // 目的関数スコア: 各軸を -2〜+2 で評価し、配点で加重して -100〜+100 に直す
+  function objScore(r) {
+    const tw = axes.reduce((s, a) => s + (+a.weight || 0), 0);
+    if (!tw || !r.axisScores) return null;
+    if (!axes.some((a) => r.axisScores[a.id] != null)) return null;
+    const sum = axes.reduce((s, a) => s + (+a.weight || 0) * (+r.axisScores[a.id] || 0) / 2, 0);
+    return Math.round(sum / tw * 100);
+  }
+  const fmtScore = (n) => n == null ? '—' : (n > 0 ? '+' : '') + n;
+  const scoreColor = (n) => n > 0 ? 'var(--yes)' : n < 0 ? 'var(--no)' : 'var(--pend)';
 
   // ---------- list ----------
   function renderList() {
     const q = state.q.trim().toLowerCase();
     const rows = records
       .filter((r) => state.filter === 'all' || r.stance === state.filter)
-      .filter((r) => !q || [r.title, r.number, r.committee, r.summary, ...(r.points || []).map((p) => p.text)].join(' ').toLowerCase().includes(q))
-      .sort((a, b) => (b.decidedAt || b.submittedAt || '').localeCompare(a.decidedAt || a.submittedAt || ''));
+      .filter((r) => !q || [r.title, r.number, r.committee, r.summary, ...(r.points || []).map((p) => p.text), ...(r.issues || []).map((i) => i.title + i.question)].join(' ').toLowerCase().includes(q))
+      .sort((a, b) => (b.submittedAt || b.decidedAt || '').localeCompare(a.submittedAt || a.decidedAt || ''));
     const count = (s) => records.filter((r) => r.stance === s).length;
-    const withReason = records.filter((r) => (r.points || []).length && r.reviewTrigger).length;
+    const nIssues = records.reduce((s, r) => s + (r.issues || []).length, 0);
+    const nNew = records.reduce((s, r) => s + (r.issues || []).filter((i) => i.status === 'new').length, 0);
 
     app.innerHTML = `
       <div class="stats">
         <div class="stat"><b>${records.length}</b><span>記録した議案</span></div>
         <div class="stat"><b style="color:var(--yes)">${count('yes')}</b><span>賛成</span></div>
         <div class="stat"><b style="color:var(--no)">${count('no')}</b><span>反対</span></div>
-        <div class="stat"><b>${count('pending') + count('abstain')}</b><span>検討中・棄権</span></div>
-        <div class="stat"><b>${records.length ? Math.round(withReason / records.length * 100) : 0}%</b><span>理由と見直し条件まで記録済み</span></div>
+        <div class="stat"><b>${nIssues}</b><span>抽出した論点</span></div>
+        <div class="stat"><b>${nNew}</b><span>うち、まだ質疑していない論点</span></div>
       </div>
       <div class="toolbar">
-        <input type="search" id="q" placeholder="議案名・論点で検索" value="${esc(state.q)}">
+        <input type="search" id="q" placeholder="議案名・論点・質問案で検索" value="${esc(state.q)}">
         <div class="seg" role="group" aria-label="絞り込み">
           ${['all', 'yes', 'no', 'abstain', 'pending'].map((f) => `<button data-f="${f}" aria-pressed="${state.filter === f}">${f === 'all' ? 'すべて' : STANCE[f].label}</button>`).join('')}
         </div>
-        <button class="primary edit-only" id="newBtn">＋ 判断を記録</button>
+        <button class="primary edit-only" id="exBtn">法案から論点を抽出</button>
+        <button class="edit-only" id="newBtn">＋ 手入力で記録</button>
       </div>
       <div class="list">
         ${rows.length ? rows.map((r) => {
-          const w = weights(r);
+          const sc = objScore(r);
           return `<div class="item" data-id="${esc(r.id)}" tabindex="0">
             <div>
               <h3>${esc(r.title)}</h3>
-              <div class="meta">${esc(r.number)}　${esc(r.house)} ${esc(r.committee)}　${r.decidedAt ? '判断 ' + esc(r.decidedAt) : '提出 ' + esc(r.submittedAt)}　論点 ${(r.points || []).length}件 ${r.sample ? '<span class="chip sample">サンプル</span>' : ''}</div>
+              <div class="meta">${esc(r.number)}　${esc(r.house)} ${esc(r.committee)}　論点 ${(r.issues || []).length}件
+                ${r.unverified ? '<span class="chip abstain">一部未確認</span>' : ''} ${r.sample && !r.unverified ? '<span class="chip sample">架空</span>' : ''}</div>
             </div>
-            <div>${chip(r.stance)}</div>
+            <div style="text-align:right">${chip(r.stance)}<div class="meta">目的関数 <b style="color:${scoreColor(sc)}">${fmtScore(sc)}</b></div></div>
             <p class="summary">${esc(r.summary)}</p>
-            ${w.t ? `<div class="scale" title="賛成側の論点の重み ${w.p} / 反対側 ${w.c}"><div class="p" style="width:${w.p / w.t * 100}%"></div><div class="c" style="width:${w.c / w.t * 100}%"></div></div>` : ''}
           </div>`;
         }).join('') : '<div class="empty">該当する記録はありません</div>'}
       </div>
@@ -243,21 +330,24 @@
         <button id="resetBtn" class="danger">サンプルに戻す</button>
       </div>`;
 
-    const qEl = document.getElementById('q');
-    qEl.addEventListener('input', (e) => { state.q = e.target.value; const pos = e.target.selectionStart; renderList(); const n = document.getElementById('q'); n.focus(); n.setSelectionRange(pos, pos); });
+    document.getElementById('q').addEventListener('input', (e) => { state.q = e.target.value; const pos = e.target.selectionStart; renderList(); const n = document.getElementById('q'); n.focus(); n.setSelectionRange(pos, pos); });
     app.querySelectorAll('[data-f]').forEach((b) => b.onclick = () => { state.filter = b.dataset.f; renderList(); });
     app.querySelectorAll('.item').forEach((el) => {
       el.onclick = () => go('detail', el.dataset.id);
       el.onkeydown = (e) => { if (e.key === 'Enter') go('detail', el.dataset.id); };
     });
-    const nb = document.getElementById('newBtn'); if (nb) nb.onclick = () => go('form');
-    document.getElementById('exportJson').onclick = () => download('sanpi-records.json', JSON.stringify(records, null, 2), 'application/json');
+    document.getElementById('newBtn').onclick = () => { state.draft = null; go('form'); };
+    document.getElementById('exBtn').onclick = () => go('extract');
+    document.getElementById('exportJson').onclick = () => download('sanpi-records.json', JSON.stringify({ axes, records }, null, 2), 'application/json');
     document.getElementById('importJson').onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
       try {
         const d = JSON.parse(await f.text());
-        if (!Array.isArray(d)) throw new Error();
-        records = d.filter((r) => r && r.id && r.title && STANCE[r.stance]); save(); renderList(); toast(`${records.length}件を読み込みました`);
+        const recs = Array.isArray(d) ? d : d.records;
+        if (!Array.isArray(recs)) throw new Error();
+        records = recs.filter((r) => r && r.id && r.title && STANCE[r.stance]); save();
+        if (Array.isArray(d.axes) && d.axes.length) { axes = d.axes; saveAx(); }
+        renderList(); toast(`${records.length}件を読み込みました`);
       } catch (err) { toast('読み込めない形式です'); }
     };
     document.getElementById('resetBtn').onclick = () => {
@@ -266,36 +356,65 @@
   }
 
   // ---------- detail ----------
+  function axisBars(r) {
+    return axes.map((a) => {
+      const v = +(r.axisScores || {})[a.id] || 0;
+      const wpc = Math.abs(v) / 2 * 50;
+      const bar = v === 0 ? '' : `<i style="background:${v > 0 ? 'var(--yes)' : 'var(--no)'};width:${wpc}%;${v > 0 ? 'left:50%' : `left:${50 - wpc}%`}"></i>`;
+      return `<div class="axrow"><span>${esc(a.name)}</span><span class="meta">${+a.weight}点</span><div class="axbar">${bar}</div><span class="meta">${(SCORES.find((s) => s[0] === v) || [])[1]}</span></div>`;
+    }).join('');
+  }
+
   function renderDetail() {
     const r = records.find((x) => x.id === state.id);
     if (!r) return go('list');
-    const w = weights(r);
     const pros = (r.points || []).filter((p) => p.side === 'pro');
     const cons = (r.points || []).filter((p) => p.side === 'con');
     const v = r.voices || {};
     const vt = (+v.pro || 0) + (+v.con || 0) + (+v.other || 0);
+    const sc = objScore(r);
     const pts = (arr) => arr.length ? arr.map((p) => `<li><span>${esc(p.text)}</span><span class="w">${'●'.repeat(+p.weight || 1)}${'○'.repeat(3 - (+p.weight || 1))}</span></li>`).join('') : '<li class="meta">なし</li>';
+    const decided = r.decidedAt ? esc(r.decidedAt) + ' に判断' : r.stance === 'pending' ? '判断前' : '判断日は未記入';
 
     app.innerHTML = `
       <button id="back">← 一覧へ</button>
       <div class="panel" style="margin-top:12px">
-        <div class="meta">${esc(r.number)}　${esc(r.house)} ${esc(r.committee)}　提出 ${esc(r.submittedAt) || '—'} ${r.sample ? '<span class="chip sample">サンプル</span>' : ''}</div>
+        <div class="meta">${esc(r.number)}　${esc(r.house)} ${esc(r.committee)}　提出 ${esc(r.submittedAt) || '—'}</div>
         <h2>${esc(r.title)}</h2>
-        <div class="verdict">${chip(r.stance)}<span class="meta">${r.decidedAt ? esc(r.decidedAt) + ' に判断' : '判断前'}</span></div>
+        <div class="verdict">${chip(r.stance)}<span class="meta">${decided}</span>
+          <span>目的関数スコア <span class="score" style="color:${scoreColor(sc)}">${fmtScore(sc)}</span> <span class="meta">（-100〜+100）</span></span></div>
         <p>${esc(r.summary)}</p>
+        ${r.note ? `<p class="meta" style="background:#fff8e6;padding:8px 10px;border-radius:8px">確認状況：${esc(r.note)}</p>` : ''}
 
-        <h4>論点の天秤</h4>
-        <div class="balance"><span style="color:var(--yes)">賛成側 ${w.p}</span>
-          <div class="track">${w.t ? `<div style="background:var(--yes);width:${w.p / w.t * 100}%"></div><div style="background:var(--no);width:${w.c / w.t * 100}%"></div>` : ''}</div>
-          <span style="color:var(--no)">反対側 ${w.c}</span></div>
-        <div class="cols" style="margin-top:10px">
-          <div><div class="meta">賛成につながる論点</div><ul class="pts pro">${pts(pros)}</ul></div>
-          <div><div class="meta">反対につながる論点</div><ul class="pts con">${pts(cons)}</ul></div>
+        <h4>目的関数に照らした評価</h4>
+        ${axisBars(r)}
+
+        <h4>優先して確認する論点（${(r.issues || []).length}件）</h4>
+        ${(r.issues || []).length ? r.issues.map((i, n) => `<div class="issue">
+            <span class="chip ${PRIO[i.priority] ? PRIO[i.priority].cls : 'mid'}">${(PRIO[i.priority] || PRIO.mid).label}</span>
+            <span class="chip plain">${ISTATUS[i.status] || ISTATUS.new}</span>
+            ${(i.axes || []).filter(axName).map((a) => `<span class="chip axis">${esc(axName(a))}</span>`).join(' ')}
+            <h5>論点${n + 1}　${esc(i.title)}</h5>
+            ${i.articles ? `<div class="meta">根拠条文　${esc(i.articles)}</div>` : ''}
+            ${i.body ? `<p class="pre" style="font-size:14px;margin:6px 0">${esc(i.body)}</p>` : ''}
+            ${i.question ? `<div class="meta">国会質問案</div><div class="q">${esc(i.question)}</div><button class="small" data-copyq="${n}">質問案をコピー</button>` : ''}
+            ${(i.proposals || []).length ? `<div class="meta" style="margin-top:8px">政策提言</div><ul>${i.proposals.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
+          </div>`).join('') : '<div class="meta">未登録</div>'}
+
+        ${(r.kpis || []).length ? `<h4>追加すべき成果指標の案</h4>
+          <table><tr><th>指標</th><th>測定目的</th></tr>${r.kpis.map((k) => `<tr><td>${esc(k.name)}</td><td>${esc(k.purpose)}</td></tr>`).join('')}</table>` : ''}
+
+        ${(r.compare || []).length ? `<h4>実際の質疑との比較</h4>
+          <table><tr><th>議員がすでに質疑したこと</th><th>今回抽出した追加論点</th></tr>${r.compare.map((c) => `<tr><td>${esc(c.asked)}</td><td>${esc(c.added)}</td></tr>`).join('')}</table>` : ''}
+
+        <h4>賛否の理由</h4>
+        <div class="cols">
+          <div><div class="meta">賛成につながる点</div><ul class="pts pro">${pts(pros)}</ul></div>
+          <div><div class="meta">反対につながる点</div><ul class="pts con">${pts(cons)}</ul></div>
         </div>
 
-        <h4>寄せられた声</h4>
-        ${vt ? `<div class="voices"><span>賛成 ${+v.pro || 0}件</span><span>反対 ${+v.con || 0}件</span><span>その他 ${+v.other || 0}件</span><span>計 ${vt}件</span></div>
-          <div class="meta" style="margin-top:4px">声の多さは判断材料の一つで、多数決ではありません。</div>` : '<div class="meta">未集計</div>'}
+        ${vt ? `<h4>寄せられた声</h4><div class="voices"><span>賛成 ${+v.pro || 0}件</span><span>反対 ${+v.con || 0}件</span><span>その他 ${+v.other || 0}件</span></div>
+          <div class="meta" style="margin-top:4px">声の多さは判断材料の一つで、多数決ではありません。</div>` : ''}
 
         <h4>判断の進め方</h4>
         <p>${esc(r.process) || '<span class="meta">未記入</span>'}</p>
@@ -304,37 +423,46 @@
         ${(r.sources || []).length ? `<ul>${r.sources.map((s) => `<li>${safeUrl(s.url) ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a>` : esc(s.label)}</li>`).join('')}</ul>` : '<div class="meta">未登録</div>'}
 
         <h4>この条件が変わったら見直す</h4>
-        <div class="trigger">${esc(r.reviewTrigger) || '<span class="meta">未記入（公開前に記入を推奨）</span>'}</div>
+        <div class="trigger">${esc(r.reviewTrigger) || '<span class="meta">未記入</span>'}</div>
 
         <h4>判断の履歴</h4>
         <ul class="timeline">${(r.history || []).map((h) => `<li><b>${esc(h.at)}</b> ${chip(h.stance)}<br>${esc(h.note)}</li>`).join('')}</ul>
 
         <div class="actions">
           <button class="primary edit-only" id="edit">編集・判断を更新</button>
-          <button id="md">Markdownで書き出し</button>
-          <button id="copy">公開用テキストをコピー</button>
+          <button id="md">A4一枚用にMarkdownで書き出し</button>
+          <button id="copyAll">全文をコピー</button>
+          <button id="print">印刷</button>
           <button class="danger edit-only" id="del">削除</button>
         </div>
       </div>`;
     document.getElementById('back').onclick = () => go('list');
-    const ed = document.getElementById('edit'); if (ed) ed.onclick = () => go('form', r.id);
+    document.getElementById('edit').onclick = () => { state.draft = null; go('form', r.id); };
     document.getElementById('md').onclick = () => download(`${r.title}.md`, toMarkdown(r), 'text/markdown');
-    document.getElementById('copy').onclick = async () => {
-      try { await navigator.clipboard.writeText(toMarkdown(r)); toast('コピーしました'); } catch (e) { toast('コピーできませんでした'); }
-    };
-    const del = document.getElementById('del');
-    if (del) del.onclick = () => { if (confirm('この記録を削除しますか？')) { records = records.filter((x) => x.id !== r.id); save(); go('list'); toast('削除しました'); } };
+    document.getElementById('copyAll').onclick = () => copy(toMarkdown(r));
+    document.getElementById('print').onclick = () => window.print();
+    app.querySelectorAll('[data-copyq]').forEach((b) => b.onclick = () => copy(r.issues[+b.dataset.copyq].question));
+    document.getElementById('del').onclick = () => { if (confirm('この記録を削除しますか？')) { records = records.filter((x) => x.id !== r.id); save(); go('list'); toast('削除しました'); } };
   }
 
   function toMarkdown(r) {
-    const w = weights(r);
-    const L = [];
-    L.push(`# ${r.title}`, '', `- 議案: ${r.number}（${r.house} ${r.committee}）`, `- 判断: **${STANCE[r.stance].label}**${r.decidedAt ? `（${r.decidedAt}）` : ''}`, '', r.summary, '', `## 論点（賛成側 ${w.p} / 反対側 ${w.c}）`);
+    const L = [], sc = objScore(r);
+    L.push(`# ${r.title}`, '', `- 議案: ${r.number}（${r.house} ${r.committee}）`, `- 判断: **${STANCE[r.stance].label}**${r.decidedAt ? `（${r.decidedAt}）` : ''}`, `- 目的関数スコア: ${fmtScore(sc)}（-100〜+100）`, '', r.summary || '');
+    if (r.note) L.push('', `> 確認状況：${r.note}`);
+    L.push('', '## 目的関数に照らした評価', '', '| 評価軸 | 配点 | 評価 |', '|---|---|---|');
+    axes.forEach((a) => L.push(`| ${a.name} | ${a.weight} | ${(SCORES.find((s) => s[0] === (+(r.axisScores || {})[a.id] || 0)) || [])[1]} |`));
+    L.push('', '## 優先して確認する論点');
+    (r.issues || []).forEach((i, n) => {
+      L.push('', `### 論点${n + 1}　${i.title}`, `${(PRIO[i.priority] || PRIO.mid).label}・${ISTATUS[i.status] || ISTATUS.new}${i.articles ? `　根拠条文：${i.articles}` : ''}`);
+      if (i.body) L.push('', i.body);
+      if (i.question) L.push('', '**国会質問案**', '', ...i.question.split('\n').map((x) => `> ${x}`));
+      if ((i.proposals || []).length) L.push('', '**政策提言**', ...i.proposals.map((p) => `- ${p}`));
+    });
+    if ((r.kpis || []).length) { L.push('', '## 追加すべき成果指標の案', '', '| 指標 | 測定目的 |', '|---|---|'); r.kpis.forEach((k) => L.push(`| ${k.name} | ${k.purpose} |`)); }
+    if ((r.compare || []).length) { L.push('', '## 実際の質疑との比較', '', '| すでに質疑したこと | 追加論点 |', '|---|---|'); r.compare.forEach((c) => L.push(`| ${c.asked} | ${c.added} |`)); }
+    L.push('', '## 賛否の理由');
     (r.points || []).forEach((p) => L.push(`- [${p.side === 'pro' ? '賛' : '否'}・重み${p.weight}] ${p.text}`));
-    const v = r.voices || {};
-    L.push('', '## 寄せられた声', `賛成 ${v.pro || 0} / 反対 ${v.con || 0} / その他 ${v.other || 0}`);
-    L.push('', '## 判断の進め方', r.process || '—');
-    L.push('', '## 根拠資料');
+    L.push('', '## 判断の進め方', r.process || '—', '', '## 根拠資料');
     (r.sources || []).forEach((s) => L.push(`- ${s.url ? `[${s.label || s.url}](${s.url})` : s.label}`));
     L.push('', '## 見直す条件', r.reviewTrigger || '—', '', '## 履歴');
     (r.history || []).forEach((h) => L.push(`- ${h.at} ${STANCE[h.stance].label}: ${h.note}`));
@@ -350,27 +478,40 @@
   }
 
   // ---------- form ----------
+  const blank = () => ({
+    id: 'r' + Date.now().toString(36), title: '', number: '', house: '衆議院', committee: '', submittedAt: '', decidedAt: '',
+    stance: 'pending', summary: '', note: '', axisScores: {}, points: [{ side: 'pro', text: '', weight: 2 }, { side: 'con', text: '', weight: 2 }],
+    issues: [], kpis: [], compare: [], sources: [], voices: { pro: 0, con: 0, other: 0 }, process: '', reviewTrigger: '', history: [],
+  });
+
   function renderForm() {
     const orig = state.id ? records.find((x) => x.id === state.id) : null;
-    const r = orig ? structuredClone(orig) : {
-      id: 'r' + Date.now().toString(36), title: '', number: '', house: '衆議院', committee: '', submittedAt: '', decidedAt: '',
-      stance: 'pending', summary: '', points: [{ side: 'pro', text: '', weight: 2 }, { side: 'con', text: '', weight: 2 }],
-      sources: [], voices: { pro: 0, con: 0, other: 0 }, process: '', reviewTrigger: '', history: [],
-    };
+    const r = orig ? structuredClone(orig) : { ...blank(), ...(state.draft || {}) };
     const pointRow = (p = { side: 'pro', text: '', weight: 2 }) => `<div class="rep pt">
         <select name="side"><option value="pro" ${p.side === 'pro' ? 'selected' : ''}>賛成側</option><option value="con" ${p.side === 'con' ? 'selected' : ''}>反対側</option></select>
-        <input name="text" value="${esc(p.text)}" placeholder="論点（例：申請者の手間が減る）">
+        <input name="text" value="${esc(p.text)}" placeholder="理由">
         <select name="weight">${[1, 2, 3].map((n) => `<option value="${n}" ${+p.weight === n ? 'selected' : ''}>重み${n}</option>`).join('')}</select>
         <button type="button" class="rm" aria-label="削除">×</button></div>`;
-    const srcRow = (s = { label: '', url: '' }) => `<div class="rep src">
-        <input name="label" value="${esc(s.label)}" placeholder="資料名"><input name="url" value="${esc(s.url)}" placeholder="https://…">
-        <button type="button" class="rm" aria-label="削除">×</button></div>`;
+    const twoRow = (cls, a, b, pa, pb) => `<div class="rep two ${cls}"><input name="a" value="${esc(a)}" placeholder="${pa}"><input name="b" value="${esc(b)}" placeholder="${pb}"><button type="button" class="rm" aria-label="削除">×</button></div>`;
+    const issueRow = (i = { priority: 'high', status: 'new', title: '', articles: '', body: '', question: '', proposals: [], axes: [] }) => `<div class="issue-ed">
+        <div class="top">
+          <select name="priority">${Object.entries(PRIO).map(([k, p]) => `<option value="${k}" ${i.priority === k ? 'selected' : ''}>${p.label}</option>`).join('')}</select>
+          <select name="status">${Object.entries(ISTATUS).map(([k, l]) => `<option value="${k}" ${i.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+          <input name="title" value="${esc(i.title)}" placeholder="論点（問いの形で）">
+          <input name="articles" value="${esc(i.articles)}" placeholder="根拠条文">
+          <button type="button" class="rm" aria-label="削除">×</button>
+        </div>
+        <div class="meta">関係する評価軸：${axes.map((a) => `<label style="font-weight:normal;margin-right:8px"><input type="checkbox" name="ax" value="${esc(a.id)}" ${(i.axes || []).includes(a.id) ? 'checked' : ''}> ${esc(a.name)}</label>`).join('')}</div>
+        <textarea name="body" placeholder="なぜ問題になるか（条文と起こりうる場面）">${esc(i.body)}</textarea>
+        <textarea name="question" placeholder="国会質問案">${esc(i.question)}</textarea>
+        <textarea name="proposals" placeholder="政策提言（1行に1つ）" style="min-height:50px">${esc((i.proposals || []).join('\n'))}</textarea>
+      </div>`;
 
     app.innerHTML = `
       <button id="back">← ${orig ? '詳細へ' : '一覧へ'}</button>
       <form class="panel" id="f" style="margin-top:12px">
-        <h2>${orig ? '判断を更新' : '判断を記録'}</h2>
-        <p class="meta">5分で書ける量を目安にしています。判断が変わったら、ここで判断を変えて「変更理由」を書くと履歴に残ります。</p>
+        <h2>${orig ? '記録を更新' : '記録を作成'}</h2>
+        <p class="meta">判断を変えたときは「変更理由」を書くと履歴に残ります。</p>
         <div class="row"><label>議案名</label><input name="title" required value="${esc(r.title)}"></div>
         <div class="grid3">
           <div class="row"><label>議案番号</label><input name="number" value="${esc(r.number)}"></div>
@@ -384,23 +525,28 @@
         <div class="row"><label>判断</label>
           <div class="stance-pick">${Object.entries(STANCE).map(([k, s]) => `<label><input type="radio" name="stance" value="${k}" ${r.stance === k ? 'checked' : ''}>${s.label}</label>`).join('')}</div>
         </div>
-        <div class="row" id="changeRow" hidden><label>変更理由 <span class="hint">判断を変えた理由。履歴に残ります</span></label><input name="changeNote"></div>
+        <div class="row" id="changeRow" hidden><label>変更理由</label><input name="changeNote"></div>
         <div class="row"><label>判断の要旨 <span class="hint">一覧に出る1〜2文</span></label><textarea name="summary">${esc(r.summary)}</textarea></div>
-        <div class="row"><label>論点 <span class="hint">賛成につながる点・反対につながる点を両方書く。重み3が最重要</span></label>
-          <div id="pts">${(r.points || []).map(pointRow).join('')}</div>
-          <div><button type="button" id="addPt">＋ 論点を追加</button></div>
+        <div class="row"><label>確認状況 <span class="hint">何を一次情報で確かめ、何が未確認か</span></label><input name="note" value="${esc(r.note)}"></div>
+
+        <div class="row"><label>目的関数に照らした評価 <span class="hint">この法案で各軸が前進するか後退するか</span></label>
+          ${axes.map((a) => `<div class="axrow" style="grid-template-columns:1fr 50px 160px"><span>${esc(a.name)} <span class="hint">${esc(a.criteria)}</span></span><span class="meta">${+a.weight}点</span>
+            <select name="ax_${esc(a.id)}">${SCORES.map(([n, l]) => `<option value="${n}" ${(+(r.axisScores || {})[a.id] || 0) === n ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`).join('')}
         </div>
-        <div class="row"><label>寄せられた声（件数）</label>
+
+        <div class="row"><label>優先して確認する論点</label><div id="iss">${(r.issues || []).map(issueRow).join('')}</div><div><button type="button" id="addIss">＋ 論点を追加</button></div></div>
+        <div class="row"><label>成果指標の案</label><div id="kpis">${(r.kpis || []).map((k) => twoRow('kpi', k.name, k.purpose, '指標', '測定目的')).join('')}</div><div><button type="button" id="addKpi">＋ 指標を追加</button></div></div>
+        <div class="row"><label>実際の質疑との比較</label><div id="cmp">${(r.compare || []).map((c) => twoRow('cmp', c.asked, c.added, 'すでに質疑したこと', '追加論点')).join('')}</div><div><button type="button" id="addCmp">＋ 行を追加</button></div></div>
+        <div class="row"><label>賛否の理由 <span class="hint">重み3が最重要</span></label><div id="pts">${(r.points || []).map(pointRow).join('')}</div><div><button type="button" id="addPt">＋ 理由を追加</button></div></div>
+        <div class="row"><label>寄せられた声（件数） <span class="hint">左から 賛成 / 反対 / その他</span></label>
           <div class="grid3">
-            <input type="number" min="0" name="vpro" value="${+(r.voices || {}).pro || 0}" aria-label="賛成" placeholder="賛成">
-            <input type="number" min="0" name="vcon" value="${+(r.voices || {}).con || 0}" aria-label="反対" placeholder="反対">
-            <input type="number" min="0" name="voth" value="${+(r.voices || {}).other || 0}" aria-label="その他" placeholder="その他">
-          </div>
-          <span class="hint">左から 賛成 / 反対 / その他</span>
-        </div>
+            <input type="number" min="0" name="vpro" value="${+(r.voices || {}).pro || 0}" aria-label="賛成">
+            <input type="number" min="0" name="vcon" value="${+(r.voices || {}).con || 0}" aria-label="反対">
+            <input type="number" min="0" name="voth" value="${+(r.voices || {}).other || 0}" aria-label="その他">
+          </div></div>
         <div class="row"><label>判断の進め方 <span class="hint">誰が、どの順で決めたか</span></label><textarea name="process">${esc(r.process)}</textarea></div>
-        <div class="row"><label>根拠資料</label><div id="srcs">${(r.sources || []).map(srcRow).join('')}</div><div><button type="button" id="addSrc">＋ 資料を追加</button></div></div>
-        <div class="row"><label>この条件が変わったら見直す <span class="hint">判断を固定しないための一文</span></label><textarea name="reviewTrigger">${esc(r.reviewTrigger)}</textarea></div>
+        <div class="row"><label>根拠資料</label><div id="srcs">${(r.sources || []).map((s) => twoRow('src', s.label, s.url, '資料名', 'https://…')).join('')}</div><div><button type="button" id="addSrc">＋ 資料を追加</button></div></div>
+        <div class="row"><label>この条件が変わったら見直す</label><textarea name="reviewTrigger">${esc(r.reviewTrigger)}</textarea></div>
         <div class="actions"><button class="primary" type="submit">保存</button><button type="button" id="cancel">キャンセル</button></div>
       </form>`;
 
@@ -408,10 +554,12 @@
     const back = () => orig ? go('detail', orig.id) : go('list');
     document.getElementById('back').onclick = back;
     document.getElementById('cancel').onclick = back;
-    const bindRm = () => f.querySelectorAll('.rm').forEach((b) => b.onclick = () => b.parentElement.remove());
-    document.getElementById('addPt').onclick = () => { document.getElementById('pts').insertAdjacentHTML('beforeend', pointRow()); bindRm(); };
-    document.getElementById('addSrc').onclick = () => { document.getElementById('srcs').insertAdjacentHTML('beforeend', srcRow()); bindRm(); };
-    bindRm();
+    f.addEventListener('click', (e) => { if (e.target.classList.contains('rm')) e.target.closest('.rep, .issue-ed').remove(); });
+    const add = (btn, box, html) => document.getElementById(btn).onclick = () => document.getElementById(box).insertAdjacentHTML('beforeend', html());
+    add('addPt', 'pts', pointRow); add('addIss', 'iss', issueRow);
+    add('addKpi', 'kpis', () => twoRow('kpi', '', '', '指標', '測定目的'));
+    add('addCmp', 'cmp', () => twoRow('cmp', '', '', 'すでに質疑したこと', '追加論点'));
+    add('addSrc', 'srcs', () => twoRow('src', '', '', '資料名', 'https://…'));
     const changeRow = document.getElementById('changeRow');
     f.querySelectorAll('input[name=stance]').forEach((el) => el.onchange = () => { changeRow.hidden = !orig || el.value === orig.stance; });
 
@@ -419,55 +567,223 @@
       e.preventDefault();
       const fd = new FormData(f);
       const stance = fd.get('stance');
-      const today = new Date().toISOString().slice(0, 10);
+      const val = (row, n) => row.querySelector(`[name=${n}]`).value.trim();
+      const two = (sel, ka, kb) => [...f.querySelectorAll(sel)].map((row) => ({ [ka]: val(row, 'a'), [kb]: val(row, 'b') })).filter((x) => x[ka] || x[kb]);
       const next = {
         ...r,
         title: fd.get('title').trim(), number: fd.get('number').trim(), house: fd.get('house'), committee: fd.get('committee').trim(),
-        submittedAt: fd.get('submittedAt'), decidedAt: fd.get('decidedAt'), stance, summary: fd.get('summary').trim(),
-        points: [...f.querySelectorAll('#pts .rep')].map((row) => ({ side: row.querySelector('[name=side]').value, text: row.querySelector('[name=text]').value.trim(), weight: +row.querySelector('[name=weight]').value })).filter((p) => p.text),
-        sources: [...f.querySelectorAll('#srcs .rep')].map((row) => ({ label: row.querySelector('[name=label]').value.trim(), url: row.querySelector('[name=url]').value.trim() })).filter((s) => s.label || s.url),
+        submittedAt: fd.get('submittedAt'), decidedAt: fd.get('decidedAt'), stance, summary: fd.get('summary').trim(), note: fd.get('note').trim(),
+        axisScores: Object.fromEntries(axes.map((a) => [a.id, +fd.get('ax_' + a.id) || 0])),
+        issues: [...f.querySelectorAll('.issue-ed')].map((row) => ({
+          priority: val(row, 'priority'), status: val(row, 'status'), title: val(row, 'title'), articles: val(row, 'articles'),
+          body: val(row, 'body'), question: val(row, 'question'), proposals: lines(val(row, 'proposals')),
+          axes: [...row.querySelectorAll('[name=ax]:checked')].map((c) => c.value),
+        })).filter((i) => i.title),
+        kpis: two('.rep.kpi', 'name', 'purpose'), compare: two('.rep.cmp', 'asked', 'added'), sources: two('.rep.src', 'label', 'url'),
+        points: [...f.querySelectorAll('.rep.pt')].map((row) => ({ side: val(row, 'side'), text: val(row, 'text'), weight: +val(row, 'weight') })).filter((p) => p.text),
         voices: { pro: +fd.get('vpro') || 0, con: +fd.get('vcon') || 0, other: +fd.get('voth') || 0 },
-        process: fd.get('process').trim(), reviewTrigger: fd.get('reviewTrigger').trim(),
-        sample: false,
+        process: fd.get('process').trim(), reviewTrigger: fd.get('reviewTrigger').trim(), sample: false, unverified: false,
       };
       next.history = [...(r.history || [])];
-      if (!orig) next.history.push({ at: today, stance, note: '記録を作成' });
-      else if (orig.stance !== stance) next.history.push({ at: today, stance, note: fd.get('changeNote').trim() || '（変更理由の記入なし）' });
+      if (!orig) next.history.push({ at: today(), stance, note: '記録を作成' });
+      else if (orig.stance !== stance) next.history.push({ at: today(), stance, note: fd.get('changeNote').trim() || '（変更理由の記入なし）' });
       if (orig) records = records.map((x) => x.id === orig.id ? next : x); else records.push(next);
-      save(); toast('保存しました'); go('detail', next.id);
+      state.draft = null; save(); toast('保存しました'); go('detail', next.id);
     };
   }
 
+  // ---------- objective function ----------
+  function renderObjective() {
+    const total = axes.reduce((s, a) => s + (+a.weight || 0), 0);
+    const ro = state.mode === 'public';
+    app.innerHTML = `
+      <div class="panel">
+        <h2>目的関数</h2>
+        <p class="meta">法案を見るときに何を重く見るかを、評価軸と配点で書き出したものです。論点抽出の優先順位と、各法案のスコアはここから計算します。初期値は公開されている政策方針をもとにした試作の仮置きです。</p>
+        ${ro ? `<table><tr><th>評価軸</th><th>配点</th><th>判断基準</th></tr>${axes.map((a) => `<tr><td>${esc(a.name)}</td><td>${+a.weight}</td><td>${esc(a.criteria)}</td></tr>`).join('')}</table>` : `
+        <div class="rep ax meta"><span>評価軸</span><span>配点</span><span>判断基準</span><span>条文の下読みに使う語（カンマ区切り）</span><span></span></div>
+        <div id="axs">${axes.map((a) => `<div class="rep ax" data-id="${esc(a.id)}">
+          <input name="name" value="${esc(a.name)}"><input name="weight" type="number" min="0" max="100" value="${+a.weight}">
+          <input name="criteria" value="${esc(a.criteria)}"><input name="keywords" value="${esc(a.keywords)}">
+          <button type="button" class="rm" aria-label="削除">×</button></div>`).join('')}</div>
+        <div class="actions">
+          <button id="addAx">＋ 評価軸を追加</button>
+          <button class="primary" id="saveAx">保存</button>
+          <button class="danger" id="resetAx">初期値に戻す</button>
+          <span id="tot" class="meta" style="align-self:center"></span>
+        </div>`}
+      </div>
+      <div class="panel">
+        <h4 style="margin-top:0">記録済みの法案をこの目的関数で並べると</h4>
+        <table><tr><th>法案</th><th>判断</th><th>スコア</th></tr>
+        ${records.map((r) => [r, objScore(r)]).sort((a, b) => (b[1] ?? -999) - (a[1] ?? -999)).map(([r, sc]) => `<tr><td>${esc(r.title)}</td><td>${chip(r.stance)}</td><td><b style="color:${scoreColor(sc)}">${fmtScore(sc)}</b></td></tr>`).join('')}
+        </table>
+        <p class="meta">スコアが低いのに賛成、高いのに反対、という法案があれば、目的関数に入っていない判断材料があるということです。そこを言葉にして軸に足していきます。</p>
+      </div>`;
+    if (ro) return;
+    const box = document.getElementById('axs');
+    const read = () => [...box.querySelectorAll('.rep')].map((row) => ({
+      id: row.dataset.id, name: row.querySelector('[name=name]').value.trim(), weight: +row.querySelector('[name=weight]').value || 0,
+      criteria: row.querySelector('[name=criteria]').value.trim(), keywords: row.querySelector('[name=keywords]').value.trim(),
+    })).filter((a) => a.name);
+    const showTot = () => { const t = read().reduce((s, a) => s + a.weight, 0); document.getElementById('tot').innerHTML = `配点の合計 <b style="color:${t === 100 ? 'var(--yes)' : 'var(--no)'}">${t}</b> 点${t === 100 ? '' : '（100点にそろえると比べやすくなります）'}`; };
+    showTot(); box.addEventListener('input', showTot);
+    box.addEventListener('click', (e) => { if (e.target.classList.contains('rm')) { e.target.closest('.rep').remove(); showTot(); } });
+    document.getElementById('addAx').onclick = () => { box.insertAdjacentHTML('beforeend', `<div class="rep ax" data-id="a${Date.now().toString(36)}"><input name="name" placeholder="評価軸"><input name="weight" type="number" min="0" max="100" value="10"><input name="criteria" placeholder="判断基準"><input name="keywords" placeholder="語, 語"><button type="button" class="rm" aria-label="削除">×</button></div>`); showTot(); };
+    document.getElementById('saveAx').onclick = () => { const a = read(); if (!a.length) return toast('評価軸が1つ以上必要です'); axes = a; saveAx(); toast('保存しました'); renderObjective(); };
+    document.getElementById('resetAx').onclick = () => { if (confirm('目的関数を初期値に戻しますか？')) { axes = structuredClone(DEFAULT_AXES); saveAx(); renderObjective(); } };
+    void total;
+  }
+
+  // ---------- extraction ----------
+  function splitArticles(text) {
+    const re = /(^|\n)[ \t　]*((?:附則)?第[0-9０-９一二三四五六七八九十百]+条(?:の[0-9０-９一二三四五六七八九十]+)?)/g;
+    const ms = [...text.matchAll(re)];
+    if (!ms.length) return text.trim() ? [{ no: '全文', body: text.trim() }] : [];
+    return ms.map((m, i) => ({ no: m[2], body: text.slice(m.index + m[0].length, i + 1 < ms.length ? ms[i + 1].index : text.length).trim() })).filter((a) => a.body);
+  }
+  function preread(text) {
+    return splitArticles(text).map((art) => {
+      const hit = axes.map((a) => {
+        const kws = String(a.keywords || '').split(/[,、]/).map((k) => k.trim()).filter(Boolean);
+        const found = kws.filter((k) => art.body.includes(k));
+        return { id: a.id, found, pts: (+a.weight || 0) * Math.min(found.length, 3) / 3 };
+      }).filter((h) => h.found.length);
+      const flags = FLAGS.filter(([re]) => re.test(art.body)).map(([, l]) => l);
+      return { ...art, hit, flags, score: Math.round(hit.reduce((s, h) => s + h.pts, 0) + flags.length * 5) };
+    }).filter((c) => c.score > 0).sort((a, b) => b.score - a.score);
+  }
+  function buildPrompt(text) {
+    return `あなたは政党の政務調査会のスタッフです。以下の「目的関数」に基づいて、法案の条文から国会で優先して確認すべき論点を抽出してください。
+
+# 目的関数（評価軸と配点）
+${axes.map((a) => `- ${a.name}（${a.weight}点）：${a.criteria}`).join('\n')}
+
+# 指示
+- 配点の高い軸に関わる論点を優先し、3〜5件に絞る
+- 各論点は、根拠条文と、実務で実際に起こりうる具体的な場面を示す
+- 条文に書かれていないことは「条文上は不明」と書き、推測で補わない
+- すでに行われた質疑が下に書かれていれば、それと重ならない一歩先の論点にする
+- 回答は次のJSONだけを返す
+
+{"issues":[{"priority":"high または mid","title":"問いの形の論点","articles":"第○条・第○条","body":"なぜ問題になるか","question":"国会質問案","proposals":["政策提言"],"axes":["関係する評価軸の名前"]}],"kpis":[{"name":"成果指標","purpose":"測定目的"}]}
+
+# 法案
+${text.trim() || '（ここに条文を貼る）'}
+
+# すでに行われた質疑（あれば）
+`;
+  }
+  function parseAI(raw) {
+    const s = raw.indexOf('{'), e = raw.lastIndexOf('}');
+    if (s < 0 || e <= s) throw new Error();
+    const d = JSON.parse(raw.slice(s, e + 1));
+    if (!Array.isArray(d.issues)) throw new Error();
+    return {
+      issues: d.issues.filter((i) => i && i.title).map((i) => ({
+        priority: i.priority === 'mid' ? 'mid' : 'high', status: 'new', title: String(i.title), articles: String(i.articles || ''), body: String(i.body || ''),
+        question: String(i.question || ''), proposals: Array.isArray(i.proposals) ? i.proposals.map(String) : [],
+        axes: (Array.isArray(i.axes) ? i.axes : []).map((n) => (axes.find((a) => a.id === n || a.name === n) || {}).id).filter(Boolean),
+      })),
+      kpis: (Array.isArray(d.kpis) ? d.kpis : []).filter((k) => k && k.name).map((k) => ({ name: String(k.name), purpose: String(k.purpose || '') })),
+    };
+  }
+
+  function renderExtract() {
+    const ex = state.ex;
+    app.innerHTML = `<div class="steps">
+      <div class="panel">
+        <h3>法案の条文を貼る</h3>
+        <textarea id="bill" style="min-height:180px" placeholder="第一条　…">${esc(ex.text)}</textarea>
+        <div class="actions" style="margin-top:8px">
+          <button class="primary" id="run">目的関数で下読みする</button>
+          <button id="sampleText">架空の条文を入れて試す</button>
+        </div>
+        <p class="meta">下読みは条文をブラウザの中で条ごとに分け、目的関数の語と、過料・期限・みなし規定・政省令への委任などを探すだけの処理です。条文は外部に送りません。</p>
+      </div>
+      <div class="panel">
+        <h3>確認する条文を選ぶ</h3>
+        ${ex.cands == null ? '<div class="meta">上で下読みを実行すると、優先度の高い順に条文が並びます。</div>' : ex.cands.length ? ex.cands.map((c, n) => `<label class="cand" style="font-weight:normal">
+            <input type="checkbox" data-c="${n}" ${n < 3 ? 'checked' : ''}>
+            <div><b>${esc(c.no)}</b> <span class="meta">優先度 ${c.score}</span>
+              ${c.hit.map((h) => `<span class="chip axis" title="${esc(h.found.join('、'))}">${esc(axName(h.id))}</span>`).join(' ')}
+              ${c.flags.map((f) => `<span class="chip mid">${esc(f)}</span>`).join(' ')}
+              <div class="ex">${esc(c.body.slice(0, 160))}${c.body.length > 160 ? '…' : ''}</div></div></label>`).join('') : '<div class="meta">該当する条文が見つかりませんでした。目的関数の語を見直すか、条文の形式（第○条）を確認してください。</div>'}
+        ${ex.cands && ex.cands.length ? '<div class="actions"><button id="mkRec">選んだ条文を論点の下書きにして記録を作る</button></div>' : ''}
+      </div>
+      <div class="panel">
+        <h3>AIに質問案まで書かせる（任意）</h3>
+        <p class="meta">目的関数と条文を入れた依頼文を作ります。手元のAIに貼り、返ってきたJSONを下に貼ると、論点・質問案・成果指標が入った記録の下書きになります。この試作はAIに直接つないでいません。</p>
+        <div class="actions" style="margin:0 0 8px"><button id="cpPrompt">依頼文をコピー</button><button id="shPrompt">依頼文を表示</button></div>
+        <pre id="prompt" hidden style="white-space:pre-wrap;background:var(--bg);padding:10px;border-radius:8px;font-size:12px;max-height:240px;overflow:auto"></pre>
+        <textarea id="ai" placeholder='AIの回答を貼る（{"issues":[…]}）'>${esc(ex.json)}</textarea>
+        <div class="actions" style="margin-top:8px"><button class="primary" id="mkAI">回答から記録を作る</button></div>
+      </div></div>`;
+    const bill = document.getElementById('bill');
+    bill.oninput = () => { ex.text = bill.value; };
+    document.getElementById('ai').oninput = (e) => { ex.json = e.target.value; };
+    document.getElementById('sampleText').onclick = () => { ex.text = SAMPLE_TEXT; ex.cands = preread(ex.text); renderExtract(); };
+    document.getElementById('run').onclick = () => { if (!ex.text.trim()) return toast('条文を貼ってください'); ex.cands = preread(ex.text); renderExtract(); };
+    document.getElementById('cpPrompt').onclick = () => copy(buildPrompt(ex.text));
+    document.getElementById('shPrompt').onclick = () => { const p = document.getElementById('prompt'); p.textContent = buildPrompt(ex.text); p.hidden = !p.hidden; };
+    const mk = document.getElementById('mkRec');
+    if (mk) mk.onclick = () => {
+      const sel = [...app.querySelectorAll('[data-c]:checked')].map((c) => ex.cands[+c.dataset.c]);
+      if (!sel.length) return toast('条文を1つ以上選んでください');
+      state.draft = {
+        issues: sel.map((c) => ({
+          priority: c.score >= 30 ? 'high' : 'mid', status: 'new', title: `${c.no}：${c.flags.join('・') || c.hit.map((h) => axName(h.id)).join('・')}について確認`,
+          articles: c.no, body: c.body, question: '', proposals: [], axes: c.hit.map((h) => h.id),
+        })),
+        process: '目的関数による条文の下読みで候補を出し、担当者が論点を選んだ。',
+      };
+      go('form');
+    };
+    document.getElementById('mkAI').onclick = () => {
+      try {
+        const d = parseAI(ex.json);
+        if (!d.issues.length) throw new Error();
+        state.draft = { ...d, process: '目的関数と条文をAIに渡して論点を抽出し、担当者が確認した。' };
+        go('form'); toast(`論点${d.issues.length}件を下書きに入れました`);
+      } catch (e) { toast('JSONとして読み取れませんでした'); }
+    };
+  }
+
+  // ---------- about ----------
   function renderAbout() {
     app.innerHTML = `
-      <button id="back">← 一覧へ</button>
-      <div class="panel about" style="margin-top:12px">
+      <div class="panel about">
         <h2>この試作について</h2>
-        <p>議案ごとに「賛成・反対」だけでなく、<b>どの論点をどれだけ重く見たか</b>、<b>誰がどう決めたか</b>、<b>何が変われば見直すか</b>を残す仕組みの試作です。資料で説明するより先に、触れるものを用意しました。</p>
+        <p>政調会の法案審議を、<b>目的関数を決める → 条文から論点を絞る → 質問案と提言にする → 賛否と理由を残す</b>の流れで支える仕組みの試作です。資料で説明する前に、触れるものを用意しました。</p>
         <h4>いま動くこと</h4>
         <ol>
-          <li>判断の記録・編集（論点の重み付き天秤、寄せられた声、根拠資料、見直し条件）</li>
-          <li>判断を変えると、変更理由つきで履歴に残る</li>
-          <li>「公開ページ」表示で、有権者から見た画面を確認</li>
-          <li>Markdown / JSON の書き出しと読み込み（データはこのブラウザ内のみに保存）</li>
+          <li><b>目的関数</b>：評価軸・配点・判断基準を編集できる。法案ごとのスコアに反映される</li>
+          <li><b>論点抽出</b>：条文を貼ると、目的関数に関わる条文と、過料・期限・みなし規定などを優先度順に並べる。AI向けの依頼文を作り、回答を取り込める</li>
+          <li><b>記録</b>：論点、国会質問案、政策提言、成果指標の案、実際の質疑との比較、賛否と理由、見直す条件、判断の履歴</li>
+          <li><b>共有</b>：A4一枚用のMarkdown書き出し、質問案のコピー、公開ページ表示。データはこのブラウザ内にだけ保存</li>
+        </ol>
+        <h4>まだ動かないこと</h4>
+        <ol>
+          <li>AIへの直接の接続（いまは依頼文のコピーと回答の貼り付け）</li>
+          <li>国会会議録・議案情報の自動取得</li>
+          <li>複数人での共有（いまは1台のブラウザ内）</li>
         </ol>
         <h4>月40時間で進めるなら（案）</h4>
         <ol>
-          <li><b>1か月目</b>：実際の議案3〜5件で記録を試し、項目を削る・足す（記録側の負担を5分以内に）</li>
-          <li><b>2か月目</b>：保存先をGitHubなどの共有リポジトリにして、変更履歴を外から検証できるようにする</li>
-          <li><b>3か月目</b>：AIインタビューで集めた意見の要約を「寄せられた声」に自動で入れる</li>
+          <li><b>1か月目</b>：審議中の法案3本で実際に使い、目的関数の軸と配点を政調会と合わせる</li>
+          <li><b>2か月目</b>：過去の質疑と賛否を10〜20本入れ、抽出した論点と実際の質疑の一致・見落としを測る</li>
+          <li><b>3か月目</b>：AIと会議録の取得をつなぎ、法案提出の当日に論点の下書きが出るようにする</li>
         </ol>
-        <p class="meta">サンプルの議案・判断はすべて架空です。実在の政党・議員の判断を示すものではありません。</p>
+        <p class="meta">サンプル1件目の法案名・番号・日付は報道で確認しています。賛否・質疑・条文番号は未確認です。2件目は架空です。</p>
       </div>`;
-    document.getElementById('back').onclick = () => go('list');
   }
 
   function render() {
     document.body.classList.toggle('public', state.mode === 'public');
-    if (state.mode === 'public' && state.view === 'form') state.view = state.id ? 'detail' : 'list';
-    ({ list: renderList, detail: renderDetail, form: renderForm, about: renderAbout })[state.view]();
+    if (state.mode === 'public' && (state.view === 'form' || state.view === 'extract')) state.view = state.id ? 'detail' : 'list';
+    document.querySelectorAll('[data-nav]').forEach((b) => b.setAttribute('aria-current', b.dataset.nav === state.view || (b.dataset.nav === 'list' && ['detail', 'form'].includes(state.view))));
+    ({ list: renderList, detail: renderDetail, form: renderForm, objective: renderObjective, extract: renderExtract, about: renderAbout })[state.view]();
   }
-
   const setMode = (m) => {
     state.mode = m;
     document.getElementById('modeEdit').setAttribute('aria-pressed', m === 'edit');
@@ -476,7 +792,7 @@
   };
   document.getElementById('modeEdit').onclick = () => setMode('edit');
   document.getElementById('modePublic').onclick = () => setMode('public');
-  document.getElementById('aboutBtn').onclick = () => go('about');
+  document.querySelectorAll('[data-nav]').forEach((b) => b.onclick = () => { state.draft = null; go(b.dataset.nav); });
   render();
 })();
 </script>
