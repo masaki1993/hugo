@@ -110,6 +110,13 @@
   .steps > .panel > h3::before { counter-increment: s; content: counter(s); display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; margin-right: 8px; }
   .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 10; }
   .toast.show { opacity: 1; }
+  .big { font-size: 30px; font-weight: bold; }
+  .okm { color: var(--yes); font-weight: bold; white-space: nowrap; } .ngm { color: var(--no); font-weight: bold; white-space: nowrap; }
+  th { white-space: nowrap; }
+  .lint { background: var(--mid-soft); border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+  .kv { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-end; margin: 8px 0; }
+  details.ai { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+  details.ai summary { cursor: pointer; font-weight: bold; font-size: 14px; }
   body.public .edit-only { display: none !important; }
   @media (max-width: 700px) {
     .cols, .grid2, .grid3, .rep.ax, .issue-ed .top { grid-template-columns: 1fr; }
@@ -125,8 +132,10 @@
     <h1>法案審議の論点抽出と賛否判断の記録<small>目的関数で論点を絞り、なぜその判断をしたかを残す</small></h1>
     <nav>
       <button data-nav="list">記録一覧</button>
+      <button data-nav="backlog" class="edit-only">今週の論点</button>
       <button data-nav="extract" class="edit-only">論点抽出</button>
       <button data-nav="objective">目的関数</button>
+      <button data-nav="loop" class="edit-only">改善ループ</button>
       <button data-nav="about">この試作について</button>
     </nav>
     <div class="seg" role="group" aria-label="表示モード">
@@ -140,7 +149,7 @@
 
 <script>
 (() => {
-  const KEY = 'sanpi-records-v3', KEY_AX = 'sanpi-axes-v1';
+  const KEY = 'sanpi-records-v4', KEY_AX = 'sanpi-axes-v2', KEY_VER = 'sanpi-versions-v1', KEY_AI = 'sanpi-ai-key';
   const STANCE = {
     yes: { label: '賛成', cls: 'yes' }, no: { label: '反対', cls: 'no' },
     abstain: { label: '棄権', cls: 'abstain' }, pending: { label: '検討中', cls: 'pending' },
@@ -150,7 +159,7 @@
   const ISTATUS = { new: '追加論点', asked: '質疑済み' };
   const SCORES = [[2, '大きく前進'], [1, '前進'], [0, '中立・不明'], [-1, '後退'], [-2, '大きく後退']];
   const app = document.getElementById('app');
-  const state = { view: 'list', id: null, q: '', filter: 'all', mode: 'edit', draft: null, ex: { text: '', cands: null, json: '' } };
+  const state = { view: 'list', id: null, q: '', filter: 'all', mode: 'edit', draft: null, ex: { text: '', cands: null, json: '', asked: '', busy: false }, bk: { prio: 'all', axis: 'all' }, loopLast: null };
 
   // 配点は会話履歴にあった試作値。根拠は公開マニフェスト「くらしと行政」とされる（未確認）。
   const DEFAULT_AXES = [
@@ -160,6 +169,18 @@
     { id: 'a4', name: '透明性・説明責任', weight: 15, criteria: '処理状況や判断根拠を確認できるか', keywords: '通知,閲覧,開示,公表,理由,記録' },
     { id: 'a5', name: '制度の継続的改善', weight: 10, criteria: '問題発生後に改善できるか', keywords: '訂正,変更,見直し,政令,省令,必要な措置' },
   ];
+  // 追加軸の候補。v1 で説明できなかった判断の理由を言葉にしたもの（試作者の案）。改善ループが採否を比べる。
+  const POOL = [
+    { id: 'b1', name: '安全・被害の防止', weight: 10, criteria: '生命・身体・財産への被害を防げるか', keywords: '危害,被害,防止,安全,保護,救済' },
+    { id: 'b2', name: '経済・エネルギーの安定', weight: 10, criteria: '供給や産業の安定につながるか', keywords: '安定,供給,確保,資源,備蓄,輸送' },
+    { id: 'b3', name: '民意の反映と手続の公正', weight: 10, criteria: '代表のあり方や決め方が公正か', keywords: '選挙,定数,議員,住民,投票,協議' },
+    { id: 'b4', name: '支援の的確さ・財政', weight: 10, criteria: '必要な人に届き、財源の裏付けがあるか', keywords: '支給,給付,財源,税率,所得,対象者' },
+  ];
+  // 候補軸での各実例の評価。賛否を知ったうえで試作者が付けた後付けの値。
+  const SAMPLE_B = {
+    s1: { b1: 1 }, s2: { b1: 1 }, s3: { b4: -2 }, s4: { b1: 2 }, s5: { b3: -2 },
+    s6: { b2: 2 }, s7: { b2: 2 }, s8: { b1: 1, b4: 1 }, s9: { b1: 1, b3: -1 },
+  };
   const FLAGS = [
     [/過料|罰金|拘禁/, '罰則・過料'], [/日以内|期限|遅滞なく/, '期限'], [/みなす/, 'みなし規定'],
     [/(政令|省令)で定め/, '政省令への委任'], [/訂正/, '訂正'], [/通知/, '通知'],
@@ -171,7 +192,7 @@
     voices: { pro: 0, con: 0, other: 0 }, axisScores: { a1: 0, a2: 0, a3: 0, a4: 0, a5: 0 }, reviewTrigger: '',
     process: '公開されている法案の経過と報道をもとに、目的関数に照らして論点を整理した（本試作）。',
     ...o,
-    axisScores: { a1: 0, a2: 0, a3: 0, a4: 0, a5: 0, ...(o.axisScores || {}) },
+    axisScores: { a1: 0, a2: 0, a3: 0, a4: 0, a5: 0, ...(o.axisScores || {}), ...(SAMPLE_B[o.id] || {}) },
     issues: (o.issues || []).map((i) => ({ priority: 'high', status: 'new', articles: '', body: '', question: '', proposals: [], axes: [], ...i })),
     history: o.history || [{ at: '2026-12-19', stance: o.stance, note: '公開情報から記録を作成' }],
   });
@@ -463,6 +484,8 @@
   let axes = loadJ(KEY_AX) || structuredClone(DEFAULT_AXES);
   const save = () => localStorage.setItem(KEY, JSON.stringify(records));
   const saveAx = () => localStorage.setItem(KEY_AX, JSON.stringify(axes));
+  let vers = loadJ(KEY_VER) || [];
+  const saveVer = () => localStorage.setItem(KEY_VER, JSON.stringify(vers));
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const safeUrl = (u) => /^https?:\/\//i.test(u || '') ? u : '';
@@ -475,12 +498,82 @@
   const today = () => new Date().toISOString().slice(0, 10);
 
   // 目的関数スコア: 各軸を -2〜+2 で評価し、配点で加重して -100〜+100 に直す
-  function objScore(r) {
-    const tw = axes.reduce((s, a) => s + (+a.weight || 0), 0);
+  function rawScore(r, ax = axes) {
+    const tw = ax.reduce((s, a) => s + (+a.weight || 0), 0);
     if (!tw || !r.axisScores) return null;
-    if (!axes.some((a) => r.axisScores[a.id] != null)) return null;
-    const sum = axes.reduce((s, a) => s + (+a.weight || 0) * (+r.axisScores[a.id] || 0) / 2, 0);
-    return Math.round(sum / tw * 100);
+    if (!ax.some((a) => r.axisScores[a.id] != null)) return null;
+    return ax.reduce((s, a) => s + (+a.weight || 0) * (+r.axisScores[a.id] || 0) / 2, 0) / tw * 100;
+  }
+  function objScore(r, ax = axes) { const s = rawScore(r, ax); return s == null ? null : Math.round(s); }
+
+  // ---------- 判断との一致度・配点の調整・改善ループ ----------
+  // 予測は単純で、スコアが正なら賛成、負なら反対。0 は「判定なし」で不一致に数える。
+  const judged = () => records.filter((r) => (r.stance === 'yes' || r.stance === 'no') && r.axisScores);
+  const predict = (r, ax = axes) => { const s = rawScore(r, ax); return s > 0 ? 'yes' : s < 0 ? 'no' : null; };
+  function measure(ax = axes, recs = judged()) {
+    let ok = 0, minM = Infinity;
+    const rows = recs.map((r) => {
+      const sc = rawScore(r, ax) || 0, m = sc * (r.stance === 'yes' ? 1 : -1);
+      if (m > 0) ok++;
+      minM = Math.min(minM, m);
+      return { r, sc: Math.round(sc), ok: m > 0 };
+    });
+    return { ok, n: recs.length, minM: recs.length ? minM : 0, rows };
+  }
+  const WSTEPS = [5, 10, 15, 20, 25, 30, 35, 40];
+  // 配点を 5〜40 点の範囲で1軸ずつ動かし、一致件数を最優先にし、最も際どい法案に5点の余裕ができるまで動かす。それ以上は元の配点から離れない方を選ぶ。
+  function fit(ax, recs) {
+    const val = (c) => { const m = measure(c, recs); return m.ok * 1000 + Math.max(-50, Math.min(5, m.minM)) - 0.05 * c.reduce((s, a, i) => s + Math.abs(a.weight - ax[i].weight), 0); };
+    let best = ax.map((a) => ({ ...a, weight: +a.weight || 0 })), bv = val(best);
+    for (let pass = 0; pass < 8; pass++) {
+      let changed = false;
+      for (let i = 0; i < best.length; i++) for (const w of WSTEPS) {
+        if (w === best[i].weight) continue;
+        const c = best.map((a, j) => j === i ? { ...a, weight: w } : a), v = val(c);
+        if (v > bv + 1e-9) { best = c; bv = v; changed = true; }
+      }
+      if (!changed) break;
+    }
+    return best;
+  }
+  function norm100(ax) {
+    const t = ax.reduce((s, a) => s + a.weight, 0) || 1;
+    const out = ax.map((a) => ({ ...a, weight: Math.max(1, Math.round(a.weight * 100 / t)) }));
+    const top = out.reduce((m, a, j) => a.weight > out[m].weight ? j : m, 0);
+    out[top].weight += 100 - out.reduce((s, a) => s + a.weight, 0);
+    return out;
+  }
+  // 1件を隠して残りで配点を決め、隠した1件を当てられるかを全件で繰り返す。
+  function looCheck(ax, recs = judged()) {
+    return recs.reduce((n, r) => n + measure(fit(ax, recs.filter((x) => x !== r)), [r]).ok, 0);
+  }
+  const pushVer = (note) => { const m = measure(); vers.push({ at: today(), note, axes: structuredClone(axes), ok: m.ok, n: m.n, loo: looCheck(axes) }); saveVer(); };
+  function loopStep() {
+    const recs = judged(), cur = measure(axes, recs), curLoo = looCheck(axes, recs);
+    const cands = [{ label: '軸はそのままで配点だけを調整', ax: axes },
+      ...POOL.filter((p) => !axes.some((a) => a.id === p.id)).map((p) => ({ label: `軸「${p.name}」を足して配点を調整`, ax: [...axes, { ...p }] }))];
+    const res = cands.map((c) => { const f = norm100(fit(c.ax, recs)); return { label: c.label, fitted: f, m: measure(f, recs), loo: looCheck(c.ax, recs) }; })
+      .sort((a, b) => b.m.ok - a.m.ok || b.loo - a.loo || a.fitted.length - b.fitted.length || b.m.minM - a.m.minM);
+    const best = res[0];
+    const adopted = recs.length > 0 && (best.m.ok > cur.ok || (best.m.ok === cur.ok && best.loo > curLoo)
+      || (best.m.ok === cur.ok && best.loo === curLoo && best.fitted.length === axes.length && best.m.minM > cur.minM + 1));
+    if (adopted) { axes = best.fitted; saveAx(); pushVer(`改善ループ：${best.label}`); }
+    return { cur, curLoo, res, adopted };
+  }
+
+  // ---------- 記録の品質チェック ----------
+  function quality(r) {
+    const c = [], add = (ok, label) => c.push({ ok: !!ok, label });
+    add(r.note, '確認状況'); add((r.sources || []).length, '根拠資料'); add(r.reviewTrigger, '見直す条件');
+    add((r.points || []).some((p) => p.side === 'pro') && (r.points || []).some((p) => p.side === 'con'), '賛否の理由（賛成側と反対側の両方）');
+    add(Object.values(r.axisScores || {}).some((v) => +v), '目的関数に照らした評価');
+    if (['yes', 'no', 'abstain'].includes(r.stance)) add(r.decidedAt, '判断日');
+    add((r.issues || []).length, '論点');
+    (r.issues || []).forEach((i, n) => {
+      add(i.articles, `論点${n + 1}の根拠条文`); add(i.question, `論点${n + 1}の質問案`);
+      add((i.proposals || []).length, `論点${n + 1}の政策提言`); add((i.axes || []).length, `論点${n + 1}の評価軸`);
+    });
+    return { pct: Math.round(c.filter((x) => x.ok).length / c.length * 100), missing: c.filter((x) => !x.ok).map((x) => x.label) };
   }
   const fmtScore = (n) => n == null ? '—' : (n > 0 ? '+' : '') + n;
   const scoreColor = (n) => n > 0 ? 'var(--yes)' : n < 0 ? 'var(--no)' : 'var(--pend)';
@@ -519,7 +612,8 @@
             <div>
               <h3>${esc(r.title)}</h3>
               <div class="meta">${esc(r.number)}　${esc(r.house)} ${esc(r.committee)}　論点 ${(r.issues || []).length}件
-                ${r.sample ? '<span class="chip sample">実例・論点は試作案</span>' : ''}</div>
+                ${r.sample ? '<span class="chip sample">実例・論点は試作案</span>' : ''}
+                <span class="edit-only">　記入 ${quality(r).pct}%</span></div>
             </div>
             <div style="text-align:right">${chip(r.stance)}<div class="meta">目的関数 <b style="color:${scoreColor(sc)}">${fmtScore(sc)}</b></div></div>
             <p class="summary">${esc(r.summary)}</p>
@@ -540,7 +634,7 @@
     });
     document.getElementById('newBtn').onclick = () => { state.draft = null; go('form'); };
     document.getElementById('exBtn').onclick = () => go('extract');
-    document.getElementById('exportJson').onclick = () => download('sanpi-records.json', JSON.stringify({ axes, records }, null, 2), 'application/json');
+    document.getElementById('exportJson').onclick = () => download('sanpi-records.json', JSON.stringify({ axes, records, versions: vers }, null, 2), 'application/json');
     document.getElementById('importJson').onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
       try {
@@ -548,7 +642,7 @@
         const recs = Array.isArray(d) ? d : d.records;
         if (!Array.isArray(recs)) throw new Error();
         records = recs.filter((r) => r && r.id && r.title && STANCE[r.stance]); save();
-        if (Array.isArray(d.axes) && d.axes.length) { axes = d.axes; saveAx(); }
+        if (Array.isArray(d.axes) && d.axes.length) { axes = d.axes; saveAx(); pushVer('JSONから読み込み'); }
         renderList(); toast(`${records.length}件を読み込みました`);
       } catch (err) { toast('読み込めない形式です'); }
     };
@@ -574,7 +668,7 @@
     const cons = (r.points || []).filter((p) => p.side === 'con');
     const v = r.voices || {};
     const vt = (+v.pro || 0) + (+v.con || 0) + (+v.other || 0);
-    const sc = objScore(r);
+    const sc = objScore(r), pv = predict(r), ql = quality(r);
     const pts = (arr) => arr.length ? arr.map((p) => `<li><span>${esc(p.text)}</span><span class="w">${'●'.repeat(+p.weight || 1)}${'○'.repeat(3 - (+p.weight || 1))}</span></li>`).join('') : '<li class="meta">なし</li>';
     const decided = r.decidedAt ? esc(r.decidedAt) + ' に判断' : r.stance === 'pending' ? '判断前' : r.stance === 'unknown' ? '' : '判断日は未記入';
 
@@ -585,7 +679,9 @@
         <h2>${esc(r.title)}</h2>
         <div class="verdict">${chip(r.stance)}<span class="meta">${decided}</span>
           <span>目的関数スコア <span class="score" style="color:${scoreColor(sc)}">${fmtScore(sc)}</span> <span class="meta">（-100〜+100）</span></span></div>
+        ${pv ? `<p class="meta">目的関数からの予測は <b>${STANCE[pv].label}</b>。${['yes', 'no'].includes(r.stance) ? (pv === r.stance ? '<span class="okm">実際の判断と一致</span>' : '<span class="ngm">実際の判断と不一致</span>。目的関数に入っていない判断材料がある可能性があります。') : ''}</p>` : (['yes', 'no'].includes(r.stance) ? '<p class="meta">目的関数のスコアが 0 のため、予測は出せません。<span class="ngm">判断を説明できていません</span>。</p>' : '')}
         <p>${esc(r.summary)}</p>
+        ${ql.missing.length ? `<div class="lint edit-only">記入 ${ql.pct}%。足りない項目：${esc(ql.missing.join('、'))}</div>` : '<div class="lint edit-only" style="background:var(--yes-soft)">記入 100%</div>'}
         ${r.note ? `<p class="meta" style="background:#fff8e6;padding:8px 10px;border-radius:8px">確認状況：${esc(r.note)}</p>` : ''}
 
         <h4>目的関数に照らした評価</h4>
@@ -775,7 +871,7 @@
         ...r,
         title: fd.get('title').trim(), number: fd.get('number').trim(), house: fd.get('house'), committee: fd.get('committee').trim(),
         submittedAt: fd.get('submittedAt'), decidedAt: fd.get('decidedAt'), stance, summary: fd.get('summary').trim(), note: fd.get('note').trim(),
-        axisScores: Object.fromEntries(axes.map((a) => [a.id, +fd.get('ax_' + a.id) || 0])),
+        axisScores: { ...(r.axisScores || {}), ...Object.fromEntries(axes.map((a) => [a.id, +fd.get('ax_' + a.id) || 0])) },
         issues: [...f.querySelectorAll('.issue-ed')].map((row) => ({
           priority: val(row, 'priority'), status: val(row, 'status'), title: val(row, 'title'), articles: val(row, 'articles'),
           body: val(row, 'body'), question: val(row, 'question'), proposals: lines(val(row, 'proposals')),
@@ -796,8 +892,7 @@
 
   // ---------- objective function ----------
   function renderObjective() {
-    const total = axes.reduce((s, a) => s + (+a.weight || 0), 0);
-    const ro = state.mode === 'public';
+    const ro = state.mode === 'public', mm = measure();
     app.innerHTML = `
       <div class="panel">
         <h2>目的関数</h2>
@@ -817,10 +912,10 @@
       </div>
       <div class="panel">
         <h4 style="margin-top:0">記録済みの法案をこの目的関数で並べると</h4>
-        <table><tr><th>法案</th><th>判断</th><th>スコア</th></tr>
-        ${records.map((r) => [r, objScore(r)]).sort((a, b) => (b[1] ?? -999) - (a[1] ?? -999)).map(([r, sc]) => `<tr><td>${esc(r.title)}</td><td>${chip(r.stance)}</td><td><b style="color:${scoreColor(sc)}">${fmtScore(sc)}</b></td></tr>`).join('')}
+        <table><tr><th>法案</th><th>判断</th><th>スコア</th><th>予測との一致</th></tr>
+        ${records.map((r) => [r, objScore(r)]).sort((a, b) => (b[1] ?? -999) - (a[1] ?? -999)).map(([r, sc]) => `<tr><td>${esc(r.title)}</td><td>${chip(r.stance)}</td><td><b style="color:${scoreColor(sc)}">${fmtScore(sc)}</b></td><td>${['yes', 'no'].includes(r.stance) ? (predict(r) === r.stance ? '<span class="okm">一致</span>' : '<span class="ngm">不一致</span>') : '<span class="meta">対象外</span>'}</td></tr>`).join('')}
         </table>
-        <p class="meta">スコアが低いのに賛成、高いのに反対、という法案があれば、目的関数に入っていない判断材料があるということです。そこを言葉にして軸に足していきます。</p>
+        <p class="meta">賛成・反対が決まっている ${mm.n} 件のうち、いまの目的関数で説明できるのは <b>${mm.ok} 件</b>です（第${vers.length}版）。不一致の法案には、目的関数に入っていない判断材料があります。<span class="edit-only">「改善ループ」で軸の候補と配点を比べられます。</span></p>
       </div>`;
     if (ro) return;
     const box = document.getElementById('axs');
@@ -832,9 +927,8 @@
     showTot(); box.addEventListener('input', showTot);
     box.addEventListener('click', (e) => { if (e.target.classList.contains('rm')) { e.target.closest('.rep').remove(); showTot(); } });
     document.getElementById('addAx').onclick = () => { box.insertAdjacentHTML('beforeend', `<div class="rep ax" data-id="a${Date.now().toString(36)}"><input name="name" placeholder="評価軸"><input name="weight" type="number" min="0" max="100" value="10"><input name="criteria" placeholder="判断基準"><input name="keywords" placeholder="語, 語"><button type="button" class="rm" aria-label="削除">×</button></div>`); showTot(); };
-    document.getElementById('saveAx').onclick = () => { const a = read(); if (!a.length) return toast('評価軸が1つ以上必要です'); axes = a; saveAx(); toast('保存しました'); renderObjective(); };
-    document.getElementById('resetAx').onclick = () => { if (confirm('目的関数を初期値に戻しますか？')) { axes = structuredClone(DEFAULT_AXES); saveAx(); renderObjective(); } };
-    void total;
+    document.getElementById('saveAx').onclick = () => { const a = read(); if (!a.length) return toast('評価軸が1つ以上必要です'); axes = a; saveAx(); pushVer('手で編集'); toast('保存しました'); renderObjective(); };
+    document.getElementById('resetAx').onclick = () => { if (confirm('目的関数を初期値に戻しますか？')) { axes = structuredClone(DEFAULT_AXES); saveAx(); vers = []; pushVer('最初の目的関数（会話履歴にあった5軸）'); state.loopLast = null; renderObjective(); } };
   }
 
   // ---------- extraction ----------
@@ -855,7 +949,7 @@
       return { ...art, hit, flags, score: Math.round(hit.reduce((s, h) => s + h.pts, 0) + flags.length * 5) };
     }).filter((c) => c.score > 0).sort((a, b) => b.score - a.score);
   }
-  function buildPrompt(text) {
+  function buildPrompt(text, asked = '') {
     return `あなたは政党の政務調査会のスタッフです。以下の「目的関数」に基づいて、法案の条文から国会で優先して確認すべき論点を抽出してください。
 
 # 目的関数（評価軸と配点）
@@ -874,6 +968,7 @@ ${axes.map((a) => `- ${a.name}（${a.weight}点）：${a.criteria}`).join('\n')}
 ${text.trim() || '（ここに条文を貼る）'}
 
 # すでに行われた質疑（あれば）
+${asked.trim() || '（なし）'}
 `;
   }
   function parseAI(raw) {
@@ -889,6 +984,113 @@ ${text.trim() || '（ここに条文を貼る）'}
       })),
       kpis: (Array.isArray(d.kpis) ? d.kpis : []).filter((k) => k && k.name).map((k) => ({ name: String(k.name), purpose: String(k.purpose || '') })),
     };
+  }
+
+  // Claude Messages API をブラウザから直接呼ぶ。安全上の理由でモデルが回答を止めた場合に備え、サーバー側のフォールバックを有効にしている。
+  async function callAI(prompt, key, model) {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2026-10-21',
+        'anthropic-beta': 'server-side-fallback-2026-07-01', 'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify({ model, max_tokens: 16000, fallbacks: 'default', messages: [{ role: 'user', content: prompt }] }),
+    });
+    const d = await res.json().catch(() => null);
+    if (!res.ok) throw new Error((d && d.error && d.error.message) || `HTTP ${res.status}`);
+    if (d.stop_reason === 'refusal') throw new Error('モデルが回答を控えました');
+    const text = (d.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+    if (d.stop_reason === 'max_tokens') throw new Error('回答が途中で切れました。条文を分けて送ってください');
+    return text;
+  }
+
+  // ---------- 改善ループ ----------
+  function renderLoop() {
+    const m = measure(), loo = looCheck(axes), L = state.loopLast;
+    const topReason = (r) => { const p = (r.points || []).filter((x) => x.side === (r.stance === 'yes' ? 'pro' : 'con')).sort((a, b) => b.weight - a.weight)[0]; return p ? p.text : ''; };
+    const rest = POOL.filter((p) => !axes.some((a) => a.id === p.id));
+    app.innerHTML = `
+      <div class="panel">
+        <h2>改善ループ</h2>
+        <p class="meta">目的関数が、実際に下した賛否をどれだけ説明できるかを測り、説明できない法案を手がかりに軸と配点を直します。直すたびに版として残し、前の版に戻せます。改善されるのは目的関数で、この画面のプログラムやAIが自分を書き換えるわけではありません。</p>
+        <div class="kv">
+          <div><div class="meta">いまの版（第${vers.length}版・${axes.length}軸）で説明できる判断</div><span class="big" id="agree">${m.ok} / ${m.n}</span> 件</div>
+          <div><div class="meta">1件を隠して当てる検証</div><span class="big" id="loo">${loo} / ${m.n}</span> 件</div>
+        </div>
+        <p class="meta">対象は賛成か反対が決まっている記録だけです。${m.n} 件しかないので、数字は参考値です。軸ごとの評価は試作者が賛否を知ったうえで付けたもので、政調会が法案を見た時点で付け直すと結果は変わります。</p>
+        <table><tr><th>法案</th><th>実際</th><th>スコア</th><th>予測</th><th></th></tr>
+          ${m.rows.map((x) => `<tr><td>${esc(x.r.title)}${x.ok ? '' : `<div class="meta">記録上の主な理由：${esc(topReason(x.r)) || '未記入'}</div>`}</td><td>${chip(x.r.stance)}</td><td><b style="color:${scoreColor(x.sc)}">${fmtScore(x.sc)}</b></td><td>${x.sc > 0 ? '賛成' : x.sc < 0 ? '反対' : '判定なし'}</td><td>${x.ok ? '<span class="okm">一致</span>' : '<span class="ngm">不一致</span>'}</td></tr>`).join('')}
+        </table>
+      </div>
+      <div class="panel">
+        <h4 style="margin-top:0">ループを回す</h4>
+        <p class="meta">1周でやること：①いまの一致件数を測る　②「配点だけ直す」「候補の軸を1つ足して配点を直す」をすべて試す　③一致件数、隠した1件の検証、軸の少なさの順で比べる　④いまより良ければ新しい版にする。</p>
+        <p class="meta">まだ採用していない軸の候補：${rest.length ? rest.map((p) => `<span class="chip axis">${esc(p.name)}</span>`).join(' ') : 'なし'}</p>
+        <div class="actions" style="margin-top:8px"><button class="primary" id="step">ループを1周回す</button><button id="runAll">良くならなくなるまで回す</button></div>
+        ${L ? `<h4>直前の1周の結果</h4>
+          <p>${L.adopted ? `<span class="okm">採用しました。</span>${esc(L.res[0].label)}` : '<span class="ngm">採用なし。</span>どの案もいまの版より良くなりませんでした。残る不一致は、候補にない判断材料です。上の「記録上の主な理由」を言葉にして「目的関数」に軸を足し、各記録に評価を付けてから回してください。'}</p>
+          <table><tr><th>試した案</th><th>一致</th><th>隠した1件の検証</th><th>軸の数</th></tr>
+          <tr><td class="meta">（回す前）</td><td>${L.cur.ok} / ${L.cur.n}</td><td>${L.curLoo} / ${L.cur.n}</td><td>—</td></tr>
+          ${L.res.map((c, i) => `<tr><td>${esc(c.label)}${i === 0 && L.adopted ? ' <span class="chip yes">採用</span>' : ''}</td><td>${c.m.ok} / ${c.m.n}</td><td>${c.loo} / ${c.m.n}</td><td>${c.fitted.length}</td></tr>`).join('')}
+          </table>` : ''}
+      </div>
+      <div class="panel">
+        <h4 style="margin-top:0">版の履歴</h4>
+        <table id="vers"><tr><th>版</th><th>日付</th><th>内容</th><th>軸と配点</th><th>一致</th><th>検証</th><th></th></tr>
+          ${vers.map((v, i) => `<tr><td>第${i + 1}版</td><td>${esc(v.at)}</td><td>${esc(v.note)}</td><td class="meta">${v.axes.map((a) => `${esc(a.name)} ${+a.weight}`).join(' / ')}</td><td>${v.ok} / ${v.n}</td><td>${v.loo} / ${v.n}</td><td>${i === vers.length - 1 ? '<span class="meta">いま</span>' : `<button class="small" data-back="${i}">この版に戻す</button>`}</td></tr>`).join('')}
+        </table>
+      </div>`;
+    document.getElementById('step').onclick = () => { state.loopLast = loopStep(); renderLoop(); toast(state.loopLast.adopted ? '新しい版にしました' : '改善する案はありませんでした'); };
+    document.getElementById('runAll').onclick = () => { let n = 0; do { state.loopLast = loopStep(); if (state.loopLast.adopted) n++; } while (state.loopLast.adopted && n < 8); renderLoop(); toast(`${n}回、版を更新しました`); };
+    app.querySelectorAll('[data-back]').forEach((b) => b.onclick = () => { const i = +b.dataset.back; axes = structuredClone(vers[i].axes); saveAx(); pushVer(`第${i + 1}版に戻した`); state.loopLast = null; renderLoop(); toast(`第${i + 1}版の内容に戻しました`); });
+  }
+
+  // ---------- 今週の論点（未質疑の論点と見直し条件の点検） ----------
+  function renderBacklog() {
+    const bk = state.bk, wOf = (i) => (i.axes || []).reduce((s, id) => s + (+(axes.find((a) => a.id === id) || {}).weight || 0), 0);
+    const open = records.flatMap((r) => (r.issues || []).map((i, n) => ({ r, i, n, w: wOf(i) }))).filter((x) => x.i.status !== 'asked');
+    const rows = open.filter((x) => bk.prio === 'all' || x.i.priority === bk.prio).filter((x) => bk.axis === 'all' || (x.i.axes || []).includes(bk.axis))
+      .sort((a, b) => (a.i.priority === 'high' ? 0 : 1) - (b.i.priority === 'high' ? 0 : 1) || b.w - a.w);
+    const md = () => rows.map((x) => `## ${x.i.title}\n- 法案：${x.r.title}（${x.r.number}）\n- ${(PRIO[x.i.priority] || PRIO.mid).label}${x.i.articles ? `　根拠条文：${x.i.articles}` : ''}\n${x.i.question ? '\n' + x.i.question.split('\n').map((l) => `> ${l}`).join('\n') + '\n' : '\n（質問案は未作成）\n'}`).join('\n');
+    const rev = records.filter((r) => r.reviewTrigger).sort((a, b) => (a.reviewCheckedAt || '').localeCompare(b.reviewCheckedAt || ''));
+    app.innerHTML = `
+      <div class="stats">
+        <div class="stat"><b>${open.length}</b><span>まだ質疑していない論点</span></div>
+        <div class="stat"><b>${open.filter((x) => x.i.priority === 'high').length}</b><span>うち優先度 高</span></div>
+        <div class="stat"><b>${open.filter((x) => !x.i.question).length}</b><span>質問案がない</span></div>
+        <div class="stat"><b>${open.filter((x) => !x.i.articles).length}</b><span>根拠条文がない</span></div>
+      </div>
+      <div class="toolbar">
+        <div class="seg" role="group" aria-label="優先度">${[['all', 'すべて'], ['high', '優先度 高'], ['mid', '優先度 中']].map(([k, l]) => `<button data-p="${k}" aria-pressed="${bk.prio === k}">${l}</button>`).join('')}</div>
+        <select id="bkAxis" style="width:auto"><option value="all">評価軸：すべて</option>${axes.map((a) => `<option value="${esc(a.id)}" ${bk.axis === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select>
+        <button id="bkCopy">表示中の ${rows.length} 件をMarkdownでコピー</button>
+        <button id="bkDl">ファイルに書き出し</button>
+      </div>
+      <p class="meta">並び順は、優先度、次に関係する評価軸の配点の合計です。配点はいまの目的関数（第${vers.length}版）を使っています。</p>
+      ${rows.length ? rows.map((x, k) => `<div class="issue" style="background:var(--card)">
+          <span class="chip ${(PRIO[x.i.priority] || PRIO.mid).cls}">${(PRIO[x.i.priority] || PRIO.mid).label}</span>
+          ${(x.i.axes || []).filter(axName).map((a) => `<span class="chip axis">${esc(axName(a))}</span>`).join(' ')}
+          <span class="meta">軸の配点計 ${x.w}</span>
+          <h5>${esc(x.i.title)}</h5>
+          <div class="meta">${esc(x.r.title)}　${chip(x.r.stance)}${x.i.articles ? `　根拠条文 ${esc(x.i.articles)}` : '　<span class="ngm">根拠条文なし</span>'}</div>
+          ${x.i.question ? `<div class="q">${esc(x.i.question)}</div>` : '<div class="meta" style="margin:6px 0"><span class="ngm">質問案なし</span></div>'}
+          <div class="actions" style="margin-top:6px">${x.i.question ? `<button class="small" data-cq="${k}">質問案をコピー</button>` : ''}<button class="small" data-asked="${k}">質疑済みにする</button><button class="small" data-open="${k}">記録を開く</button></div>
+        </div>`).join('') : '<div class="empty">該当する論点はありません</div>'}
+      <div class="panel" style="margin-top:16px">
+        <h4 style="margin-top:0">見直し条件の点検（${rev.length}件）</h4>
+        <p class="meta">判断を見直す条件を書いた記録です。条件に当たる出来事が起きていないかを定期的に確かめ、確かめた日を残します。点検が古い順に並びます。</p>
+        <table><tr><th>法案</th><th>見直す条件</th><th>最後の点検</th><th></th></tr>
+          ${rev.map((r) => `<tr><td>${esc(r.title)} ${chip(r.stance)}</td><td>${esc(r.reviewTrigger)}</td><td>${r.reviewCheckedAt ? esc(r.reviewCheckedAt) : '<span class="ngm">未点検</span>'}</td><td><button class="small" data-rev="${esc(r.id)}">今日点検した</button></td></tr>`).join('')}
+        </table>
+      </div>`;
+    app.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => { bk.prio = b.dataset.p; renderBacklog(); });
+    document.getElementById('bkAxis').onchange = (e) => { bk.axis = e.target.value; renderBacklog(); };
+    document.getElementById('bkCopy').onclick = () => copy(md());
+    document.getElementById('bkDl').onclick = () => download(`未質疑の論点_${today()}.md`, `# まだ質疑していない論点（${today()}）\n\n` + md(), 'text/markdown');
+    app.querySelectorAll('[data-cq]').forEach((b) => b.onclick = () => copy(rows[+b.dataset.cq].i.question));
+    app.querySelectorAll('[data-open]').forEach((b) => b.onclick = () => go('detail', rows[+b.dataset.open].r.id));
+    app.querySelectorAll('[data-asked]').forEach((b) => b.onclick = () => { rows[+b.dataset.asked].i.status = 'asked'; save(); renderBacklog(); toast('質疑済みにしました'); });
+    app.querySelectorAll('[data-rev]').forEach((b) => b.onclick = () => { records.find((r) => r.id === b.dataset.rev).reviewCheckedAt = today(); save(); renderBacklog(); toast('点検日を記録しました'); });
   }
 
   function renderExtract() {
@@ -915,7 +1117,17 @@ ${text.trim() || '（ここに条文を貼る）'}
       </div>
       <div class="panel">
         <h3>AIに質問案まで書かせる（任意）</h3>
-        <p class="meta">目的関数と条文を入れた依頼文を作ります。手元のAIに貼り、返ってきたJSONを下に貼ると、論点・質問案・成果指標が入った記録の下書きになります。この試作はAIに直接つないでいません。</p>
+        <p class="meta">目的関数と条文を入れた依頼文を作ります。手元のAIに貼って回答のJSONを下に貼るか、APIキーを入れて直接送ると、論点・質問案・成果指標が入った記録の下書きになります。</p>
+        <div class="row"><label>すでに行われた質疑 <span class="hint">書いておくと、重ならない論点を出すよう依頼文に入ります</span></label><textarea id="asked" style="min-height:50px" placeholder="例：届出負担の軽減、重複提出の削減について質疑済み">${esc(ex.asked)}</textarea></div>
+        <details class="ai" ${sessionStorage.getItem(KEY_AI) ? 'open' : ''}>
+          <summary>AIに直接送る（Claude API）</summary>
+          <p class="meta">キーと条文は、このブラウザから Anthropic の API に直接送られます。キーはこのタブを閉じると消え、書き出すJSONにも入りません。共用の端末では使わないでください。</p>
+          <div class="grid2">
+            <div class="row"><label>APIキー</label><input type="password" id="aiKey" autocomplete="off" placeholder="sk-ant-…" value="${esc(sessionStorage.getItem(KEY_AI) || '')}"></div>
+            <div class="row"><label>モデル</label><select id="aiModel">${['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable-5-2'].map((m) => `<option>${m}</option>`).join('')}</select></div>
+          </div>
+          <div class="actions" style="margin-top:0"><button class="primary" id="aiSend" ${ex.busy ? 'disabled' : ''}>${ex.busy ? '送信中…' : 'AIに送って論点を受け取る'}</button><span class="meta" id="aiMsg" style="align-self:center"></span></div>
+        </details>
         <div class="actions" style="margin:0 0 8px"><button id="cpPrompt">依頼文をコピー</button><button id="shPrompt">依頼文を表示</button></div>
         <pre id="prompt" hidden style="white-space:pre-wrap;background:var(--bg);padding:10px;border-radius:8px;font-size:12px;max-height:240px;overflow:auto"></pre>
         <textarea id="ai" placeholder='AIの回答を貼る（{"issues":[…]}）'>${esc(ex.json)}</textarea>
@@ -926,8 +1138,27 @@ ${text.trim() || '（ここに条文を貼る）'}
     document.getElementById('ai').oninput = (e) => { ex.json = e.target.value; };
     document.getElementById('sampleText').onclick = () => { ex.text = SAMPLE_TEXT; ex.cands = preread(ex.text); renderExtract(); };
     document.getElementById('run').onclick = () => { if (!ex.text.trim()) return toast('条文を貼ってください'); ex.cands = preread(ex.text); renderExtract(); };
-    document.getElementById('cpPrompt').onclick = () => copy(buildPrompt(ex.text));
-    document.getElementById('shPrompt').onclick = () => { const p = document.getElementById('prompt'); p.textContent = buildPrompt(ex.text); p.hidden = !p.hidden; };
+    document.getElementById('asked').oninput = (e) => { ex.asked = e.target.value; };
+    document.getElementById('cpPrompt').onclick = () => copy(buildPrompt(ex.text, ex.asked));
+    document.getElementById('shPrompt').onclick = () => { const p = document.getElementById('prompt'); p.textContent = buildPrompt(ex.text, ex.asked); p.hidden = !p.hidden; };
+    document.getElementById('aiKey').oninput = (e) => sessionStorage.setItem(KEY_AI, e.target.value.trim());
+    document.getElementById('aiSend').onclick = async () => {
+      const key = document.getElementById('aiKey').value.trim(), model = document.getElementById('aiModel').value;
+      const msg = (t) => { const m = document.getElementById('aiMsg'); if (m) m.textContent = t; };
+      if (!ex.text.trim()) return toast('条文を貼ってください');
+      if (!key) return toast('APIキーを入れてください');
+      ex.busy = true; renderExtract(); msg('回答を待っています。長い法案では数分かかることがあります。');
+      try {
+        const text = await callAI(buildPrompt(ex.text, ex.asked), key, model);
+        ex.busy = false; ex.json = text;
+        const d = parseAI(text);
+        if (!d.issues.length) throw new Error('論点が1件も返りませんでした');
+        state.draft = { ...d, process: `目的関数と条文をAI（${model}）に渡して論点を抽出した。担当者の確認が必要。` };
+        go('form'); toast(`論点${d.issues.length}件を下書きに入れました`);
+      } catch (err) {
+        ex.busy = false; if (state.view === 'extract') { renderExtract(); msg('失敗：' + (err.message || '回答を読み取れませんでした')); }
+      }
+    };
     const mk = document.getElementById('mkRec');
     if (mk) mk.onclick = () => {
       const sel = [...app.querySelectorAll('[data-c]:checked')].map((c) => ex.cands[+c.dataset.c]);
@@ -957,24 +1188,30 @@ ${text.trim() || '（ここに条文を貼る）'}
       <div class="panel about">
         <h2>この試作について</h2>
         <p>政調会の法案審議を、<b>目的関数を決める → 条文から論点を絞る → 質問案と提言にする → 賛否と理由を残す</b>の流れで支える仕組みの試作です。資料で説明する前に、触れるものを用意しました。</p>
-        <h4>いま動くこと</h4>
+        <h4>段階ごとに足したもの</h4>
+        <table>
+          <tr><th>段階</th><th>できること</th><th>見る場所</th></tr>
+          <tr><td>1</td><td>目的関数、条文の下読み、論点と賛否の記録、実例10件</td><td>記録一覧・論点抽出・目的関数</td></tr>
+          <tr><td>2</td><td>目的関数が実際の賛否をどれだけ説明できるかを測る。不一致の法案を示す</td><td>改善ループ・目的関数・各記録</td></tr>
+          <tr><td>3</td><td>説明できなかった判断から、追加する軸の候補を4つ用意（安全、経済・エネルギー、民意と手続、支援と財政）</td><td>改善ループ</td></tr>
+          <tr><td>4</td><td>配点の自動調整と、1件を隠して当てる検証</td><td>改善ループ</td></tr>
+          <tr><td>5</td><td>測る → 候補を試す → 良ければ採用、を1周として回す。版の履歴と、前の版への戻し</td><td>改善ループ</td></tr>
+          <tr><td>6</td><td>記録の記入もれの点検（根拠条文、質問案、提言、根拠資料、見直す条件など）</td><td>記録一覧・各記録</td></tr>
+          <tr><td>7</td><td>AIへの直接送信（APIキーを入れた場合）。すでに行われた質疑を依頼文に入れる</td><td>論点抽出</td></tr>
+          <tr><td>8</td><td>まだ質疑していない論点を全法案から集めて優先順に並べる。見直し条件の点検日を残す</td><td>今週の論点</td></tr>
+        </table>
+        <h4>まだ動かないこと・確かめていないこと</h4>
         <ol>
-          <li><b>目的関数</b>：評価軸・配点・判断基準を編集できる。法案ごとのスコアに反映される</li>
-          <li><b>論点抽出</b>：条文を貼ると、目的関数に関わる条文と、過料・期限・みなし規定などを優先度順に並べる。AI向けの依頼文を作り、回答を取り込める</li>
-          <li><b>記録</b>：論点、国会質問案、政策提言、成果指標の案、実際の質疑との比較、賛否と理由、見直す条件、判断の履歴</li>
-          <li><b>共有</b>：A4一枚用のMarkdown書き出し、質問案のコピー、公開ページ表示。データはこのブラウザ内にだけ保存</li>
-        </ol>
-        <h4>まだ動かないこと</h4>
-        <ol>
-          <li>AIへの直接の接続（いまは依頼文のコピーと回答の貼り付け）</li>
+          <li>AIへの直接送信は、模擬の応答でしか動作を確かめていません。本物のキーでの送信は未確認です</li>
+          <li>改善ループの数字は、賛否が決まった8件だけで計算した参考値です。追加軸の評価は賛否を知ったうえで付けた後付けです</li>
           <li>国会会議録・議案情報の自動取得</li>
           <li>複数人での共有（いまは1台のブラウザ内）</li>
         </ol>
         <h4>月40時間で進めるなら（案）</h4>
         <ol>
-          <li><b>1か月目</b>：審議中の法案3本で実際に使い、目的関数の軸と配点を政調会と合わせる</li>
-          <li><b>2か月目</b>：過去の質疑と賛否を10〜20本入れ、抽出した論点と実際の質疑の一致・見落としを測る</li>
-          <li><b>3か月目</b>：AIと会議録の取得をつなぎ、法案提出の当日に論点の下書きが出るようにする</li>
+          <li><b>1か月目</b>：審議中の法案3本で実際に使い、目的関数の軸と評価の付け方を政調会と合わせる。評価は賛否を決める前に付ける</li>
+          <li><b>2か月目</b>：過去の質疑と賛否を20〜30本入れ、改善ループの検証の数字が安定するかを見る</li>
+          <li><b>3か月目</b>：会議録の取得をつなぎ、法案提出の当日に論点の下書きが出るようにする</li>
         </ol>
         <p class="meta">入っている10件は実在の法案です。経過と賛否は公開情報から入れ、何を確認したかを各記録の「確認状況」に書いています。論点・質問案・軸ごとの評価はこの試作で作った案です。</p>
       </div>`;
@@ -982,9 +1219,9 @@ ${text.trim() || '（ここに条文を貼る）'}
 
   function render() {
     document.body.classList.toggle('public', state.mode === 'public');
-    if (state.mode === 'public' && (state.view === 'form' || state.view === 'extract')) state.view = state.id ? 'detail' : 'list';
+    if (state.mode === 'public' && ['form', 'extract', 'loop', 'backlog'].includes(state.view)) state.view = state.id && state.view === 'form' ? 'detail' : 'list';
     document.querySelectorAll('[data-nav]').forEach((b) => b.setAttribute('aria-current', b.dataset.nav === state.view || (b.dataset.nav === 'list' && ['detail', 'form'].includes(state.view))));
-    ({ list: renderList, detail: renderDetail, form: renderForm, objective: renderObjective, extract: renderExtract, about: renderAbout })[state.view]();
+    ({ list: renderList, detail: renderDetail, form: renderForm, objective: renderObjective, extract: renderExtract, about: renderAbout, loop: renderLoop, backlog: renderBacklog })[state.view]();
   }
   const setMode = (m) => {
     state.mode = m;
@@ -995,6 +1232,7 @@ ${text.trim() || '（ここに条文を貼る）'}
   document.getElementById('modeEdit').onclick = () => setMode('edit');
   document.getElementById('modePublic').onclick = () => setMode('public');
   document.querySelectorAll('[data-nav]').forEach((b) => b.onclick = () => { state.draft = null; go(b.dataset.nav); });
+  if (!vers.length) pushVer('最初の目的関数（会話履歴にあった5軸）');
   render();
 })();
 </script>
