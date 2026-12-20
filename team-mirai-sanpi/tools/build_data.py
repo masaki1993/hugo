@@ -156,8 +156,22 @@ for b in bills:
     b['sp'].sort(key=lambda x: (not x['deb'], x['date']))
     b['nsp'] = len(b['sp']); b['sp'] = b['sp'][:6]
 
+# ---- 発言の中で、各判断基準に関わる語がどれだけ出てくるか（配点の参考。語句の一致で数えるだけ） ----
+VALUE_WORDS = {
+    'r1': r'検証|エビデンス|ＥＢＰＭ|データに基づ|定量的|効果測定|ＫＰＩ|政策効果',
+    'r2': r'所得制限|逆進|働き控え|低所得|中低所得|必要な人|年収の壁|対象から外|届かない',
+    'r3': r'財源|将来世代|制度設計|恒久的|持続可能',
+    'r4': r'立法事実|合理的な根拠|根拠が示|必要性|喫緊|国際基準',
+    'r5': r'表現の自由|萎縮|人権|権利の|救済|プライバシー|個人情報|歯止め',
+    'r6': r'議事録|透明性|情報公開|合意形成|熟議|説明責任|プロセス',
+    'r7': r'民意|新陳代謝|多様性|選挙制度|新規参入',
+    'r8': r'デジタル|ＡＩ|システム|オンライン|ＤＸ|事務負担|自動化|データ連携|ワンスオンリー',
+    'r9': r'人事院勧告|定例|期限の延長',
+    'r10': r'マニフェスト|公約|一貫して',
+}
+vstat = {'n': len(speeches), 'hits': {k: sum(1 for s in speeches if re.search(rx, s['text'])) for k, rx in VALUE_WORDS.items()}, 'words': VALUE_WORDS}
 bills.sort(key=lambda x: (x['ses'], x['kind'], x['no']))
-data = {'built': sys.argv[4] if len(sys.argv) > 4 else '', 'features': [[a, b_] for a, b_, _ in FEATURES], 'rules': {a: c for a, _, c in FEATURES}, 'bills': bills}
+data = {'speech': vstat, 'built': sys.argv[4] if len(sys.argv) > 4 else '', 'features': [[a, b_] for a, b_, _ in FEATURES], 'rules': {a: c for a, _, c in FEATURES}, 'bills': bills}
 js = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
 open(out, 'w', encoding='utf-8').write(js)
 h = open(page, encoding='utf-8').read()
