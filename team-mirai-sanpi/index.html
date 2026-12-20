@@ -125,7 +125,19 @@
   details.ai { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
   details.ai summary { cursor: pointer; font-weight: bold; font-size: 14px; }
   body.public .edit-only { display: none !important; }
+  .steps { display: grid; gap: 8px; }
+  .stepc { display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+  .stepc .n { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: bold; }
+  .stepc p { margin: 2px 0 0; font-size: 13px; color: var(--sub); }
+  .find { border-left: 4px solid var(--accent); padding: 4px 0 4px 12px; margin: 12px 0; }
+  .find p { margin: 4px 0 0; font-size: 14px; }
+  .lead { font-size: 16px; line-height: 1.8; }
+  @media print { header nav, header .seg, .toast, button { display: none !important; } .panel { break-inside: avoid; } }
   @media (max-width: 700px) {
+    .panel { padding: 14px 12px; overflow-x: auto; }
+    header .bar { flex-wrap: wrap; } header nav { overflow-x: auto; flex-wrap: nowrap; white-space: nowrap; max-width: 100%; }
+    .stepc { grid-template-columns: 30px 1fr; } .stepc button { grid-column: 2; justify-self: start; }
+    th { white-space: normal; }
     .cols, .grid2, .grid3, .rep.ax, .issue-ed .top { grid-template-columns: 1fr; }
     .axrow { grid-template-columns: 1fr 40px; } .axrow .axbar { grid-column: 1 / -1; }
     .rep.pt { grid-template-columns: 1fr 1fr; }
@@ -138,6 +150,7 @@
   <div class="bar">
     <h1>法案審議の論点抽出と賛否判断の記録<small>目的関数で論点を絞り、なぜその判断をしたかを残す</small></h1>
     <nav>
+      <button data-nav="home">はじめに</button>
       <button data-nav="list">記録一覧</button>
       <button data-nav="corpus">法案データ</button>
       <button data-nav="analysis">分析</button>
@@ -169,7 +182,7 @@
   const ISTATUS = { new: '追加論点', asked: '質疑済み' };
   const SCORES = [[2, '大きく前進'], [1, '前進'], [0, '中立・不明'], [-1, '後退'], [-2, '大きく後退']];
   const app = document.getElementById('app');
-  const state = { view: 'list', id: null, q: '', filter: 'all', mode: 'edit', draft: null, ex: { text: '', cands: null, json: '', asked: '', busy: false }, bk: { prio: 'all', axis: 'all' }, loopLast: null, cp: { q: '', ses: 'all', kind: 'all', st: 'all', miss: false } };
+  const state = { view: 'home', id: null, q: '', filter: 'all', mode: 'edit', draft: null, ex: { text: '', cands: null, json: '', asked: '', busy: false }, bk: { prio: 'all', axis: 'all' }, loopLast: null, cp: { q: '', ses: 'all', kind: 'all', st: 'all', miss: false } };
 
   // ---------- 法案データ（衆議院サイトから取得し、条文の特徴を数えたもの。tools/ のスクリプトで作る） ----------
   const CORPUS = (() => { try { return JSON.parse(document.getElementById('corpus').textContent); } catch (e) { return { bills: [], features: [], rules: {} }; } })();
@@ -1509,6 +1522,61 @@ ${asked.trim() || '（なし）'}
   }
 
   // ---------- about ----------
+  function renderHome() {
+    const B = CORPUS.bills, J = judged(), no = J.filter((b) => b.mirai === 'no');
+    const items = B.flatMap((b) => hasWhy(b) ? b.why.items.map((i) => ({ ...i, b })) : []);
+    const nWhyBills = B.filter(hasWhy).length;
+    const cnt = (neg) => RCRIT.map(([id, name]) => ({ id, name, n: items.filter((i) => i.crit === id && (neg ? i.val < 0 : i.val > 0)).length })).sort((a, b) => b.n - a.n).filter((x) => x.n).slice(0, 3);
+    const top = (neg) => cnt(neg).map((x) => `<b>${esc(x.name)}</b>（${x.n}件）`).join('、');
+    const noWhy = no.filter((b) => !hasWhy(b));
+    const m = measure(), ex = CB['221-閣法-3'], rec = records.find((r) => r.id === 's1') || records[0];
+    const q = ex && hasWhy(ex) ? ex.why.items[0] : null;
+    const step = (n, t, d, k, label) => `<div class="stepc"><span class="n">${n}</span><div><b>${t}</b><p>${d}</p></div><button data-go="${k}">${label}</button></div>`;
+    app.innerHTML = `
+      <div class="panel">
+        <h2>はじめに</h2>
+        <p class="lead">チームみらいが国会で<b>何に賛成し、何に反対し、その理由をどう述べたか</b>を、公開されている記録だけから集めて、一つの画面で確かめられるようにした試作です。そこから「この党が判断で大切にしていること」を10の基準にまとめ、新しい法案の論点を絞るのに使います。</p>
+        <div class="stats">
+          <div class="stat"><b>${B.length}</b><span>集めた議案（第219〜222回国会が中心）</span></div>
+          <div class="stat"><b>${J.length}</b><span>チームみらいの賛否が分かる議案</span></div>
+          <div class="stat"><b>${no.length}</b><span>うち反対した議案</span></div>
+          <div class="stat"><b>${items.length}</b><span>党が述べた賛否の理由（${nWhyBills}議案）</span></div>
+          <div class="stat"><b>${(CORPUS.speech || {}).n || 0}</b><span>所属議員の国会発言</span></div>
+        </div>
+        <p class="meta">出典：衆議院の議案情報と会議録、参議院の本会議投票結果、国会会議録検索システム、党の公開ページ「みらい議会」。${esc(CORPUS.built || '')} 時点。</p>
+      </div>
+      <div class="panel">
+        <h3>記録から読み取れたこと</h3>
+        <div class="find"><b>反対や懸念の理由で多いもの</b><p>${top(true)}。政策の目的そのものより、効果を確かめる仕組み・届く範囲・財源や設計を問う理由が多く出ています（分類はこの試作での整理です）。</p></div>
+        <div class="find"><b>賛成の理由で多いもの</b><p>${top(false)}。</p></div>
+        ${q ? `<div class="find"><b>たとえば：${esc(ex.title)}（反対）</b><p>「${esc(q.quote)}」<span class="meta">— ${esc(q.by)}</span></p></div>` : ''}
+        <div class="find"><b>理由が公開記録から見つからない反対が ${noWhy.length} 件あります</b><p>${noWhy.filter((b, i, l) => l.findIndex((x) => x.title === b.title) === i).map((b) => `<a href="#" data-bill="${esc(b.id)}">${esc(b.title.replace(/の一部を改正する法律案$/, '改正案').replace(/のために講ずべき措置に関する法律案$/, '法案'))}</a>${noWhy.filter((x) => x.title === b.title).length > 1 ? '（衆法・参法の2件）' : ''}`).join('、')}。<br>あとから「なぜ反対したのか」を説明できる形で残っていない、ということです。この試作の「記録」は、ここを埋めるためのものです。</p></div>
+        <div class="find"><b>10の基準で採点すると、実際の賛否と ${m.ok}/${m.n} 件で一致します</b><p>反対 ${m.nN} 件のうち ${m.nOk} 件を反対と判定できています。ただし、全部を賛成と答えても ${m.yN}/${m.n} 件は当たるので、見るべきなのは反対をどれだけ説明できるかです。外れた議案は、基準が足りないか、理由が残っていないかのどちらかで、議論の材料になります。</p></div>
+      </div>
+      <div class="panel">
+        <h3>順に見る（5分）</h3>
+        <div class="steps">
+          ${step(1, '党が大切にしていること（10の基準）', 'それぞれの基準の重みと、その根拠になった発言・公開理由の件数と引用。', 'objective', '目的関数を見る')}
+          ${ex ? step(2, '一つの法案で確かめる', `${esc(ex.title)}。各党の賛否、党が述べた理由と出典、条文の根拠。`, 'bill:' + ex.id, '法案を見る') : ''}
+          ${step(3, '全体の傾向', '反対した議案の一覧、理由の集計、他会派との一致。', 'analysis', '分析を見る')}
+          ${rec ? step(4, '賛否判断の記録（案）', `${esc(rec.title || '')}。論点、質問案、判断の理由、見直す条件を一枚に残す形。`, 'detail:' + rec.id, '記録を見る') : ''}
+          ${step(5, '支持者に見せる形', '同じ記録を、公開用の表示に切り替えたもの。', 'public', '公開ページで見る')}
+        </div>
+      </div>
+      <div class="panel">
+        <h3>ご意見をいただきたいこと</h3>
+        <ol>
+          <li><b>10の基準は、実際の判断の感覚と合っていますか。</b>足りない基準、いらない基準、重みの違い。</li>
+          <li><b>理由の分類は合っていますか。</b>発言や公開理由をどの基準に当てるかは、この試作で仮に決めたもので、党の確認を受けていません。</li>
+          <li><b>理由が見つからない反対 ${noWhy.length} 件</b>は、どこかに理由が出ていますか。それとも記録として残っていませんか。</li>
+          <li><b>どの場面で使えそうですか。</b>法案が出た日の下読み、質疑の準備、採決後の説明、のどれが一番助けになるか。</li>
+        </ol>
+        <p class="lint">この試作は非公式で、党の公式見解ではありません。賛否と引用は公開記録と照合していますが、基準への分類・要約・点数はこの試作での整理です。報道やSNSでの発言は入っていません。詳しい限界は「この試作について」にまとめています。</p>
+      </div>`;
+    app.querySelectorAll('[data-bill]').forEach((el) => el.onclick = (e) => { e.preventDefault(); go('bill', el.dataset.bill); });
+    app.querySelectorAll('[data-go]').forEach((el) => el.onclick = () => { const [v, id] = el.dataset.go.split(/:(.*)/); if (v === 'public') { setMode('public'); go('list'); } else go(v, id || null); });
+  }
+
   function renderAbout() {
     app.innerHTML = `
       <div class="panel about">
@@ -1559,7 +1627,7 @@ ${asked.trim() || '（なし）'}
     document.body.classList.toggle('public', state.mode === 'public');
     if (state.mode === 'public' && ['form', 'extract', 'loop', 'backlog'].includes(state.view)) state.view = state.id && state.view === 'form' ? 'detail' : 'list';
     document.querySelectorAll('[data-nav]').forEach((b) => b.setAttribute('aria-current', b.dataset.nav === state.view || (b.dataset.nav === 'list' && ['detail', 'form'].includes(state.view)) || (b.dataset.nav === 'corpus' && state.view === 'bill')));
-    ({ list: renderList, detail: renderDetail, form: renderForm, objective: renderObjective, extract: renderExtract, about: renderAbout, loop: renderLoop, backlog: renderBacklog, corpus: renderCorpus, bill: renderBill, analysis: renderAnalysis })[state.view]();
+    ({ home: renderHome, list: renderList, detail: renderDetail, form: renderForm, objective: renderObjective, extract: renderExtract, about: renderAbout, loop: renderLoop, backlog: renderBacklog, corpus: renderCorpus, bill: renderBill, analysis: renderAnalysis })[state.view]();
   }
   const setMode = (m) => {
     state.mode = m;
