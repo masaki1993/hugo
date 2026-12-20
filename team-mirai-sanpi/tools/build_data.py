@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """raw.json（fetch_bills.py の出力）から、条文の特徴を数えた bills.json を作り、index.html に埋め込む。
-使い方: python3 build_data.py <raw.json> <bills.json> <index.html> <作成日> [sangi.json] [speeches.json] [speeches_san.json] [reasons.json]
+使い方: python3 build_data.py <raw.json> <bills.json> <index.html> <作成日> [sangi.json] [speeches.json] [speeches_san.json] [reasons.json] [notes.json]
 参院の本会議投票（fetch_sangiin.py）を件名で議案に結び付け、衆院の会派記録がない議案は参院での党首の投票を賛否として使う。
 特徴は正規表現で数えるだけ。意味の解釈はしていない。規則は FEATURES を見れば分かる。
 """
 import sys, re, json
 raw, out, page = sys.argv[1:4]
-opt = sys.argv[5:] + [None] * 4
+opt = sys.argv[5:] + [None] * 5
 loadj = lambda p: json.load(open(p, encoding='utf-8')) if p else []
 sangi, speeches, reasons = loadj(opt[0]), loadj(opt[1]) + loadj(opt[2]), (loadj(opt[3]) or {})
 KGR = 'https://www.shugiin.go.jp/internet/itdb_kaigiroku.nsf/html/kaigiroku/'
@@ -171,7 +171,12 @@ VALUE_WORDS = {
 }
 vstat = {'n': len(speeches), 'hits': {k: sum(1 for s in speeches if re.search(rx, s['text'])) for k, rx in VALUE_WORDS.items()}, 'words': VALUE_WORDS}
 bills.sort(key=lambda x: (x['ses'], x['kind'], x['no']))
-data = {'speech': vstat, 'built': sys.argv[4] if len(sys.argv) > 4 else '', 'features': [[a, b_] for a, b_, _ in FEATURES], 'rules': {a: c for a, _, c in FEATURES}, 'bills': bills}
+# ---- 党公式 note の記事（国会発言の書き起こしは会議録と重なるので除く）で、同じ語を数える ----
+import unicodedata
+nfk = lambda s: unicodedata.normalize('NFKC', s)
+notes = [n for n in loadj(opt[4]) if not re.search(r'(委員会|本会議|審査会|調査会|協議会).{0,12}(質疑|討論|発言)|質疑答弁', n['title'])]
+nstat = {'n': len(notes), 'all': len(loadj(opt[4])), 'hits': {k: sum(1 for n in notes if re.search(nfk(rx), nfk(n['text']))) for k, rx in VALUE_WORDS.items()}}
+data = {'speech': vstat, 'note': nstat, 'built': sys.argv[4] if len(sys.argv) > 4 else '', 'features': [[a, b_] for a, b_, _ in FEATURES], 'rules': {a: c for a, _, c in FEATURES}, 'bills': bills}
 js = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
 open(out, 'w', encoding='utf-8').write(js)
 h = open(page, encoding='utf-8').read()

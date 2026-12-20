@@ -279,6 +279,24 @@
     "src": "minutes",
     "url": "https://www.shugiin.go.jp/internet/itdb_kaigiroku.nsf/html/kaigiroku/000122120260313006.htm",
     "by": "高山聡史議員　衆院本会議 2026-03-13"
+   },
+   {
+    "crit": "r2",
+    "val": -2,
+    "text": "高額療養費の上限額引き上げが最も大きな反対理由である",
+    "quote": "反対の最も大きな理由としては、高額療養費の上限額引き上げです。",
+    "src": "note",
+    "url": "https://note.com/team_mirai_jp/n/n5c62a7c8fd11",
+    "by": "党首会見　党公式note 2026-04-09"
+   },
+   {
+    "crit": "r10",
+    "val": -1,
+    "text": "公約で高額療養費の負担上限額引き上げに反対を掲げていた",
+    "quote": "高額療養費制度の負担上限額引き上げには反対の立場です",
+    "src": "note",
+    "url": "https://note.com/team_mirai_jp/n/nf20faf54f7d8",
+    "by": "公約発表会見　党公式note 2026-01-22"
    }
   ]
  },
@@ -329,6 +347,24 @@
     "src": "minutes",
     "url": "https://www.shugiin.go.jp/internet/itdb_kaigiroku.nsf/html/kaigiroku/000122120260313006.htm",
     "by": "高山聡史議員　衆院本会議 2026-03-13"
+   },
+   {
+    "crit": "r2",
+    "val": -2,
+    "text": "高額療養費の上限額引き上げが最も大きな反対理由である",
+    "quote": "反対の最も大きな理由としては、高額療養費の上限額引き上げです。",
+    "src": "note",
+    "url": "https://note.com/team_mirai_jp/n/n5c62a7c8fd11",
+    "by": "党首会見　党公式note 2026-04-09"
+   },
+   {
+    "crit": "r10",
+    "val": -1,
+    "text": "公約で高額療養費の負担上限額引き上げに反対を掲げていた",
+    "quote": "高額療養費制度の負担上限額引き上げには反対の立場です",
+    "src": "note",
+    "url": "https://note.com/team_mirai_jp/n/nf20faf54f7d8",
+    "by": "公約発表会見　党公式note 2026-01-22"
    }
   ]
  },
@@ -379,6 +415,24 @@
     "src": "minutes",
     "url": "https://www.shugiin.go.jp/internet/itdb_kaigiroku.nsf/html/kaigiroku/000122120260313006.htm",
     "by": "高山聡史議員　衆院本会議 2026-03-13"
+   },
+   {
+    "crit": "r2",
+    "val": -2,
+    "text": "高額療養費の上限額引き上げが最も大きな反対理由である",
+    "quote": "反対の最も大きな理由としては、高額療養費の上限額引き上げです。",
+    "src": "note",
+    "url": "https://note.com/team_mirai_jp/n/n5c62a7c8fd11",
+    "by": "党首会見　党公式note 2026-04-09"
+   },
+   {
+    "crit": "r10",
+    "val": -1,
+    "text": "公約で高額療養費の負担上限額引き上げに反対を掲げていた",
+    "quote": "高額療養費制度の負担上限額引き上げには反対の立場です",
+    "src": "note",
+    "url": "https://note.com/team_mirai_jp/n/nf20faf54f7d8",
+    "by": "公約発表会見　党公式note 2026-01-22"
    }
   ]
  },
@@ -488,6 +542,42 @@
     "src": "minutes",
     "url": "https://www.shugiin.go.jp/internet/itdb_kaigiroku.nsf/html/kaigiroku/000222120260626024.htm",
     "by": "高山聡史議員　衆院内閣委員会 2026-06-26"
+   },
+   {
+    "crit": "r4",
+    "val": -2,
+    "text": "立法事実が弱く、新たに刑罰をつくる必要性が示されていない",
+    "quote": "新たに刑罰をつくる必要性が示されておらず、立法事実が十分ではないと考えます",
+    "src": "note",
+    "url": "https://note.com/team_mirai_log/n/nab98724a87a4",
+    "by": "反対した議員の主な理由　党公式note 2026-06-30"
+   },
+   {
+    "crit": "r5",
+    "val": -2,
+    "text": "要件が曖昧で、適法な政治的・芸術的表現まで萎縮させかねない",
+    "quote": "適法な政治的・芸術的表現まで萎縮させかねないと強く懸念します",
+    "src": "note",
+    "url": "https://note.com/team_mirai_log/n/nab98724a87a4",
+    "by": "反対した議員の主な理由　党公式note 2026-06-30"
+   },
+   {
+    "crit": "r5",
+    "val": -1,
+    "text": "国民感情の保護のために拘禁刑を用いるのは行き過ぎである",
+    "quote": "国民感情の保護という目的のために拘禁刑という制裁を用いるのは行き過ぎだと捉えます",
+    "src": "note",
+    "url": "https://note.com/team_mirai_log/n/nab98724a87a4",
+    "by": "反対した議員の主な理由　党公式note 2026-06-30"
+   },
+   {
+    "crit": "r3",
+    "val": 1,
+    "text": "外国国旗の損壊だけが処罰される法体系の非対称は是正すべきである",
+    "quote": "自国の国旗には何の規定もないという非対称については、保護法益の構造が異なるとしても、なお是正すべきだと考えます",
+    "src": "note",
+    "url": "https://note.com/team_mirai_log/n/nab98724a87a4",
+    "by": "賛成した議員の主な理由　党公式note 2026-06-30"
    }
   ]
  },
@@ -1023,7 +1113,35 @@
    "url": "https://gikai.team-mir.ai/bills/1221e289-82a0-443a-965a-58466c6fe7df",
    "plain": "皇族の数を確保するための法案（皇室典範などの改正）"
   },
-  "items": []
+  "items": [
+   {
+    "crit": "r4",
+    "val": 1,
+    "text": "皇族数の減少という現在の課題に対応する方策として一定の評価ができる",
+    "quote": "現在の課題に対応する方策として一定の評価ができます",
+    "src": "note",
+    "url": "https://note.com/team_mirai_log/n/n940301d0cd5b",
+    "by": "投票方針の説明　党公式note 2026-07-10"
+   },
+   {
+    "crit": "r6",
+    "val": -1,
+    "text": "養子となった男性の子の皇位継承に関する規定などの説明が尽くされていない",
+    "quote": "説明が尽くされているとは言い難いとの指摘があります",
+    "src": "note",
+    "url": "https://note.com/team_mirai_log/n/n940301d0cd5b",
+    "by": "投票方針の説明　党公式note 2026-07-10"
+   },
+   {
+    "crit": "r10",
+    "val": -1,
+    "text": "マニフェストの領域外として党議拘束を設けず、各議員の判断とした",
+    "quote": "本案の採決に党議拘束を設けないことといたしました",
+    "src": "note",
+    "url": "https://note.com/team_mirai_log/n/n940301d0cd5b",
+    "by": "投票方針の説明　党公式note 2026-07-10"
+   }
+  ]
  },
  "221-閣法-7": {
   "g": {
@@ -1145,6 +1263,15 @@
     "src": "minutes",
     "url": "https://www.shugiin.go.jp/internet/itdb_kaigiroku.nsf/html/kaigiroku/034322220261118006.htm",
     "by": "峰島侑也議員　衆院政治改革に関する特別委員会 2026-11-18"
+   },
+   {
+    "crit": "r4",
+    "val": -1,
+    "text": "参考人質疑で、与党推薦を含め定数削減の必要性を認めた人が一人もいなかった",
+    "quote": "与党推薦の方も含め、定数削減の必要性を認めた方は一人もいませんでした",
+    "src": "note",
+    "url": "https://note.com/team_mirai_jp/n/n0a7b6538857e",
+    "by": "定例会見　党公式note 2026-12-04"
    }
   ]
  },
@@ -1343,6 +1470,51 @@
     "src": "gikai",
     "url": "https://gikai.team-mir.ai/bills/b1b752f8-8b2c-48a2-b541-fbbe92f5b95f",
     "by": "チームみらい（みらい議会）"
+   },
+   {
+    "crit": "r3",
+    "val": -2,
+    "text": "財源の確保の具体策と規模が明らかになっていない",
+    "quote": "財源について、確保の具体策と規模が明らかになっていません",
+    "src": "note",
+    "url": "https://note.com/team_mirai_jp/n/n911c37888076",
+    "by": "幹事長会見　党公式note 2026-08-06"
+   },
+   {
+    "crit": "r8",
+    "val": -1,
+    "text": "減税と給付を同時に行うと事務コストと現場の負担が二重に生じる",
+    "quote": "減税と給付を同時に行うことで、事務コストと現場の負担が二重に生じる懸念があります",
+    "src": "note",
+    "url": "https://note.com/team_mirai_jp/n/n911c37888076",
+    "by": "幹事長会見　党公式note 2026-08-06"
+   },
+   {
+    "crit": "r2",
+    "val": -1,
+    "text": "中小農家や外食産業への影響に対する具体的な打ち手が示されていない",
+    "quote": "中小農家や外食産業への影響が課題として認識されながら、それに対する具体的な打ち手が示されていません",
+    "src": "note",
+    "url": "https://note.com/team_mirai_jp/n/n911c37888076",
+    "by": "幹事長会見　党公式note 2026-08-06"
+   },
+   {
+    "crit": "r3",
+    "val": -1,
+    "text": "消費税減税は、子育て支援や社会保険料引下げなど将来の打ち手を狭める",
+    "quote": "消費税減税は将来の打ち手を狭めるため",
+    "src": "note",
+    "url": "https://note.com/team_mirai_jp/n/nfce075afde5b",
+    "by": "党首会見　党公式note 2026-05-28"
+   },
+   {
+    "crit": "r1",
+    "val": -1,
+    "text": "減税の効果を数字で追い、判断が適切だったかを後から検証できるようにすべきである",
+    "quote": "この判断が良かったのかどうかを検証できるようにすることが非常に重要だと考えています",
+    "src": "note",
+    "url": "https://note.com/team_mirai_jp/n/n361fab20296d",
+    "by": "安野貴博党首 ぶら下がり取材　党公式note 2026-12-14"
    }
   ]
  },
@@ -1937,6 +2109,70 @@
     "src": "gikai",
     "url": "https://gikai.team-mir.ai/bills/69e14835-4e34-47ae-972d-d2feb7bec80f",
     "by": "チームみらい（みらい議会）"
+   }
+  ]
+ },
+ "219-予算-1": {
+  "g": null,
+  "items": [
+   {
+    "crit": "r10",
+    "val": 2,
+    "text": "注力する政策の実現に向けた道筋を作れるかを重視し、政策合意の覚書を交わせた",
+    "quote": "私たちチームみらいが注力するこれらの政策について、実現に向けた道筋を作れるかどうかを重視いたしました",
+    "src": "note",
+    "url": "https://note.com/team_mirai_jp/n/n74bc7bb1e664",
+    "by": "党首会見　党公式note 2025-12-18"
+   },
+   {
+    "crit": "r4",
+    "val": 1,
+    "text": "いま取り組むべきだと考える項目が補正予算案に含まれている",
+    "quote": "今回の補正予算案には私たちが今取り組むべきだと考える項目が含まれていること",
+    "src": "note",
+    "url": "https://note.com/team_mirai_jp/n/n74bc7bb1e664",
+    "by": "党首会見　党公式note 2025-12-18"
+   },
+   {
+    "crit": "r2",
+    "val": 1,
+    "text": "合意により、申請なしで必要な人に届くプッシュ型支援を前に進められる",
+    "quote": "必要なときに必要な人に必要なだけの支援がしっかりとプッシュ型で届く",
+    "src": "note",
+    "url": "https://note.com/team_mirai_jp/n/n808319d38a53",
+    "by": "安野貴博党首の解説　党公式note 2025-12-17"
+   }
+  ]
+ },
+ "219-予算-2": {
+  "g": null,
+  "items": [
+   {
+    "crit": "r10",
+    "val": 2,
+    "text": "注力する政策の実現に向けた道筋を作れるかを重視し、政策合意の覚書を交わせた",
+    "quote": "私たちチームみらいが注力するこれらの政策について、実現に向けた道筋を作れるかどうかを重視いたしました",
+    "src": "note",
+    "url": "https://note.com/team_mirai_jp/n/n74bc7bb1e664",
+    "by": "党首会見　党公式note 2025-12-18"
+   },
+   {
+    "crit": "r4",
+    "val": 1,
+    "text": "いま取り組むべきだと考える項目が補正予算案に含まれている",
+    "quote": "今回の補正予算案には私たちが今取り組むべきだと考える項目が含まれていること",
+    "src": "note",
+    "url": "https://note.com/team_mirai_jp/n/n74bc7bb1e664",
+    "by": "党首会見　党公式note 2025-12-18"
+   },
+   {
+    "crit": "r2",
+    "val": 1,
+    "text": "合意により、申請なしで必要な人に届くプッシュ型支援を前に進められる",
+    "quote": "必要なときに必要な人に必要なだけの支援がしっかりとプッシュ型で届く",
+    "src": "note",
+    "url": "https://note.com/team_mirai_jp/n/n808319d38a53",
+    "by": "安野貴博党首の解説　党公式note 2025-12-17"
    }
   ]
  }
