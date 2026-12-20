@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
 """raw.json（fetch_bills.py の出力）から、条文の特徴を数えた bills.json を作り、index.html に埋め込む。
-使い方: python3 build_data.py <raw.json> <bills.json> <index.html>
+使い方: python3 build_data.py <raw.json> <bills.json> <index.html> <作成日> [sangi.json] [speeches.json] [speeches_san.json] [reasons.json]
+参院の本会議投票（fetch_sangiin.py）を件名で議案に結び付け、衆院の会派記録がない議案は参院での党首の投票を賛否として使う。
 特徴は正規表現で数えるだけ。意味の解釈はしていない。規則は FEATURES を見れば分かる。
 """
 import sys, re, json
 raw, out, page = sys.argv[1:4]
+opt = sys.argv[5:] + [None] * 4
+loadj = lambda p: json.load(open(p, encoding='utf-8')) if p else []
+sangi, speeches, reasons = loadj(opt[0]), loadj(opt[1]) + loadj(opt[2]), (loadj(opt[3]) or {})
+KGR = 'https://www.shugiin.go.jp/internet/itdb_kaigiroku.nsf/html/kaigiroku/'
+MIN_SES = 219  # これより前に提出され、賛否の記録もない継続議案は載せない
+LEADER = '安野貴博'
 
 # [id, 表示名, 正規表現]
 FEATURES = [
@@ -35,8 +42,21 @@ KAN = '〇一二三四五六七八九'
 def wareki(s):
     m = re.search(r'令和\s*(\d+)年\s*(\d+)月\s*(\d+)日', s or '')
     return f'{2018 + int(m.group(1))}-{int(m.group(2)):02d}-{int(m.group(3)):02d}' if m else ''
+CANON = [('自由民主党', '自民'), ('日本維新の会', '維新'), ('中道', '中道'), ('立憲民主', '立憲'), ('国民民主党', '国民民主'), ('参政党', '参政'), ('日本共産党', '共産'),
+         ('公明党', '公明'), ('れいわ新選組', 'れいわ'), ('日本保守党', '保守'), ('社会民主党', '社民'), ('チームみらい', 'チームみらい')]
+def party(p):
+    """会派名を、衆参で共通の短い名前にそろえる（例:「自由民主党・無所属の会」→「自民」）。"""
+    p = p.strip()
+    for k, v in CANON:
+        if p.startswith(k): return v
+    return p
 def parties(s):
-    return sorted({'中道' if p.strip().startswith('中道') else p.strip() for p in (s or '').split(';') if p.strip()})
+    return sorted({party(p) for p in (s or '').split(';') if p.strip()})
+
+def norm(t):
+    t = re.sub(r'^日程第[０-９0-9]+[　 ]*', '', t)
+    t = re.sub(r'（[^（）]*(提出|送付|発議|回付)[^（）]*）$', '', t)
+    return re.sub(r'[ 　]', '', t)
 
 bills = []
 for b in json.load(open(raw, encoding='utf-8')):
@@ -68,11 +88,74 @@ for b in json.load(open(raw, encoding='utf-8')):
         'id': b['key'], 'ses': f.get('議案提出回次'), 'kind': f.get('議案種類'), 'no': int(f.get('議案番号') or 0), 'title': title,
         'by': f.get('議案提出者', ''), 'byParty': parties(f.get('議案提出会派')), 'recv': wareki(f.get('衆議院議案受理年月日')),
         'com': com, 'res': res[-1].strip() if len(res) > 1 else '', 'resAt': wareki(res[0]), 'att': f.get('衆議院審議時会派態度', ''),
-        'pro': pro, 'con': con, 'sangi': (f.get('参議院審議終了年月日／参議院審議結果') or '／').split('／')[-1].strip(),
+        'hpro': pro, 'hcon': con, 'sangi': (f.get('参議院審議終了年月日／参議院審議結果') or '／').split('／')[-1].strip(),
         'law': wareki(f.get('公布年月日／法律番号')), 'keika': b['keika'], 'honbun': b['honbun'], 'len': len(body),
         'isNew': '改正する' not in title and '廃止する' not in title, 'f': cnt, 'ev': ev,
-        'mirai': 'yes' if 'チームみらい' in pro else 'no' if 'チームみらい' in con else None,
+        'miraiH': 'yes' if 'チームみらい' in pro else 'no' if 'チームみらい' in con else None, 'sv': [],
     })
+
+# ---- 参院の本会議投票を議案に結び付ける ----
+byTitle = {}
+for b in bills: byTitle.setdefault(norm(b['title']), []).append(b)
+unmatched = 0
+for n, v in enumerate(sangi):
+    key = norm(v['title'])
+    c = byTitle.get(key) or [b for t, l in byTitle.items() if len(t) > 12 and (key.startswith(t) or t.startswith(key)) for b in l]
+    want = '閣法' if '内閣提出' in v['title'] else '衆法' if '衆議院提出' in v['title'] else '参法' if '発議' in v['title'] else None
+    c = [b for b in c if not want or b['kind'] == want] or c
+    c.sort(key=lambda b: (abs(int(b['ses']) - v['ses']), b['kind'] != want))
+    pv = [[party(p), y, no] for p, y, no, _ in v['parties'] if '属しない' not in p]
+    me = [m for m in v['mirai'] if m[0] == LEADER]
+    rec = {'date': v['date'], 'page': v['page'], 'yes': v['yes'], 'no': v['no'], 'title': v['title'],
+           'leader': me[0][1] if me else None, 'mates': [[m[0], m[1]] for m in v['mirai'] if m[0] != LEADER],
+           'pro': sorted(p for p, y, no in pv if y > no), 'con': sorted(p for p, y, no in pv if no > y)}
+    if c: c[0]['sv'].append(rec)
+    else:
+        unmatched += 1
+        bills.append({'id': f"{v['ses']}-参院採決-{n}", 'ses': str(v['ses']), 'kind': '参院採決', 'no': n, 'title': re.sub(r'^日程第[０-９0-9]+[　 ]*', '', v['title']),
+                      'by': '', 'byParty': [], 'recv': v['date'], 'com': '', 'res': '', 'resAt': '', 'att': '', 'hpro': [], 'hcon': [], 'sangi': '可決' if v['yes'] > v['no'] else '否決',
+                      'law': '', 'keika': None, 'honbun': None, 'len': 0, 'isNew': False, 'f': {}, 'ev': {}, 'miraiH': None, 'sv': [rec]})
+
+# ---- 賛否のラベル。衆院の会派記録を優先し、なければ参院での党首の投票 ----
+for b in bills:
+    s = [x for x in b['sv'] if x['leader']]
+    b['miraiS'] = s[0]['leader'] if s else None  # 同じ議案に採決が複数あるときは最初のもの（本体の採決）
+    if b['miraiH']: b['mirai'], b['ch'], b['pro'], b['con'] = b['miraiH'], '衆', b['hpro'], b['hcon']
+    elif b['miraiS']:
+        b['mirai'], b['ch'] = b['miraiS'], '参'
+        b['pro'] = sorted((set(s[0]['pro']) - {'チームみらい'}) | ({'チームみらい'} if b['mirai'] == 'yes' else set()))
+        b['con'] = sorted((set(s[0]['con']) - {'チームみらい'}) | ({'チームみらい'} if b['mirai'] == 'no' else set()))
+    else: b['mirai'], b['ch'], b['pro'], b['con'] = None, None, b['hpro'], b['hcon']
+    b['sp'] = []; b['why'] = reasons.get(b['id'])
+    rs = {}
+    # 基準ごとに、いちばん強い賛成側の理由といちばん強い反対側の理由を足す（同じ基準の懸念を重ねても「反対の主な理由」と同じ重さにはしない）
+    for c in {r['crit'] for r in (b['why'] or {}).get('items', [])}:
+        v = [r['val'] for r in b['why']['items'] if r['crit'] == c]
+        rs[c] = max([x for x in v if x > 0] or [0]) + min([x for x in v if x < 0] or [0])
+    b['rs'] = rs
+bills = [b for b in bills if b['mirai'] or int(b['ses']) >= MIN_SES]
+
+# ---- 会議録の発言を議案に結び付ける（発言の中に件名、または件名の主要部分が出てくるもの） ----
+# 件名が発言にそのまま出てこない議案の呼び名
+ALIAS = {'221-予算-1': ['令和八年度一般会計予算', '令和八年度総予算'], '221-予算-7': ['令和八年度補正予算'], '222-閣法-1': ['飲食料品消費税減税法案', '消費税減税法案'],
+         '222-衆法-3': ['比例代表の定数を三十一削減'], '221-閣法-61': ['内閣提出の刑事訴訟法改正案'], '221-衆法-27': ['副首都法案']}
+def short(t):
+    t = re.sub(r'の一部を改正する(等の)?法律案$|に関する法律案$|法律案$|法案$', '', t)
+    return t
+idx = [(short(b['title']), b) for b in bills if b['kind'] in ('衆法', '参法', '閣法') and len(short(b['title'])) >= 6]
+idx += [(k, b) for b in bills for k in ALIAS.get(b['id'], [])]
+for s in speeches:
+    t = s['text']
+    deb = bool(re.search(r'立場(から|で)[^。]{0,20}討論|討論(を)?(いた|行|し)', t[:400]))
+    st = 'no' if re.search(r'反対の立場', t[:400]) else 'yes' if re.search(r'賛成の立場', t[:400]) else None
+    for key, b in idx:
+        if key in t and abs(int(b['ses']) - s['ses']) <= 1:
+            b['sp'].append({'url': s.get('url') or KGR + s['file'], 'com': ('参院' if s.get('house') == '参' else '衆院') + s['com'], 'date': s['date'], 'who': s['who'], 'deb': deb, 'st': st if deb else None,
+                            'len': len(t), 'ex': t[:900] + ('…' if len(t) > 900 else '') if deb else t[:160] + '…'})
+for b in bills:
+    b['sp'].sort(key=lambda x: (not x['deb'], x['date']))
+    b['nsp'] = len(b['sp']); b['sp'] = b['sp'][:6]
+
 bills.sort(key=lambda x: (x['ses'], x['kind'], x['no']))
 data = {'built': sys.argv[4] if len(sys.argv) > 4 else '', 'features': [[a, b_] for a, b_, _ in FEATURES], 'rules': {a: c for a, _, c in FEATURES}, 'bills': bills}
 js = json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
@@ -81,4 +164,6 @@ h = open(page, encoding='utf-8').read()
 a, z = '<script id="corpus" type="application/json">', '</script><!--/corpus-->'
 i, j = h.index(a), h.index(z)
 open(page, 'w', encoding='utf-8').write(h[:i + len(a)] + js + h[j:])
-print('bills', len(bills), 'json bytes', len(js.encode()))
+lab = [b for b in bills if b['mirai']]
+print('items', len(bills), 'labelled', len(lab), 'yes', sum(b['mirai'] == 'yes' for b in lab), 'no', sum(b['mirai'] == 'no' for b in lab),
+      'sangiin unmatched', unmatched, 'chamber differs', sum(1 for b in bills if b['miraiH'] and b['miraiS'] and b['miraiH'] != b['miraiS']), 'json bytes', len(js.encode()))

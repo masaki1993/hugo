@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""衆議院サイトの議案一覧から、法律案の審議経過と提出時本文を取得して JSON にする。
+"""衆議院サイトの議案一覧から、議案（法律案・予算・条約・承認・決議など）の審議経過と、法律案の提出時本文を取得して JSON にする。
 使い方: python3 fetch_bills.py <キャッシュ用ディレクトリ> <出力 raw.json> [回次 ...]
 """
 import sys, re, os, json, time, html, subprocess
 BASE = 'https://www.shugiin.go.jp/internet/itdb_gian.nsf/html/gian/'
 cache, out = sys.argv[1], sys.argv[2]
-sessions = sys.argv[3:] or ['222', '221']
+sessions = sys.argv[3:] or ['222', '221', '220', '219']
 
 def get(path):
     fn = os.path.join(cache, path.replace('/', '_'))
@@ -39,7 +39,7 @@ for ses in sessions:
             tds = re.findall(r'(?is)<t[dh][^>]*>(.*?)</t[dh]>', tr)
             if len(tds) >= 2: f[cell(tds[0])] = cell(tds[1])
         kind = f.get('議案種類', '')
-        if kind not in ('衆法', '参法', '閣法'): continue
+        if not kind: continue
         key = f"{f.get('議案提出回次')}-{kind}-{f.get('議案番号')}"
         if key in bills: continue
         body = None
