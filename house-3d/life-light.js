@@ -10,7 +10,7 @@ export const U={uOn:{value:0},uDay:{value:new T.Color(1,1,1)},uGlow:{value:1},uD
   uLp:{value:LAMPS.map(l=>new T.Vector4(l[0],l[2],-l[1],l[3]))},uLc:{value:LAMPS.map(()=>new T.Vector3())}};
 const FRAG=`uniform float uOn,uGlow; uniform vec3 uDay,uLc[${N}]; uniform vec4 uLp[${N}]; varying vec3 vLw;
 vec3 lampLight(vec3 p,vec3 n){
-  float zone=p.x<-.1?3.:p.y>3.62?2.:p.x<7.28?0.:1., k=1.; if(p.x>12.95||p.z<-9.7)return vec3(0.); if(p.z>.03){k=.5;zone=p.y>3.4?2.:p.x<7.28?0.:1.;if(p.z>5.)return vec3(0.);}
+  float zone=p.x<-.1?3.:p.y>3.62?2.:p.x<7.28?0.:1., k=1.; if(p.x>12.95||p.z<-9.7)return vec3(0.); if(p.z>.03){k=.5;zone=p.y>3.4?2.:p.x<7.28?0.:1.;if(p.z>5.||p.x>11.88)return vec3(0.);}
   vec3 s=vec3(0.); for(int i=0;i<${N};i++){ if(abs(uLp[i].w-zone)>.5)continue; vec3 d=uLp[i].xyz-p; float r=dot(d,d); s+=uLc[i]*max(dot(n,d)*inversesqrt(r)*.72+.28,0.)/(1.+.3*r); } return s*k; }
 `;
 export function patch(m,kind=''){ // kind: 'glow' for lamps themselves, 'smooth' for people and props
