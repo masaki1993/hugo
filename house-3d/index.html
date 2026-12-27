@@ -36,6 +36,13 @@ input[type=range]{width:100%;height:32px;accent-color:#ff7a50;margin:0;display:b
 #rooms{display:flex;gap:8px;overflow-x:auto;padding:4px}
 #rooms button,.tabs button{flex:none;border:1px solid #ffffff55}
 #rooms [aria-pressed=true]{background:#c9cfa0;color:#1d2124;border-color:#c9cfa0;font-weight:700}
+#lifeui{position:absolute;left:16px;top:14px;pointer-events:none;color:#fff;text-shadow:0 1px 3px #000a,0 0 18px #0008}
+#lclock{display:block;font-size:clamp(38px,5vw,56px);font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+#lclock small{font-size:.42em;font-weight:700;margin-left:2px}
+#lphase{font-size:16px;font-weight:700;padding-top:6px}#lphase.bad{color:#ffb59c}
+#lwho{position:absolute;left:16px;bottom:16px;display:flex;align-items:center;gap:12px;background:#1d2124d9;color:#fff;padding:8px 14px;border-radius:8px;max-width:calc(100% - 32px);text-align:left;white-space:normal;line-height:1.45;font-size:14px}
+#lwho b{font-size:17px;margin-right:8px}#lwho span span{display:block}#lwho svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round}
+#lifebar{display:grid;gap:4px}.chips{display:flex;gap:8px;overflow-x:auto;padding:4px}.chips button{flex:none;border:1px solid #ffffff55}.chips [aria-pressed=true]{background:#c9cfa0;color:#1d2124;border-color:#c9cfa0;font-weight:700}
 #hint{font-size:14px;color:#d5d9d8}
 .band{padding:clamp(40px,6vw,84px) max(16px,5vw)}.in{max-width:1240px;margin:auto;display:grid;gap:24px}
 .lead{max-width:62ch}
@@ -59,7 +66,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 12p
 ul{margin:0;padding-left:1.2em;display:grid;gap:8px}
 .st{display:grid;gap:12px;align-content:start}
 #open{background:var(--roof);color:#fff}#open .two>div{display:grid;gap:12px;align-content:start}
-@media(max-width:700px){#view{height:62vh;min-height:380px}#cutw{width:170px;right:10px;top:10px}#head{gap:10px}#head{display:grid;grid-template-columns:1fr 1fr}#head h1,#bathsw,#gensw,#head .seg:last-child{grid-column:1/-1}#head .seg button{flex:1;padding:0 4px}#head .seg button{font-size:15px}#pad{grid-template-columns:repeat(3,48px);right:10px;bottom:10px}#pad button{height:48px}#labs span{font-size:13px;padding:1px 6px}}
+@media(max-width:700px){#view{height:62vh;min-height:380px}#cutw{width:170px;right:10px;top:10px}#head{gap:10px}#head{display:grid;grid-template-columns:1fr 1fr}#head h1,#bathsw,#gensw,#lifesw,#head .seg:last-child{grid-column:1/-1}#head .seg button{flex:1;padding:0 4px}#head .seg button{font-size:15px}#pad{grid-template-columns:repeat(3,48px);right:10px;bottom:10px}#pad button{height:48px}#labs span{font-size:13px;padding:1px 6px}}
 </style></head><body>
 <header id="top">
 <div id="head"><h1>家の3Dモデル</h1>
@@ -67,12 +74,15 @@ ul{margin:0;padding-left:1.2em;display:grid;gap:8px}
 <div class="seg" role="group" aria-label="寝床の案" id="bedsw"><button type="button" data-bed="1" aria-pressed="true">寝床 案1</button><button type="button" data-bed="6" aria-pressed="false">寝床 案6</button></div>
 <div class="seg" role="group" aria-label="浴室棟" id="bathsw"><button type="button" data-bath="1" aria-pressed="true">浴室棟 あり</button><button type="button" data-bath="2" aria-pressed="false">サウナ付き</button><button type="button" data-bath="0" aria-pressed="false">浴室棟 なし</button></div>
 <div class="seg" role="group" aria-label="トイレ前" id="gensw"><button type="button" data-gen="0" aria-pressed="true">居間を広げる</button><button type="button" data-gen="1" aria-pressed="false">トイレ前に引き戸</button></div>
+<div class="seg" role="group" aria-label="暮らしのようす" id="lifesw"><button type="button" data-life="0" aria-pressed="true">部屋だけ</button><button type="button" data-life="1" aria-pressed="false">25人の暮らし</button></div>
 <div class="seg" role="group" aria-label="見かた"><button type="button" data-mode="ext" aria-pressed="true">外観</button><button type="button" data-mode="f1" aria-pressed="false">1階</button><button type="button" data-mode="f2" aria-pressed="false">2階</button><button type="button" data-mode="bath" aria-pressed="false">浴室棟</button><button type="button" data-mode="walk" aria-pressed="false">中を歩く</button></div></div>
 <div id="view"><canvas id="cv" aria-label="家の3Dモデル"></canvas><div id="labs" aria-hidden="true"></div>
+<div id="lifeui" hidden><time id="lclock"></time><p id="lphase" role="status"></p></div>
+<button type="button" id="lwho" hidden aria-label="追いかけるのをやめる"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 <div id="cutw"><label for="cut">上から切って中を見る</label><input type="range" id="cut" min="0.7" max="8" step="0.05" value="8"></div>
 <div id="pad" hidden><button type="button" data-k="tl" aria-label="左を向く"><svg viewBox="0 0 24 24"><path d="M4 9h10a6 6 0 0 1 0 12M8 5L4 9l4 4"/></svg></button><button type="button" data-k="f" aria-label="前へ"><svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button><button type="button" data-k="tr" aria-label="右を向く"><svg viewBox="0 0 24 24"><path d="M20 9H10a6 6 0 0 0 0 12M16 5l4 4-4 4"/></svg></button><button type="button" data-k="l" aria-label="左へ"><svg viewBox="0 0 24 24"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button><button type="button" data-k="b" aria-label="後ろへ"><svg viewBox="0 0 24 24"><path d="M12 4v16M5 13l7 7 7-7"/></svg></button><button type="button" data-k="r" aria-label="右へ"><svg viewBox="0 0 24 24"><path d="M4 12h16M13 5l7 7-7 7"/></svg></button></div>
 <div id="ld"><span id="ldt" role="status">3Dモデルを読み込み中</span><i><b id="ldb"></b></i></div></div>
-<div id="bar"><div id="rooms" hidden></div><p id="hint">ドラッグで回す、ホイールや2本指で拡大。</p></div>
+<div id="bar"><div id="lifebar" hidden><div class="chips" id="ltimes" role="group" aria-label="時間帯"></div><div class="chips" id="lcams" role="group" aria-label="カメラの位置"></div></div><div id="rooms" hidden></div><p id="hint">ドラッグで回す、ホイールや2本指で拡大。</p></div>
 </header>
 <main>
 <section class="band"><div class="in"><h2>同じ場所から、いまと改修後を見比べる</h2><p class="lead">つまみを左右に動かすと切り替わります。左がいまの家、右が改修後です。</p>
