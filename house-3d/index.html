@@ -59,13 +59,14 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 12p
 ul{margin:0;padding-left:1.2em;display:grid;gap:8px}
 .st{display:grid;gap:12px;align-content:start}
 #open{background:var(--roof);color:#fff}#open .two>div{display:grid;gap:12px;align-content:start}
-@media(max-width:700px){#view{height:62vh;min-height:380px}#cutw{width:170px;right:10px;top:10px}#head{gap:10px}#head{display:grid;grid-template-columns:1fr 1fr}#head h1,#bathsw,#head .seg:last-child{grid-column:1/-1}#head .seg button{flex:1;padding:0 4px}#head .seg button{font-size:15px}#pad{grid-template-columns:repeat(3,48px);right:10px;bottom:10px}#pad button{height:48px}#labs span{font-size:13px;padding:1px 6px}}
+@media(max-width:700px){#view{height:62vh;min-height:380px}#cutw{width:170px;right:10px;top:10px}#head{gap:10px}#head{display:grid;grid-template-columns:1fr 1fr}#head h1,#bathsw,#gensw,#head .seg:last-child{grid-column:1/-1}#head .seg button{flex:1;padding:0 4px}#head .seg button{font-size:15px}#pad{grid-template-columns:repeat(3,48px);right:10px;bottom:10px}#pad button{height:48px}#labs span{font-size:13px;padding:1px 6px}}
 </style></head><body>
 <header id="top">
 <div id="head"><h1>家の3Dモデル</h1>
 <div class="seg" role="group" aria-label="現況と改修後"><button type="button" data-st="b" aria-pressed="false">いまの家</button><button type="button" data-st="a" aria-pressed="true">改修後</button></div>
 <div class="seg" role="group" aria-label="寝床の案" id="bedsw"><button type="button" data-bed="1" aria-pressed="true">寝床 案1</button><button type="button" data-bed="6" aria-pressed="false">寝床 案6</button></div>
 <div class="seg" role="group" aria-label="浴室棟" id="bathsw"><button type="button" data-bath="1" aria-pressed="true">浴室棟 あり</button><button type="button" data-bath="2" aria-pressed="false">サウナ付き</button><button type="button" data-bath="0" aria-pressed="false">浴室棟 なし</button></div>
+<div class="seg" role="group" aria-label="トイレ前" id="gensw"><button type="button" data-gen="0" aria-pressed="true">居間を広げる</button><button type="button" data-gen="1" aria-pressed="false">トイレ前に引き戸</button></div>
 <div class="seg" role="group" aria-label="見かた"><button type="button" data-mode="ext" aria-pressed="true">外観</button><button type="button" data-mode="f1" aria-pressed="false">1階</button><button type="button" data-mode="f2" aria-pressed="false">2階</button><button type="button" data-mode="bath" aria-pressed="false">浴室棟</button><button type="button" data-mode="walk" aria-pressed="false">中を歩く</button></div></div>
 <div id="view"><canvas id="cv" aria-label="家の3Dモデル"></canvas><div id="labs" aria-hidden="true"></div>
 <div id="cutw"><label for="cut">上から切って中を見る</label><input type="range" id="cut" min="0.7" max="8" step="0.05" value="8"></div>
@@ -78,10 +79,27 @@ ul{margin:0;padding-left:1.2em;display:grid;gap:8px}
 <div class="tabs" id="ptabs"></div>
 <div class="cmp" id="cmp"><img id="ia" alt=""><img id="ib" class="b" alt=""><b style="left:12px">いま</b><b style="right:12px">改修後</b><u></u><input type="range" id="split" min="0" max="100" value="50" aria-label="いまと改修後の境目"></div>
 <p id="pnote" class="lead"></p></div></section>
-<section class="band" id="floor1"><div class="in"><h2>子供用トイレと、布団の収納</h2>
+<section class="band" id="change"><div class="in"><h2>布団の置き場を増やし、2階の西をトイレにする案</h2>
+<p class="lead">1階の北西の部屋の物入を布団も入る収納にし、2階の西の収納をトイレにしました。そのぶん2階の西の寝床2人分がなくなり、泊まれる人数は9人から7人になります。</p>
+<div class="two" id="cgal"></div>
+<div class="two"><div class="st"><h3>北西の部屋の布団の収納</h3><ul><li>寝床の右どなりの1マスです。内側は幅約0.8m、奥行き約0.9mで、両開きの戸を付けます</li><li>下に三つ折りの敷布団を3枚立てて入れ、棚の上に掛布団を3枚重ねます。3組が目安です</li><li>毛布と枕は、上の小さな戸棚と、寝床の下の引出しに入ります</li><li>床と棚はすのこにして、布団の下に風を通します</li><li>左右の耐震補強の壁は切りません</li><li>広縁の奥の収納（9〜10組）はそのまま残すので、合わせて12〜13組が目安です</li></ul></div>
+<div class="st"><h3>2階のトイレ</h3><ul><li>内側は幅約1.7m、奥行き約0.85mです。便器と小さな手洗い、手すり、換気扇を置きました</li><li>入口は2階の部屋からの引き戸です。階段ホールとの間は強い耐震補強の壁なので、戸を開けられません</li><li>1階のトイレがすぐ近くの下にあるので、給排水の管は2階の床下を通してそこへ下ろす想定です</li></ul></div></div>
+<div class="st"><h3>設計と現地で確かめたい点</h3><ul><li>2階の床下に、排水の管を勾配を付けて通せるか。梁に当たらないか</li><li>耐震補強の壁の位置が図面と計算書で1マスずれて見えるので、どちらが最新か</li><li>浄化槽の大きさと、補助金の申請と排水工事の順番</li><li>夜に流す音が、2階の部屋と下の部屋に響かないか</li><li>この収納とトイレは、いまの見積もりと図面には入っていません</li></ul></div></div></section>
+<section class="band" id="lobby"><div class="in"><h2>トイレ前を引き戸で仕切る案と、居間を広げる案</h2>
+<p class="lead">2つのトイレと洗面の前に、引き戸で閉じられる小さな空間を作る案です。上の3Dでは「トイレ前に引き戸」を押すと切り替わります。</p>
+<div class="two" id="lgal"></div>
+<table><thead><tr><th>くらべる点</th><th>引き戸で仕切る</th><th>居間を広げる</th></tr></thead><tbody>
+<tr><th>トイレ前</th><td>約1.7㎡の別の空間</td><td>居間の続き</td></tr>
+<tr><th>音・におい・着替えの目かくし</th><td>引き戸を閉めれば居間から離せる</td><td>戸が居間に直接面するので工夫が要る</td></tr>
+<tr><th>北西の部屋との間口</th><td>約0.9m</td><td>約1.8m</td></tr>
+<tr><th>遊具ネット</th><td>長さ約4.5m。トイレ前の手前まで伸び、その下は床から約2mの高さになる</td><td>長さ約2.7m</td></tr>
+<tr><th>工事</th><td>引き戸と壁が増える</td><td>引き戸と壁が要らない</td></tr>
+<tr><th>耐震</th><td>変わらない</td><td>変わらない</td></tr></tbody></table>
+<p class="lead">引き戸は1枚で、開けると右側の白い壁の前に重なります。戸の格子の形と、引き戸をどちら側に引くかは仮の案です。</p></div></section>
+<section class="band" id="floor1"><div class="in"><h2>子供用トイレと、広縁の奥の布団の収納</h2>
 <div class="two" id="fgal"></div>
 <div class="two"><div class="st"><h3>階段下の子供用トイレ</h3><ul><li>物置だった所に、小さめの便器と低い手洗いを置きました。入口は今と同じトイレ前の側で、折れ戸です</li><li>床は約10cm下げた形です。便器に座る所で、床から斜めの天井まで約1.8mあります</li><li>床を下げられるか、給排水の経路、換気の出口は、現地での確認が要ります</li></ul></div>
-<div class="st"><h3>布団の収納（ご提案）</h3><ul><li>広縁の西の端です。今の収納と、窓のない行き止まりの1マスを合わせ、内側は幅約0.8m、奥行き約1.7m、高さ約2.4mになります</li><li>三つ折りの敷布団が手前に約9枚、たたんだ掛布団が奥に約9枚。9〜10組が目安です（布団の厚みで変わります）</li><li>手前の下段は車輪付きの台で、引き出せば奥に手が届きます。奥には来客時だけ使う物を入れます</li><li>耐震補強の壁は切りません。広縁の畳は約0.8㎡減ります</li><li>足りない時は、1階の寝床の下の引出しに毛布と枕を分けます</li></ul></div></div>
+<div class="st"><h3>広縁の奥の布団の収納（ご提案）</h3><ul><li>広縁の西の端です。今の収納と、窓のない行き止まりの1マスを合わせ、内側は幅約0.8m、奥行き約1.7m、高さ約2.4mになります</li><li>三つ折りの敷布団が手前に約9枚、たたんだ掛布団が奥に約9枚。9〜10組が目安です（布団の厚みで変わります）</li><li>手前の下段は車輪付きの台で、引き出せば奥に手が届きます。奥には来客時だけ使う物を入れます</li><li>耐震補強の壁は切りません。広縁の畳は約0.8㎡減ります</li><li>足りない時は、1階の寝床の下の引出しに毛布と枕を分けます</li></ul></div></div>
 <p class="lead">大広間の北の「登る壁」はやめて、普通の白い壁にしました。この壁は耐震補強の壁なので、補強はそのまま残します。遊具ネットへは2階から出入りします。</p></div></section>
 <section class="band" id="bath"><div class="in"><h2>浴室棟を建てる場合と、建てない場合</h2><p class="lead">母屋の西に別棟の浴室を建て、デッキの渡り廊下でつなぐ案です。つまみを動かすと、左が建てない場合、右が建てた場合になります。</p>
 <div class="tabs" id="ktabs"></div>
@@ -98,24 +116,26 @@ ul{margin:0;padding-left:1.2em;display:grid;gap:8px}
 <div class="two" id="sgal" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))"></div>
 <div class="two"><div class="st"><h3>サウナ室のつくり（すべて仮の案）</h3><ul><li>室内は約1.45×1.6m、天井の高さ約2.15m。渡り廊下の丸柱より西に納め、廊下と庭へ下りる階段は残しています</li><li>ベンチは2段。上段は奥行き約55cmで2人、下段に1人</li><li>電気のサウナストーブに木の柵を付け、後ろの壁は石張り</li><li>窓は庭側と中庭側に1つずつ</li><li>サウナ室を出てすぐの浴槽は水風呂にし、わきに外気浴のいすを1脚置きました</li></ul></div>
 <div class="st"><h3>設計で確かめたい点</h3><ul><li>図面のとおりに浴室の戸を開くと、サウナ室の出口をふさぎます。引き戸にするか、反対側を軸にして開く形が安全です。3Dでは戸を閉めてあります</li><li>サウナ室の戸は、外へ押して開く形にしています</li><li>ストーブの容量と電気の契約、壁との離れ、消防署への届出が要るか</li><li>デッキの下の基礎と、断熱・換気・床の排水</li><li>サウナ室の費用は、いまの見積もりに入っていません</li></ul></div></div></div></section>
-<section class="band" id="beds"><div class="in"><h2>寝床は案1と案6。どちらも合計9人分</h2>
+<section class="band" id="beds"><div class="in"><h2>寝床は案1と案6。どちらも合計7人分</h2>
 <p class="lead">大広間の西は4人分です。室内のすべり台は入れていません。</p>
 <div class="tabs" id="btabs"></div><div class="two" id="bfig"></div>
 <table><thead><tr><th>場所</th><th>案1 丸窓とネット</th><th>案6 六角の巣</th></tr></thead><tbody>
-<tr><th>大広間の西</th><td>4人、上段は床から156cm</td><td>4人、上段は床から150cm</td></tr><tr><th>北西の部屋</th><td>2人と机、上段150cm</td><td>2人と小さな巣・本棚、上段150cm</td></tr><tr><th>2階 西</th><td>2人、上段140cm</td><td>2人、上段140cm</td></tr><tr><th>2階 東</th><td>1人、高さ126cm</td><td>1人、高さ126cm</td></tr></tbody><tfoot><tr><th>合計</th><td>9人</td><td>9人</td></tr></tfoot></table>
+<tr><th>大広間の西</th><td>4人、上段は床から156cm</td><td>4人、上段は床から150cm</td></tr><tr><th>北西の部屋</th><td>2人と布団の収納、上段150cm</td><td>2人と布団の収納、上段150cm</td></tr><tr><th>2階 西</th><td>トイレ</td><td>トイレ</td></tr><tr><th>2階 東</th><td>1人、高さ126cm</td><td>1人、高さ126cm</td></tr></tbody><tfoot><tr><th>合計</th><td>7人</td><td>7人</td></tr></tfoot></table>
 <div class="two"><p>案1は、部屋側に立て掛けのはしごが33〜42cmほど出ます。大広間で走り回るなら、足元の出っ張りとして見ておきたい点です。</p><p>案6は、はしごが壁の面に納まります。飾り棚が約13cm出るので、頭をぶつけない高さに置く必要があります。</p></div>
 <p class="lead">寝床の長さは約1.7mで、背の高い大人は足を伸ばせません。どちらも前をふさぐ形なので、民泊に使う場合は煙感知器が増えることがあります（設計資料より）。</p></div></section>
 <section class="band"><div class="in"><h2>改修後の見どころ</h2><div class="two" id="gal"></div></div></section>
 <section class="band" id="open"><div class="in"><h2>まだ決まっていないことと、モデルの前提</h2><div class="two">
-<div><h3>仮に入れてあるもの</h3><ul><li>トイレ前の仕切りをつくらない「居間を広げる案」</li><li>キッチンはIKEA案。コンロの機種は未定</li><li>玄関ホールとLDKの間の壁は、撤去した状態</li><li>寝床は案1と案6を全部の場所に入れたもの。場所ごとに混ぜることもできます</li></ul></div>
+<div><h3>仮に入れてあるもの</h3><ul><li>トイレ前は「居間を広げる案」と「引き戸で仕切る案」を切り替えられます。どちらにするかは未定です</li><li>キッチンは既製品の案。コンロの機種は未定</li><li>玄関ホールとLDKの間の壁は、撤去した状態</li><li>寝床は案1と案6を全部の場所に入れたもの。場所ごとに混ぜることもできます</li></ul></div>
 <div><h3>寸法と見た目について</h3><ul><li>図面と現況写真から起こしたモデルです。実測の3Dスキャンではありません</li><li>間取りと窓は図面の寸法、屋根の高さなど図面から読み切れない所は推定です</li><li>家具、照明、植栽、庭の形はイメージです</li><li>工事や発注の寸法には使わず、設計図と現場の採寸で確かめてください</li></ul></div></div></div></section>
 </main>
 <script>
 {const $=i=>document.getElementById(i),E=s=>'img/'+s+'.jpg';
-const P=[['庭から','ext_s','屋根を黒いシングルに葺き替え、太陽光パネルを外し、南側いっぱいにデッキを付けます。'],['南東から','ext_se','東の玄関側まで見た外観です。窓の位置は変わりません。'],['上空から','ext_air','瓦から軽い屋根材に替わります。'],['大広間','hall_e','ふすまと障子をなくし、和室・居間・広縁・北西の部屋をひと続きの畳の間にします。奥がLDKです。'],['大広間の西','hall_w','押入と床の間が、寝床に変わります。'],['LDKの南','ldk_s','天井を外して屋根裏の木を見せます。東の窓の下は長いベンチです。'],['LDKの北','ldk_n','壁の代わりに筋交いを見せ、玄関ホールまで見通せます。'],['キッチン','kitchen','L字の配置はほぼ同じ。勝手口側に収納と冷蔵庫の場所が増えます。'],['北西の部屋','nw','床を畳にし、板の間と物入を寝床と机にします。'],['2階','up_s','2部屋の仕切りを外し、天井を上げて畳のひと部屋にします。'],['玄関','genkan','ホールの床をLDKと同じ高さに上げ、大きな靴棚を付けます。'],['洗面','wash','2人で並べる洗面台になります。']];
+const P=[['庭から','ext_s','屋根を黒いシングルに葺き替え、太陽光パネルを外し、南側いっぱいにデッキを付けます。'],['南東から','ext_se','東の玄関側まで見た外観です。窓の位置は変わりません。'],['上空から','ext_air','瓦から軽い屋根材に替わります。'],['大広間','hall_e','ふすまと障子をなくし、和室・居間・広縁・北西の部屋をひと続きの畳の間にします。奥がLDKです。'],['大広間の西','hall_w','押入と床の間が、寝床に変わります。'],['LDKの南','ldk_s','天井を外して屋根裏の木を見せます。東の窓の下は長いベンチです。'],['LDKの北','ldk_n','壁の代わりに筋交いを見せ、玄関ホールまで見通せます。'],['キッチン','kitchen','L字の配置はほぼ同じ。勝手口側に収納と冷蔵庫の場所が増えます。'],['北西の部屋','nw','床を畳にし、板の間を寝床に、物入を布団の収納にします。'],['2階','up_s','2部屋の仕切りを外し、天井を上げて畳のひと部屋にします。'],['玄関','genkan','ホールの床をLDKと同じ高さに上げ、大きな靴棚を付けます。'],['洗面','wash','2人で並べる洗面台になります。']];
 const pick=(id,L,f)=>{$(id).innerHTML=L.map((r,i)=>`<button type="button" id="${id}${i}">${r[0]}</button>`).join('');const go=i=>{[...$(id).children].forEach((b,j)=>b.setAttribute('aria-pressed',i==j));f(L[i])};[...$(id).children].forEach((b,i)=>b.onclick=()=>go(i));go(0)};
 pick('ptabs',P,r=>{$('ia').src=E(r[1]+'_a1');$('ib').src=E(r[1]+'_b');$('ia').alt='改修後の'+r[0];$('ib').alt='いまの'+r[0];$('pnote').textContent=r[2]});
 $('split').oninput=e=>$('cmp').style.setProperty('--p',e.target.value+'%');
+$('cgal').innerHTML=[['nwfuton','北西の部屋の布団の収納。戸を開けた所'],['toilet2','2階のトイレ。右が2階の部屋につながる引き戸']].map(([k,t])=>`<figure><img loading="lazy" src="${E(k+'_a1')}" width="1440" height="940" alt="${t}"><figcaption>${t}</figcaption></figure>`).join('');
+$('lgal').innerHTML=[['lobby_c1','引き戸で仕切る案。戸を閉めた所'],['lobby_a1','引き戸で仕切る案。戸を開けた所'],['lobby_o1','居間を広げる案'],['lobby_n1','引き戸で仕切る案。トイレ前の中から']].map(([k,t])=>`<figure><img loading="lazy" src="${E(k)}" width="1280" height="836" alt="${t}"><figcaption>${t}</figcaption></figure>`).join('');
 $('fgal').innerHTML=[['toilet_kid','階段下の子供用トイレ。左の折れ戸を開けた所'],['futon','広縁の奥の布団の収納。戸を開けた所']].map(([k,t])=>`<figure><img loading="lazy" src="${E(k+'_a1')}" width="1440" height="940" alt="${t}"><figcaption>${t}</figcaption></figure>`).join('');
 pick('ktabs',[['南の庭から','ext_bath','屋根は母屋の軒より低く抑え、渡り廊下の屋根でつないでいます。'],['上から','ext_bair','手前が露天風呂とデッキ、奥が屋根のかかった浴室です。'],['北西の部屋から','nwb','掃き出し窓の先が庭から渡り廊下に変わり、中庭の木が見えます。'],['南の正面から','ext_s','正面からは、浴室棟は左の奥に少しだけ見えます。']],r=>{$('ka').src=E(r[1]+'_c1');$('kb').src=E(r[1]+'_a1');$('ka').alt='浴室棟あり '+r[0];$('kb').alt='浴室棟なし '+r[0];$('knote').textContent=r[2]});
 $('ksplit').oninput=e=>$('kcmp').style.setProperty('--p',e.target.value+'%');
@@ -123,8 +143,8 @@ $('kgal').innerHTML=[['bath_in','浴室。大きな浴槽の先に、ガラス�
 pick('stabs',[['南の庭から','ext_bath','サウナ室は板張りの外壁です。屋根は渡り廊下の屋根をそのまま西へ延ばしています。'],['上から','ext_bair','デッキテラスだった所に屋根がかかります。渡り廊下と庭への階段は残ります。'],['外の浴槽','bath_open','露天風呂を水風呂に替え、わきに外気浴のいすを置いています。']],r=>{$('sa').src=E(r[1]+'_d1');$('sb').src=E(r[1]+'_c1');$('sa').alt='サウナ室 '+r[0];$('sb').alt='デッキテラス '+r[0];$('snote').textContent=r[2]});
 $('ssplit').oninput=e=>$('scmp').style.setProperty('--p',e.target.value+'%');
 $('sgal').innerHTML=[['sauna_in','サウナ室。左が2段のベンチ、右の柵の中がストーブ'],['sauna_out','上段に座った目線。戸の先がすぐ水風呂'],['sauna_gdn','庭から見たサウナ室。右が渡り廊下']].map(([k,t])=>`<figure><img loading="lazy" src="${E(k+'_d1')}" width="1280" height="836" alt="${t}"><figcaption>${t}</figcaption></figure>`).join('');
-pick('btabs',[['大広間の西','bedA'],['北西の部屋','bedB'],['2階 西','bedC'],['2階 東','bedD']],r=>{$('bfig').innerHTML=[['a1','案1 丸窓とネット'],['a6','案6 六角の巣']].map(([k,t])=>`<figure><img src="${E(r[1]+'_'+k)}" width="1440" height="940" alt="${r[0]} ${t}"><figcaption>${t}</figcaption></figure>`).join('')});
-$('gal').innerHTML=[['hall_n','廊下の上は、2階から出入りする遊具ネット。奥は階段下の白い壁です'],['up_n','2階の北側。黒板の両脇が階段ホールへの戸、左右が寝床です'],['ext_e','玄関まわり。引き戸と格子はそのまま残します']].map(([k,t])=>`<figure><img loading="lazy" src="${E(k+'_a1')}" width="1440" height="940" alt="${t}"><figcaption>${t}</figcaption></figure>`).join('')}
+pick('btabs',[['大広間の西','bedA'],['北西の部屋','bedB'],['2階 東','bedD']],r=>{$('bfig').innerHTML=[['a1','案1 丸窓とネット'],['a6','案6 六角の巣']].map(([k,t])=>`<figure><img src="${E(r[1]+'_'+k)}" width="1440" height="940" alt="${r[0]} ${t}"><figcaption>${t}</figcaption></figure>`).join('')});
+$('gal').innerHTML=[['hall_n','廊下の上は、2階から出入りする遊具ネット。奥は階段下の白い壁です'],['up_n','2階の北側。黒板の両脇が階段ホールへの戸、左の引き戸がトイレ、右が寝床です'],['ext_e','玄関まわり。引き戸と格子はそのまま残します']].map(([k,t])=>`<figure><img loading="lazy" src="${E(k+'_a1')}" width="1440" height="940" alt="${t}"><figcaption>${t}</figcaption></figure>`).join('')}
 window.COLORS={"doorwood":[0.6,0.39,0.24],"field":[0.33,0.43,0.21],"hill0":[0.23,0.33,0.2],"hill1":[0.4,0.5,0.52],"alu":[0.23,0.19,0.165],"alus":[0.75,0.76,0.77],"blackglass":[0.03,0.03,0.035],"cream":[0.8,0.76,0.68],"curtain":[0.8,0.76,0.66],"curtain2":[0.72,0.72,0.68],"eave":[0.55,0.49,0.42],"enamel":[0.95,0.95,0.94],"enamelgrey":[0.72,0.72,0.7],"fab_beige":[0.83,0.76,0.64],"fab_white":[0.94,0.93,0.9],"fab_blue":[0.27,0.4,0.53],"fab_green":[0.42,0.53,0.4],"fab_grey":[0.55,0.57,0.58],"fab_red":[0.68,0.3,0.23],"fab_yel":[0.82,0.62,0.25],"fascia":[0.2,0.155,0.13],"fusuma":[0.9,0.87,0.8],"gravel":[0.62,0.6,0.56],"herib":[0.17,0.26,0.22],"heri":[0.13,0.25,0.19],"ink":[0.12,0.12,0.12],"iron":[0.05,0.05,0.052],"lacquer":[0.13,0.075,0.055],"mirror":[0.95,0.95,0.95],"navy":[0.13,0.15,0.21],"olive":[0.62,0.54,0.33],"paper":[0.9,0.87,0.8],"rail":[0.34,0.27,0.225],"shoji":[0.95,0.93,0.87],"solar":[0.05,0.07,0.13],"steel":[0.74,0.75,0.76],"tileedge":[0.2,0.2,0.2],"tobu":[0.45,0.4,0.36],"umber":[0.36,0.24,0.17],"white0":[0.91,0.9,0.87],"bark":[0.33,0.26,0.2],"chalk":[0.88,0.89,0.88],"chalky":[0.93,0.82,0.45],"greige":[0.78,0.76,0.71],"h_blue":[0.2,0.42,0.68],"h_grn":[0.33,0.55,0.36],"h_org":[0.9,0.52,0.18],"h_red":[0.76,0.25,0.2],"h_yel":[0.92,0.72,0.25],"leaf_in":[0.25,0.42,0.2],"mat_blue":[0.3,0.45,0.6],"net":[0.88,0.88,0.85],"pot":[0.8,0.76,0.7],"rattan":[0.76,0.62,0.43],"rope":[0.85,0.76,0.58],"rug":[0.85,0.8,0.71],"soil":[0.2,0.15,0.11],"taupe":[0.6,0.55,0.49],"water":[0.55,0.75,0.78],"leaf":[0.23,0.37,0.14],"leaf2":[0.33,0.47,0.18],"grass":[0.27,0.42,0.13]};window.SIZES={"b": 3.3, "a1": 5.7, "a6": 5.2, "c1": 6.5, "c6": 6.0, "d1": 6.7, "d6": 6.3};
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.3/build/index.module.js"}}</script>

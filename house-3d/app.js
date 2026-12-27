@@ -33,29 +33,37 @@ function mat(m,lm){
   if(lm) r.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('RECIPROCAL_PI','1.0')};
   return r;
 }
-const houses={}; let cur=null, mode='ext', dirty=9, bed=1, after=true, bath=1; // bath: 0 none, 1 deck terrace, 2 sauna
+const houses={}; let cur=null, mode='ext', dirty=9, bed=1, after=true, bath=1, gen=0, part=null; // gen: 0 toilet lobby open to the hall, 1 closed off with a sliding door. bath: 0 none, 1 deck terrace, 2 sauna
 async function fetchP(u,cb){const r=await fetch(u); if(!r.ok) throw new Error(u+' '+r.status); if(!r.body) return new Blob([await r.arrayBuffer()]); const rs=r.body.getReader(),ch=[];let n=0;for(;;){const{done,value}=await rs.read();if(done)break;ch.push(value);n+=value.length;cb(n)}return new Blob(ch)}
 async function load(k){
   if(houses[k]) return houses[k];
   const got=[0,0], show=()=>{$('ld').hidden=false;$('ldt').textContent=`3Dモデルを読み込み中　${((got[0]+got[1])/1e6).toFixed(1)}MB / 約${SIZE[k]}MB`;$('ldb').style.width=Math.min(100,(got[0]+got[1])/1e4/SIZE[k])+'%'}; show();
-  const [j,l]=await Promise.all([fetchP(k+'.json',n=>{got[0]=n;show()}),fetchP(k+'_lm.jpg',n=>{got[1]=n;show()})]);
+  // n1/n6 hold the futon closet (1F) and the toilet (2F) with their own light map; the current house 'b' has neither
+  const nk=k=='b'?null:'n'+k[1];
+  const [j,l,nj,nl]=await Promise.all([fetchP(k+'.json',n=>{got[0]=n;show()}),fetchP(k+'_lm.jpg',n=>{got[1]=n;show()}),nk&&fetchP(nk+'.json',()=>{}),nk&&fetchP(nk+'_lm.jpg',()=>{})]);
   $('ldt').textContent='部屋を組み立て中'; await new Promise(r=>setTimeout(r,30));
-  const data=JSON.parse(await j.text()), url=URL.createObjectURL(l), lm=await tl.loadAsync(url); URL.revokeObjectURL(url);
-  lm.colorSpace=T.SRGBColorSpace; lm.channel=1; lm.anisotropy=4;
+  const lm=await light(l), nlm=nk&&await light(nl), base=JSON.parse(await j.text()), data=nk?base.concat(JSON.parse(await nj.text()).map(e=>({...e,add:1}))):base;
+  const g=build(data,e=>e.add?nlm:lm);
+  g.visible=false; sc.add(g); $('ld').hidden=true; return houses[k]=g;
+}
+const light=async b=>{const url=URL.createObjectURL(b), t=await tl.loadAsync(url); URL.revokeObjectURL(url); t.colorSpace=T.SRGBColorSpace; t.channel=1; t.anisotropy=4; return t};
+// the partition in front of the toilets is the same for every variant, so it is one small extra file
+async function loadPart(){ if(part)return; const[j,l]=await Promise.all([fetchP('p.json',()=>{}),fetchP('p_lm.jpg',()=>{})]), lm=await light(l), g=build(JSON.parse(await j.text()),()=>lm); g.visible=false; sc.add(g); part=g }
+function build(data,lmOf){
   const g=new T.Group(), cols=[];
   for(const e of data){
     const b=new T.BufferGeometry(), p=dec(e.p,Int16Array), P=new Float32Array(p.length); for(let i=0;i<p.length;i++)P[i]=p[i]*e.ps;
     const u=dec(e.u,Int16Array), U=new Float32Array(u.length); for(let i=0;i<u.length;i++)U[i]=u[i]*e.us;
     b.setAttribute('position',new T.BufferAttribute(P,3)); b.setAttribute('normal',new T.BufferAttribute(dec(e.n,Int8Array),3,true)); b.setAttribute('uv',new T.BufferAttribute(U,2));
     if(e.t) b.setAttribute('uv1',new T.BufferAttribute(dec(e.t,Uint16Array),2,true)); b.setIndex(new T.BufferAttribute(dec(e.i,e.w?Uint32Array:Uint16Array),1));
-    const m=new T.Mesh(b,mat(e.m,e.t?lm:null)); m.userData={l:e.l,m:e.m}; if(e.m=='glass')m.renderOrder=5; g.add(m);
+    const m=new T.Mesh(b,mat(e.m,e.t?lmOf(e):null)); m.userData={l:e.l,m:e.m}; if(e.m=='glass')m.renderOrder=5; g.add(m);
     if(!PASS.has(e.m)&&!e.m.startsWith('hill')&&!e.m.startsWith('h_')&&e.m!='field') cols.push(b);
   }
   // collision geometry
   let nv=0,ni=0; for(const b of cols){nv+=b.attributes.position.count;ni+=b.index.count}
   const P=new Float32Array(nv*3),I=new Uint32Array(ni); let a=0,c=0; for(const b of cols){P.set(b.attributes.position.array,a*3);const x=b.index.array;for(let i=0;i<x.length;i++)I[c+i]=x[i]+a;c+=x.length;a+=b.attributes.position.count}
   const cg=new T.BufferGeometry(); cg.setAttribute('position',new T.BufferAttribute(P,3)); cg.setIndex(new T.BufferAttribute(I,1)); cg.boundsTree=new MeshBVH(cg); g.userData.col=new T.Mesh(cg,new T.MeshBasicMaterial({side:T.DoubleSide})); g.userData.col.updateMatrixWorld();
-  g.visible=false; sc.add(g); $('ld').hidden=true; return houses[k]=g;
+  return g;
 }
 const SIZE=window.SIZES;
 // ---- garden
@@ -74,30 +82,30 @@ const veg=new T.Group(), vegN=new T.Group(), vegB=new T.Group(), vegT=new T.Grou
 const clip=new T.Plane(new T.Vector3(0,-1,0),99); rd.clippingPlanes=[clip];
 const VIS={ext:()=>true,f1:l=>l=='f1'||l=='site',f2:l=>!['c2','roof2'].includes(l),walk:()=>true,bath:l=>l!='rb'};
 const EXP={ext:1.15,f1:1.7,f2:1.6,walk:2.5,bath:1.45};
-const ROOMS=[['大広間',X(8.6),Y(9.7),X(2.5),Y(7.6),1],['寝床（大広間の西）',X(4.8),Y(8),X(1.5),Y(8),1],['LDK',X(9.6),Y(5.6),X(13),Y(9.4),1],['キッチン',X(11.6),Y(5.2),X(9.8),Y(1.6),1],['北西の部屋',X(3.6),Y(5.5),X(2.3),Y(1.8),1],['洗面',X(6.6),Y(3.6),X(5.7),Y(2),1],['玄関',X(14.6),Y(5),X(12),Y(4.3),0],['2階',X(2.6),Y(9.6),X(7.4),Y(6.2),2],['2階の寝床（西）',X(5),Y(8.8),X(3),Y(5.9),2],['2階の寝床（東）',X(6),Y(8.8),X(8),Y(5.9),2],['庭のデッキ',X(12.5),Y(14),X(6),Y(9),3],['渡り廊下と中庭',-.5,3.9,-1.8,7.6,3,1],['脱衣室',-2.95,8.35,-4.4,8.95,3,1],['浴室',-3.15,7.45,-5.0,5.7,4,1],['露天風呂',-3.05,4.2,-5.3,5.0,3,1],['サウナ室',-2.35,5.0,-1.5,3.95,3,2],['サウナ室の上段から',-1.5,4.68,-3.6,4.8,5,2],['子供用トイレ',X(5.05),Y(4.5),X(7),Y(4.47),1],['布団の収納',X(5.2),Y(10.4),X(2),Y(10.52),1]];
-const ORD=[0,1,2,3,4,17,5,6,18,7,8,9,10,11,12,13,14,15,16];
+const ROOMS=[['大広間',X(8.6),Y(9.7),X(2.5),Y(7.6),1],['寝床（大広間の西）',X(4.8),Y(8),X(1.5),Y(8),1],['LDK',X(9.6),Y(5.6),X(13),Y(9.4),1],['キッチン',X(11.6),Y(5.2),X(9.8),Y(1.6),1],['北西の部屋',X(3.6),Y(5.5),X(2.3),Y(1.8),1],['洗面',X(6.6),Y(3.6),X(5.7),Y(2),1],['玄関',X(14.6),Y(5),X(12),Y(4.3),0],['2階',X(2.6),Y(9.6),X(7.4),Y(6.2),2],['2階のトイレ',X(3.1),Y(8.1),X(2.55),Y(5.6),2],['2階の寝床（東）',X(6),Y(8.8),X(8),Y(5.9),2],['庭のデッキ',X(12.5),Y(14),X(6),Y(9),3],['渡り廊下と中庭',-.5,3.9,-1.8,7.6,3,1],['脱衣室',-2.95,8.35,-4.4,8.95,3,1],['浴室',-3.15,7.45,-5.0,5.7,4,1],['露天風呂',-3.05,4.2,-5.3,5.0,3,1],['サウナ室',-2.35,5.0,-1.5,3.95,3,2],['サウナ室の上段から',-1.5,4.68,-3.6,4.8,5,2],['子供用トイレ',X(5.05),Y(4.5),X(7),Y(4.47),1],['布団の収納（広縁）',X(5.2),Y(10.4),X(2),Y(10.52),1],['布団の収納（北西の部屋）',X(3.25),Y(5),X(3.42),Y(1.8),1],['トイレ前の引き戸',X(5.35),Y(8.6),X(4.75),Y(5),1],['トイレ前の中',X(4.35),Y(4.55),X(6.3),Y(4.75),1]];
+const ORD=[0,1,2,3,4,19,20,21,17,5,6,18,7,8,9,10,11,12,13,14,15,16];
 const SA={11:['渡り廊下と中庭',-.5,5.6,-1.9,7.4,3],14:['水風呂',-3.05,4.2,-5.3,5.0,3]}, RM=i=>bath==2&&SA[i]||ROOMS[i];
-const OLD=['居間6帖','和室8帖','LDK','キッチン','寝室','洗面','玄関','洋室2',null,'洋室1','庭',null,null,null,null,null,null,'階段下の物置',null];
+const OLD=['居間6帖','和室8帖','LDK','キッチン','寝室','洗面','玄関','洋室2',null,'洋室1','庭',null,null,null,null,null,null,'階段下の物置',null,null,null,null];
 let yaw=0,pitch=0; const eye=new T.Vector3(), keys={};
-const LAB={f1:[['大広間',X(5.5),Y(8.6),FL],['北西の部屋',X(2.5),Y(4.2),FL],['LDK',X(11.4),Y(8.6),FL],['キッチン',X(10.8),Y(2),FL],['玄関',X(14),Y(4.6),FL],['洗面',X(6),Y(2.2),FL],['浴室',X(8),Y(3),FL],['トイレ',X(4.5),Y(3.2),FL],['子供用トイレ',X(6.6),Y(4.6),FL+.6],['布団の収納',X(2),Y(10.6),FL]],f1b:[['和室8帖',X(4),Y(8),FL],['居間6帖',X(7.5),Y(8),FL],['広縁',X(6),Y(10.5),FL],['寝室',X(2.5),Y(4.2),FL],['LDK',X(11.4),Y(8.6),FL],['キッチン',X(10.8),Y(2),FL],['玄関',X(14),Y(4.6),FL],['洗面',X(6),Y(3),FL],['浴室',X(8),Y(3),FL],['トイレ',X(4.5),Y(3.2),FL],['物置',X(6.5),Y(4.5),FL+.6]],f2:[['2階（ひと部屋に）',X(5.5),Y(8),F2],['寝床',X(3),Y(5.5),F2+1.6],['寝床・ネットの入口',X(8),Y(5.5),F2+1.6],['階段ホール',X(5.6),Y(5),F2]],f2b:[['洋室2',X(3.4),Y(8),F2],['洋室1',X(7.5),Y(8),F2],['階段ホール',X(5.6),Y(5),F2]]};
+const LAB={f1:[['大広間',X(5.5),Y(8.6),FL],['北西の部屋',X(2.5),Y(4.2),FL],['LDK',X(11.4),Y(8.6),FL],['キッチン',X(10.8),Y(2),FL],['玄関',X(14),Y(4.6),FL],['洗面',X(6),Y(2.2),FL],['浴室',X(8),Y(3),FL],['トイレ',X(4.5),Y(3.2),FL],['子供用トイレ',X(6.6),Y(4.6),FL+.6],['布団の収納',X(2),Y(10.6),FL],['布団の収納',X(3.5),Y(1.6),FL+1.2]],f1b:[['和室8帖',X(4),Y(8),FL],['居間6帖',X(7.5),Y(8),FL],['広縁',X(6),Y(10.5),FL],['寝室',X(2.5),Y(4.2),FL],['LDK',X(11.4),Y(8.6),FL],['キッチン',X(10.8),Y(2),FL],['玄関',X(14),Y(4.6),FL],['洗面',X(6),Y(3),FL],['浴室',X(8),Y(3),FL],['トイレ',X(4.5),Y(3.2),FL],['物置',X(6.5),Y(4.5),FL+.6]],f2:[['2階（ひと部屋に）',X(5.5),Y(8),F2],['トイレ',X(3),Y(5.5),F2+1],['寝床・ネットの入口',X(8),Y(5.5),F2+1.6],['階段ホール',X(5.6),Y(5),F2]],f2b:[['洋室2',X(3.4),Y(8),F2],['洋室1',X(7.5),Y(8),F2],['階段ホール',X(5.6),Y(5),F2]]};
 LAB.bath=[['浴室',-4.6,7.7,1.2],['浴槽',-4.55,6.25,.9],['露天風呂',-4.55,4.95,.9],['脱衣室',-3.2,8.7,1.2],['中庭',-1.86,6.0,.4],['渡り廊下',-.5,7.6,.5],['デッキテラス',-1.4,4.5,.5],['物置と給湯器',-5.9,6.4,1.6]];
 LAB.sauna=LAB.bath.map(r=>r[0]=='露天風呂'?['水風呂',...r.slice(1)]:r[0]=='デッキテラス'?['サウナ室',-1.75,3.9,.7]:r).concat([['外気浴のいす',-5.0,3.98,.9]]);
 let labs=[];
-function labels(){const k=mode=='f1'||mode=='f2'?mode+(after?'':'b'):mode=='bath'?(bath==2?'sauna':mode):null; $('labs').replaceChildren(); labs=(mode=='f1'&&after&&bath?[...LAB.f1,...(bath==2?[LAB.sauna[0],LAB.sauna[2],LAB.sauna[3],LAB.sauna[6]]:[LAB.bath[0],LAB.bath[2],LAB.bath[3],LAB.bath[4]])]:LAB[k]||[]).map(([t,x,y,z])=>{const s=document.createElement('span');s.textContent=t;$('labs').append(s);return[s,V(x,y,z+.3)]})}
-function apply(){ [...$('rooms').children].forEach((b,i)=>{b.textContent=after?RM(i)[0]:OLD[i];b.hidden=(!after&&!OLD[i])||(ROOMS[i][6]&&!(after&&bath>=ROOMS[i][6]))}); if(!cur)return; for(const k in houses)houses[k].visible=houses[k]==cur; for(const m of cur.children)m.visible=VIS[mode](m.userData.l); veg.visible=mode=='ext'||mode=='walk'; vegN.visible=veg.visible&&!(after&&bath); vegT.visible=bath==1; vegS.visible=bath==2; vegB.visible=(veg.visible||mode=='bath')&&after&&bath>0; $('bathsw').hidden=!after; document.querySelector('[data-mode=bath]').hidden=!(after&&bath); rd.toneMappingExposure=EXP[mode]*(after||mode=='ext'?1:1.15); const cut=mode=='ext'?+$('cut').value:99; clip.constant=cut>=7.9?99:cut; $('cutw').hidden=mode!='ext'; $('rooms').hidden=$('pad').hidden=mode!='walk'; $('bedsw').hidden=!after; oc.enabled=mode!='walk'; if(clip.constant<99)rd.toneMappingExposure=1.5;
-  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',b.dataset.mode==mode); for(const b of document.querySelectorAll('[data-st]'))b.setAttribute('aria-pressed',(b.dataset.st=='b')!=after); for(const b of document.querySelectorAll('[data-bed]'))b.setAttribute('aria-pressed',b.dataset.bed==bed); for(const b of document.querySelectorAll('[data-bath]'))b.setAttribute('aria-pressed',+b.dataset.bath==bath);
+function labels(){const k=mode=='f1'||mode=='f2'?mode+(after?'':'b'):mode=='bath'?(bath==2?'sauna':mode):null; $('labs').replaceChildren(); labs=(mode=='f1'&&after&&bath?[...LAB.f1,...(bath==2?[LAB.sauna[0],LAB.sauna[2],LAB.sauna[3],LAB.sauna[6]]:[LAB.bath[0],LAB.bath[2],LAB.bath[3],LAB.bath[4]])]:[...(LAB[k]||[]),...(mode=='f1'&&after&&gen?[['トイレ前',X(4.9),Y(4.55),FL]]:[])]).map(([t,x,y,z])=>{const s=document.createElement('span');s.textContent=t;$('labs').append(s);return[s,V(x,y,z+.3)]})}
+function apply(){ [...$('rooms').children].forEach((b,i)=>{b.textContent=after?RM(i)[0]:OLD[i];b.hidden=(!after&&!OLD[i])||(ROOMS[i][6]&&!(after&&bath>=ROOMS[i][6]))||(i>19&&!gen)}); if(!cur)return; for(const k in houses)houses[k].visible=houses[k]==cur; if(part)part.visible=after&&!!gen&&mode!='f2'; for(const m of cur.children)m.visible=VIS[mode](m.userData.l); veg.visible=mode=='ext'||mode=='walk'; vegN.visible=veg.visible&&!(after&&bath); vegT.visible=bath==1; vegS.visible=bath==2; vegB.visible=(veg.visible||mode=='bath')&&after&&bath>0; $('bathsw').hidden=$('gensw').hidden=!after; document.querySelector('[data-mode=bath]').hidden=!(after&&bath); rd.toneMappingExposure=EXP[mode]*(after||mode=='ext'?1:1.15); const cut=mode=='ext'?+$('cut').value:99; clip.constant=cut>=7.9?99:cut; $('cutw').hidden=mode!='ext'; $('rooms').hidden=$('pad').hidden=mode!='walk'; $('bedsw').hidden=!after; oc.enabled=mode!='walk'; if(clip.constant<99)rd.toneMappingExposure=1.5;
+  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',b.dataset.mode==mode); for(const b of document.querySelectorAll('[data-st]'))b.setAttribute('aria-pressed',(b.dataset.st=='b')!=after); for(const b of document.querySelectorAll('[data-bed]'))b.setAttribute('aria-pressed',b.dataset.bed==bed); for(const b of document.querySelectorAll('[data-bath]'))b.setAttribute('aria-pressed',+b.dataset.bath==bath); for(const b of document.querySelectorAll('[data-gen]'))b.setAttribute('aria-pressed',+b.dataset.gen==gen);
   $('hint').textContent=mode=='walk'?'ドラッグで見回す。矢印キー・WASD、または右下のボタンで歩く。閉じた戸の先や2階へは、部屋名のボタンで移動。':mode=='ext'?'ドラッグで回す、ホイールや2本指で拡大。':'ドラッグで回す。屋根と天井を外した状態です。'; labels(); dirty=30; }
 function go(m){ mode=m; const w=innerWidth<700?1.35:1; if(m!='walk'){cam.fov=42; cam.updateProjectionMatrix(); const[p,t]={ext:after&&bath?[V(-8.5*w,-12.5*w,10*w),V(1.2,4,1.6)]:[V(20*w,-15*w,9.5*w),V(6.3,3.8,2.6)],f1:[V(8.5,-6.5*w,14.5*w),V(6.3,4.2,.6)],f2:[V(8,-5*w,14.5*w),V(5.3,3.3,4)],bath:[V(-5.6-1.2*(w-1),-4.2*w,8.6*w),V(-2.9,5.9,.8)]}[m]; cam.position.copy(p); oc.target.copy(t); oc.update()} else room(0); apply() }
-function room(i){const[n,x,y,tx,ty,f]=RM(i); const z=f==2?F2+.04:f==3?.55:f==5?.72:f==4?.5:f==0?.135:FL; eye.copy(V(x,y,z+1.5)); const d=V(tx,ty,0).sub(V(x,y,0)); yaw=Math.atan2(-d.x,-d.z); pitch={15:-.24,17:-.42}[i]??-.04; cam.fov=innerWidth<700?78:70; cam.updateProjectionMatrix(); [...$('rooms').children].forEach((b,j)=>b.setAttribute('aria-pressed',i==j)); {const R=$('rooms'),b=R.children[i];R.scrollTo({left:b.offsetLeft-R.offsetLeft-R.clientWidth/2+b.offsetWidth/2})} dirty=20}
+function room(i){const[n,x,y,tx,ty,f]=RM(i); const z=f==2?F2+.04:f==3?.55:f==5?.72:f==4?.5:f==0?.135:FL; eye.copy(V(x,y,z+1.5)); const d=V(tx,ty,0).sub(V(x,y,0)); yaw=Math.atan2(-d.x,-d.z); pitch={8:-.28,15:-.24,17:-.42,19:-.12}[i]??-.04; cam.fov=innerWidth<700?78:70; cam.updateProjectionMatrix(); [...$('rooms').children].forEach((b,j)=>b.setAttribute('aria-pressed',i==j)); {const R=$('rooms'),b=R.children[i];R.scrollTo({left:b.offsetLeft-R.offsetLeft-R.clientWidth/2+b.offsetWidth/2})} dirty=20}
 const key=()=>after?'acd'[bath]+bed:'b';
 const leave=()=>{if(mode=='bath'&&!(after&&bath))go('ext');else if(mode=='walk'&&!(after&&bath)){const i=[...$('rooms').children].findIndex(b=>b.getAttribute('aria-pressed')=='true');if(ROOMS[i]?.[6]||eye.x<-.1)room(0)}else if(mode=='walk'&&eye.x<-1&&eye.x>-2.75&&-eye.z<5.5)room(bath==2?15:11);else if(mode=='walk'&&bath==1&&/サウナ/.test(ROOMS[[...$('rooms').children].findIndex(b=>b.getAttribute('aria-pressed')=='true')]?.[0]))room(14)};
-async function set(){const k=key(); leave(); apply(); try{const g=await load(k); if(k!=key())return; cur=g; apply()}catch(e){console.error(e);$('ld').hidden=false;$('ldt').textContent='読み込めませんでした。ページを開き直してください。下の画像はそのまま見られます。'}}
+async function set(){const k=key(); leave(); apply(); try{const[g]=await Promise.all([load(k),after&&gen&&loadPart()]); if(k!=key())return; cur=g; apply()}catch(e){console.error(e);$('ld').hidden=false;$('ldt').textContent='読み込めませんでした。ページを開き直してください。下の画像はそのまま見られます。'}}
 $('rooms').innerHTML=ROOMS.map((r,i)=>`<button type="button" id="room${i}">${r[0]}</button>`).join(''); [...$('rooms').children].forEach((b,i)=>{b.style.order=ORD.indexOf(i);b.onclick=()=>room(i)});
-document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>go(b.dataset.mode)); document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{after=b.dataset.st!='b';set()}); document.querySelectorAll('[data-bed]').forEach(b=>b.onclick=()=>{bed=+b.dataset.bed;set()}); document.querySelectorAll('[data-bath]').forEach(b=>b.onclick=()=>{bath=+b.dataset.bath;set()});
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>go(b.dataset.mode)); document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{after=b.dataset.st!='b';set()}); document.querySelectorAll('[data-bed]').forEach(b=>b.onclick=()=>{bed=+b.dataset.bed;set()}); document.querySelectorAll('[data-bath]').forEach(b=>b.onclick=()=>{bath=+b.dataset.bath;set()}); document.querySelectorAll('[data-gen]').forEach(b=>b.onclick=()=>{gen=+b.dataset.gen;set()});
 $('cut').oninput=apply; oc.addEventListener('change',()=>dirty=2);
 // ---- walking
 const rc=new T.Raycaster(); rc.firstHitOnly=true; const dn=new T.Vector3(0,-1,0), dv=new T.Vector3(), o2=new T.Vector3();
-function hit(o,d,far){rc.set(o,d);rc.far=far;const h=rc.intersectObject(cur.userData.col,false);return h.length?h[0].distance:null}
+function hit(o,d,far){rc.set(o,d);rc.far=far;const h=rc.intersectObject(cur.userData.col,false),q=part?.visible?rc.intersectObject(part.userData.col,false):[],d2=Math.min(h[0]?.distance??1/0,q[0]?.distance??1/0);return d2<1/0?d2:null}
 function step(dt){const f=(keys.f?1:0)-(keys.b?1:0),s=(keys.r?1:0)-(keys.l?1:0); if(!f&&!s||!cur)return; dv.set(-Math.sin(yaw)*f+Math.cos(yaw)*s,0,-Math.cos(yaw)*f-Math.sin(yaw)*s).normalize(); const L=1.9*dt;
   for(const ax of[dv.clone(),new T.Vector3(dv.x,0,0),new T.Vector3(0,0,dv.z)]){ if(ax.lengthSq()<.02)continue; const a=ax.clone().normalize(); let ok=true; for(const h of[.35,1.0]){o2.copy(eye);o2.y-=h; if(hit(o2,a,.26)!==null){ok=false;break}} if(!ok)continue; const n=eye.clone().addScaledVector(ax,L), g=hit(n,dn,4); if(g===null)continue; const up=1.5-g; let sit=false; if(up>.45){const g0=hit(eye,dn,4); sit=g0!==null&&1.5-g0>.45; if(!sit)continue} eye.copy(n); if(!sit)eye.y+=T.MathUtils.clamp(up,-3*dt,3*dt); break } dirty=2 }
 const KM={ArrowUp:'f',KeyW:'f',ArrowDown:'b',KeyS:'b',KeyA:'l',KeyD:'r',ArrowLeft:'tl',ArrowRight:'tr'};
@@ -111,4 +119,4 @@ function frame(t){ requestAnimationFrame(frame); const dt=Math.min(.05,(t-last)/
   if(mode=='walk'){ if(keys.tl)yaw+=1.6*dt; if(keys.tr)yaw-=1.6*dt; if(keys.tl||keys.tr)dirty=2; step(dt); cam.position.copy(eye); cam.rotation.set(pitch,yaw,0,'YXZ') } else oc.update();
   if(dirty<=0)return; dirty--; rd.render(sc,cam); const w=cv.clientWidth,h=cv.clientHeight; for(const[s,p]of labs){pv.copy(p).project(cam);s.style.transform=`translate(-50%,-50%) translate(${(pv.x+1)/2*w}px,${(1-pv.y)/2*h}px)`} }
 go('ext'); set(); requestAnimationFrame(frame);
-window.__v={go,room,set,get cam(){return cam},eye,key(k,v){keys[k]=v;dirty=2},st(a,b,c=bath){after=a;bed=b;bath=+c;return set()},rot(y,p){yaw=y;pitch=p;dirty=5}};
+window.__v={go,room,set,get cam(){return cam},eye,key(k,v){keys[k]=v;dirty=2},st(a,b,c=bath,g=gen){after=a;bed=b;bath=+c;gen=g;return set()},rot(y,p){yaw=y;pitch=p;dirty=5}};
