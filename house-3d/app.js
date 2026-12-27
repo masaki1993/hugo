@@ -1,6 +1,8 @@
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {MeshBVH,acceleratedRaycast} from 'three-mesh-bvh';
+import {patch,skyMaterial} from './life-light.js';
+import {Life} from './life.js';
 T.Mesh.prototype.raycast=acceleratedRaycast;
 const $=i=>document.getElementById(i), X=n=>(n-1)*.91, Y=n=>(11-n)*.91, FL=.57, F2=3.93, V=(x,y,z)=>new T.Vector3(x,z,-y);
 // texture name, metres are already divided into the UVs
@@ -12,13 +14,14 @@ rd.setPixelRatio(Math.min(devicePixelRatio,2)); rd.toneMapping=T.AgXToneMapping;
 const sc=new T.Scene(), cam=new T.PerspectiveCamera(50,1,.05,900), oc=new OrbitControls(cam,cv);
 oc.enableDamping=true; oc.dampingFactor=.08; oc.maxPolarAngle=1.52; oc.minDistance=3; oc.maxDistance=70; oc.zoomSpeed=.8;
 // sky dome + environment for metal and glass
-const sky=new T.Mesh(new T.SphereGeometry(600,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{},vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 p;void main(){float h=max(normalize(p).y,0.);vec3 c=mix(vec3(.80,.88,.93),vec3(.30,.52,.78),pow(h,.55));gl_FragColor=vec4(c,1.);}'})); sc.add(sky);
+const sky=new T.Mesh(new T.SphereGeometry(600,32,16),skyMaterial()); sc.add(sky);
 {const es=new T.Scene(); es.add(new T.Mesh(sky.geometry,sky.material)); const g=new T.Mesh(new T.CircleGeometry(500,24),new T.MeshBasicMaterial({color:0x8a8264})); g.rotation.x=-Math.PI/2; g.position.y=-2; es.add(g); sc.environment=new T.PMREMGenerator(rd).fromScene(es,.02,.1,2000).texture;}
 sc.add(new T.HemisphereLight(0xffffff,0x9a8f78,1.2));
 const tl=new T.TextureLoader(), tcache={};
 function tex(n){ if(!tcache[n]){const t=tl.load('tex/'+n+'.jpg',()=>dirty=9); t.wrapS=t.wrapT=T.RepeatWrapping; t.colorSpace=T.SRGBColorSpace; t.anisotropy=8; tcache[n]=t;} return tcache[n]; }
 const dec=(s,A)=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new A(u.buffer)};
-function mat(m,lm){
+const mat=(m,lm)=>patch(mat0(m,lm),m=='glow'||m=='paperlamp'?'glow':'');
+function mat0(m,lm){
   const c=new T.Color(COL[m]?`rgb(${COL[m].map(v=>Math.round(v*255)).join()})`:0xffffff);
   if(m=='glass'||m=='glassd') return new T.MeshStandardMaterial({color:0xcfe0e0,transparent:true,opacity:.13,roughness:.02,metalness:.2,depthWrite:false,side:T.DoubleSide,envMapIntensity:1.6});
   if(m=='spring') return new T.MeshStandardMaterial({color:0x5f9a98,transparent:true,opacity:.34,roughness:.04,metalness:.1,side:T.DoubleSide,envMapIntensity:1.3});
@@ -37,7 +40,7 @@ const houses={}; let cur=null, mode='ext', dirty=9, bed=1, after=true, bath=1, g
 async function fetchP(u,cb){const r=await fetch(u); if(!r.ok) throw new Error(u+' '+r.status); if(!r.body) return new Blob([await r.arrayBuffer()]); const rs=r.body.getReader(),ch=[];let n=0;for(;;){const{done,value}=await rs.read();if(done)break;ch.push(value);n+=value.length;cb(n)}return new Blob(ch)}
 async function load(k){
   if(houses[k]) return houses[k];
-  const got=[0,0], show=()=>{$('ld').hidden=false;$('ldt').textContent=`3Dモデルを読み込み中　${((got[0]+got[1])/1e6).toFixed(1)}MB / 約${SIZE[k]}MB`;$('ldb').style.width=Math.min(100,(got[0]+got[1])/1e4/SIZE[k])+'%'}; show();
+  const got=[0,0], show=()=>{if(k!=key())return; $('ld').hidden=false;$('ldt').textContent=`3Dモデルを読み込み中　${((got[0]+got[1])/1e6).toFixed(1)}MB / 約${SIZE[k]}MB`;$('ldb').style.width=Math.min(100,(got[0]+got[1])/1e4/SIZE[k])+'%'}; show();
   // n1/n6 hold the futon closet (1F) and the toilet (2F) with their own light map; the current house 'b' has neither
   const nk=k=='b'?null:'n'+k[1];
   const [j,l,nj,nl]=await Promise.all([fetchP(k+'.json',n=>{got[0]=n;show()}),fetchP(k+'_lm.jpg',n=>{got[1]=n;show()}),nk&&fetchP(nk+'.json',()=>{}),nk&&fetchP(nk+'_lm.jpg',()=>{})]);
@@ -70,7 +73,7 @@ const SIZE=window.SIZES;
 const veg=new T.Group(), vegN=new T.Group(), vegB=new T.Group(), vegT=new T.Group(), vegS=new T.Group(); vegB.add(vegT,vegS); sc.add(veg,vegN,vegB); // N: without the bath house, B: with it
 { let s=7; const R=()=>(s=(s*16807)%2147483647)/2147483647, G=()=>{let a=0;for(let i=0;i<6;i++)a+=R();return(a-3)/.72*.5}, sun=new T.Vector3(.4,.75,.45).normalize();
   const leaves=(n,put,sz)=>{const P=[],C=[],a=new T.Color(0x3f6129),b=new T.Color(0x86aa4c),q=new T.Color(),d=new T.Vector3(),e=new T.Vector3(),o=new T.Vector3(),nn=new T.Vector3();for(let i=0;i<n;i++){put(o,nn);d.set(R()-.5,R()-.5,R()-.5).normalize();e.set(R()-.5,R()-.5,R()-.5).cross(d).normalize();const z=sz*(.7+R()*.6),l=T.MathUtils.clamp(nn.dot(sun)*.5+.42+R()*.18,0,1);q.copy(a).lerp(b,l).multiplyScalar(.35+.75*l);const v=[o.clone().addScaledVector(d,-z),o.clone().addScaledVector(e,z*.45),o.clone().addScaledVector(d,z),o.clone().addScaledVector(e,-z*.45)];for(const k of[0,1,2,0,2,3]){P.push(v[k].x,v[k].y,v[k].z);C.push(q.r,q.g,q.b)}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('color',new T.Float32BufferAttribute(C,3));return g};
-  const lm=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}), bark=new T.MeshBasicMaterial({color:0x4a3b30}), cl=[...Array(9)].map((_,i)=>new T.Vector3(Math.cos(i*2.4)*(.5+R()*.9),2.5+i*.3,Math.sin(i*2.4)*(.5+R()*.9)));
+  const lm=patch(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})), bark=patch(new T.MeshBasicMaterial({color:0x4a3b30})), cl=[...Array(9)].map((_,i)=>new T.Vector3(Math.cos(i*2.4)*(.5+R()*.9),2.5+i*.3,Math.sin(i*2.4)*(.5+R()*.9)));
   const tg=leaves(3600,(o,n)=>{const c=cl[R()*9|0];n.set(G(),G(),G()).normalize();o.copy(c).addScaledVector(n,.55+R()*.35);n.add(o.clone().sub(new T.Vector3(0,3.4,0)).normalize()).normalize()},.105), sg=leaves(1100,(o,n)=>{n.set(G(),Math.abs(G()),G()).normalize();o.copy(n).multiplyScalar(.8+R()*.25)},.13);
   const inst=(g,m,L,G0)=>{const k=new T.InstancedMesh(g,m,L.length),M=new T.Matrix4(),Q=new T.Quaternion(),up=new T.Vector3(0,1,0);L.forEach(([x,y,a,b],i)=>{Q.setFromAxisAngle(up,i*1.7);M.compose(V(x,y,0),Q,new T.Vector3(a,b??a,a));k.setMatrixAt(i,M)});k.frustumCulled=false;(G0||veg).add(k)};
   const TR=[[24.8,-4,1.25],[3.2,-11.5,1.35],[-2.5,-10.8,1.1],[16.5,14.5,1.4],[4,15.5,1.5],[-4,15.5,1.4],[10.5,16.5,1.6],[26,-12,1.7],[-12,-9,1.7],[27,2,1.6],[26,10,1.8],[-13,3,1.6],[-7,-15,1.7]];
@@ -92,14 +95,15 @@ LAB.bath=[['浴室',-4.6,7.7,1.2],['浴槽',-4.55,6.25,.9],['露天風呂',-4.55
 LAB.sauna=LAB.bath.map(r=>r[0]=='露天風呂'?['水風呂',...r.slice(1)]:r[0]=='デッキテラス'?['サウナ室',-1.75,3.9,.7]:r).concat([['外気浴のいす',-5.0,3.98,.9]]);
 let labs=[];
 function labels(){const k=mode=='f1'||mode=='f2'?mode+(after?'':'b'):mode=='bath'?(bath==2?'sauna':mode):null; $('labs').replaceChildren(); labs=(mode=='f1'&&after&&bath?[...LAB.f1,...(bath==2?[LAB.sauna[0],LAB.sauna[2],LAB.sauna[3],LAB.sauna[6]]:[LAB.bath[0],LAB.bath[2],LAB.bath[3],LAB.bath[4]])]:[...(LAB[k]||[]),...(mode=='f1'&&after&&gen?[['トイレ前',X(4.9),Y(4.55),FL]]:[])]).map(([t,x,y,z])=>{const s=document.createElement('span');s.textContent=t;$('labs').append(s);return[s,V(x,y,z+.3)]})}
-function apply(){ [...$('rooms').children].forEach((b,i)=>{b.textContent=after?RM(i)[0]:OLD[i];b.hidden=(!after&&!OLD[i])||(ROOMS[i][6]&&!(after&&bath>=ROOMS[i][6]))||(i>19&&!gen)}); if(!cur)return; for(const k in houses)houses[k].visible=houses[k]==cur; if(part)part.visible=after&&!!gen&&mode!='f2'; for(const m of cur.children)m.visible=VIS[mode](m.userData.l); veg.visible=mode=='ext'||mode=='walk'; vegN.visible=veg.visible&&!(after&&bath); vegT.visible=bath==1; vegS.visible=bath==2; vegB.visible=(veg.visible||mode=='bath')&&after&&bath>0; $('bathsw').hidden=$('gensw').hidden=!after; document.querySelector('[data-mode=bath]').hidden=!(after&&bath); rd.toneMappingExposure=EXP[mode]*(after||mode=='ext'?1:1.15); const cut=mode=='ext'?+$('cut').value:99; clip.constant=cut>=7.9?99:cut; $('cutw').hidden=mode!='ext'; $('rooms').hidden=$('pad').hidden=mode!='walk'; $('bedsw').hidden=!after; oc.enabled=mode!='walk'; if(clip.constant<99)rd.toneMappingExposure=1.5;
+function apply(){ $('lifesw').querySelector('[data-life="1"]').disabled=false; [...$('rooms').children].forEach((b,i)=>{b.textContent=after?RM(i)[0]:OLD[i];b.hidden=(!after&&!OLD[i])||(ROOMS[i][6]&&!(after&&bath>=ROOMS[i][6]))||(i>19&&!gen)}); if(!cur)return; for(const k in houses)houses[k].visible=houses[k]==cur; if(part)part.visible=after&&!!gen&&mode!='f2'; for(const m of cur.children)m.visible=VIS[mode](m.userData.l); veg.visible=mode=='ext'||mode=='walk'; vegN.visible=veg.visible&&!(after&&bath); vegT.visible=bath==1; vegS.visible=bath==2; vegB.visible=(veg.visible||mode=='bath')&&after&&bath>0; $('bathsw').hidden=$('gensw').hidden=!after; document.querySelector('[data-mode=bath]').hidden=!(after&&bath); rd.toneMappingExposure=EXP[mode]*(after||mode=='ext'?1:1.15); const cut=mode=='ext'?+$('cut').value:99; clip.constant=cut>=7.9?99:cut; $('cutw').hidden=mode!='ext'; $('rooms').hidden=$('pad').hidden=mode!='walk'; $('bedsw').hidden=!after; oc.enabled=mode!='walk'; if(clip.constant<99)rd.toneMappingExposure=1.5;
   for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',b.dataset.mode==mode); for(const b of document.querySelectorAll('[data-st]'))b.setAttribute('aria-pressed',(b.dataset.st=='b')!=after); for(const b of document.querySelectorAll('[data-bed]'))b.setAttribute('aria-pressed',b.dataset.bed==bed); for(const b of document.querySelectorAll('[data-bath]'))b.setAttribute('aria-pressed',+b.dataset.bath==bath); for(const b of document.querySelectorAll('[data-gen]'))b.setAttribute('aria-pressed',+b.dataset.gen==gen);
-  $('hint').textContent=mode=='walk'?'ドラッグで見回す。矢印キー・WASD、または右下のボタンで歩く。閉じた戸の先や2階へは、部屋名のボタンで移動。':mode=='ext'?'ドラッグで回す、ホイールや2本指で拡大。':'ドラッグで回す。屋根と天井を外した状態です。'; labels(); dirty=30; }
+  $('hint').textContent=mode=='walk'?'ドラッグで見回す。矢印キー・WASD、または右下のボタンで歩く。閉じた戸の先や2階へは、部屋名のボタンで移動。':mode=='ext'?'ドラッグで回す、ホイールや2本指で拡大。':'ドラッグで回す。屋根と天井を外した状態です。'; if(life.on){$('labs').replaceChildren();labs=[];if(mode!='walk')$('hint').textContent='人をタップすると、名前としていることが出て、カメラが追いかけます。ドラッグで回す、2本指で拡大。'} else labels(); if(life.floors)for(const f of life.floors)f.visible=false; life.press(); dirty=30; }
 function go(m){ mode=m; const w=innerWidth<700?1.35:1; if(m!='walk'){cam.fov=42; cam.updateProjectionMatrix(); const[p,t]={ext:after&&bath?[V(-8.5*w,-12.5*w,10*w),V(1.2,4,1.6)]:[V(20*w,-15*w,9.5*w),V(6.3,3.8,2.6)],f1:[V(8.5,-6.5*w,14.5*w),V(6.3,4.2,.6)],f2:[V(8,-5*w,14.5*w),V(5.3,3.3,4)],bath:[V(-5.6-1.2*(w-1),-4.2*w,8.6*w),V(-2.9,5.9,.8)]}[m]; cam.position.copy(p); oc.target.copy(t); oc.update()} else room(0); apply() }
 function room(i){const[n,x,y,tx,ty,f]=RM(i); const z=f==2?F2+.04:f==3?.55:f==5?.72:f==4?.5:f==0?.135:FL; eye.copy(V(x,y,z+1.5)); const d=V(tx,ty,0).sub(V(x,y,0)); yaw=Math.atan2(-d.x,-d.z); pitch={8:-.28,15:-.24,17:-.42,19:-.12}[i]??-.04; cam.fov=innerWidth<700?78:70; cam.updateProjectionMatrix(); [...$('rooms').children].forEach((b,j)=>b.setAttribute('aria-pressed',i==j)); {const R=$('rooms'),b=R.children[i];R.scrollTo({left:b.offsetLeft-R.offsetLeft-R.clientWidth/2+b.offsetWidth/2})} dirty=20}
 const key=()=>after?'acd'[bath]+bed:'b';
 const leave=()=>{if(mode=='bath'&&!(after&&bath))go('ext');else if(mode=='walk'&&!(after&&bath)){const i=[...$('rooms').children].findIndex(b=>b.getAttribute('aria-pressed')=='true');if(ROOMS[i]?.[6]||eye.x<-.1)room(0)}else if(mode=='walk'&&eye.x<-1&&eye.x>-2.75&&-eye.z<5.5)room(bath==2?15:11);else if(mode=='walk'&&bath==1&&/サウナ/.test(ROOMS[[...$('rooms').children].findIndex(b=>b.getAttribute('aria-pressed')=='true')]?.[0]))room(14)};
-async function set(){const k=key(); leave(); apply(); try{const[g]=await Promise.all([load(k),after&&gen&&loadPart()]); if(k!=key())return; cur=g; apply()}catch(e){console.error(e);$('ld').hidden=false;$('ldt').textContent='読み込めませんでした。ページを開き直してください。下の画像はそのまま見られます。'}}
+let good=null; // last variant that loaded
+async function set(){const k=key(); leave(); apply(); try{const[g]=await Promise.all([load(k),after&&gen&&loadPart()]); if(k!=key())return; cur=g; good=[after,bed,bath,gen]; apply(); if(life.on)after?life.house():life.set(false)}catch(e){console.error(e); if(k!=key())return; if(life.on&&good){[after,bed,bath,gen]=good;$('ld').hidden=true;apply();life.error('読み込みエラー。みんな困っています');return}$('ld').hidden=false;$('ldt').textContent='読み込めませんでした。ページを開き直してください。下の画像はそのまま見られます。'}}
 $('rooms').innerHTML=ROOMS.map((r,i)=>`<button type="button" id="room${i}">${r[0]}</button>`).join(''); [...$('rooms').children].forEach((b,i)=>{b.style.order=ORD.indexOf(i);b.onclick=()=>room(i)});
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>go(b.dataset.mode)); document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{after=b.dataset.st!='b';set()}); document.querySelectorAll('[data-bed]').forEach(b=>b.onclick=()=>{bed=+b.dataset.bed;set()}); document.querySelectorAll('[data-bath]').forEach(b=>b.onclick=()=>{bath=+b.dataset.bath;set()}); document.querySelectorAll('[data-gen]').forEach(b=>b.onclick=()=>{gen=+b.dataset.gen;set()});
 $('cut').oninput=apply; oc.addEventListener('change',()=>dirty=2);
@@ -114,9 +118,13 @@ document.querySelectorAll('#pad button').forEach(b=>{const k=b.dataset.k,on=e=>{
 let drag=null; cv.addEventListener('pointerdown',e=>{if(mode=='walk'){drag=[e.clientX,e.clientY];try{cv.setPointerCapture(e.pointerId)}catch{}}}); cv.addEventListener('pointermove',e=>{if(!drag)return;const k=cam.fov/innerHeight*.022; yaw+=(e.clientX-drag[0])*k;pitch=T.MathUtils.clamp(pitch+(e.clientY-drag[1])*k,-1.3,1.3);drag=[e.clientX,e.clientY];dirty=2}); for(const t of['pointerup','pointercancel'])cv.addEventListener(t,()=>drag=null);
 let inView=true; new IntersectionObserver(e=>{inView=e[0].isIntersecting;dirty=2}).observe(cv);
 const size=()=>{const r=cv.parentElement.getBoundingClientRect(); rd.setSize(r.width,r.height,false); cam.aspect=r.width/r.height; cam.updateProjectionMatrix(); dirty=5}; const sizeWatch=new ResizeObserver(size); sizeWatch.observe(cv.parentElement); size();
-const pv=new T.Vector3(); let last=performance.now();
+const pv=new T.Vector3(); let last=performance.now(), lastReal=last;
 function frame(t){ requestAnimationFrame(frame); const dt=Math.min(.05,(t-last)/1000); last=t; if(!inView)return;
   if(mode=='walk'){ if(keys.tl)yaw+=1.6*dt; if(keys.tr)yaw-=1.6*dt; if(keys.tl||keys.tr)dirty=2; step(dt); cam.position.copy(eye); cam.rotation.set(pitch,yaw,0,'YXZ') } else oc.update();
+  if(life.on&&(lifeT+=Math.min(9,(t-lastReal)/1000))>.03){life.update(lifeT);lifeT=0;dirty=Math.max(dirty,1)} lastReal=t;
   if(dirty<=0)return; dirty--; rd.render(sc,cam); const w=cv.clientWidth,h=cv.clientHeight; for(const[s,p]of labs){pv.copy(p).project(cam);s.style.transform=`translate(-50%,-50%) translate(${(pv.x+1)/2*w}px,${(1-pv.y)/2*h}px)`} }
+// ---- people living in the house
+const life=new Life({sc,cam,oc,rd,cv,V,eye,go,get:()=>({cur,part:after&&gen?part:null}),key:()=>key()+gen,mode:()=>mode,redraw:()=>dirty=30}); let lifeT=0;
+document.querySelectorAll('[data-life]').forEach(b=>b.onclick=async()=>{const on=b.dataset.life=='1'; if(on==life.on)return; if(on&&!after){after=true;await set()} if(on&&mode=='ext')life.cam(0); const p=life.set(on); apply(); await p});
 go('ext'); set(); requestAnimationFrame(frame);
-window.__v={go,room,set,get cam(){return cam},eye,key(k,v){keys[k]=v;dirty=2},st(a,b,c=bath,g=gen){after=a;bed=b;bath=+c;gen=g;return set()},rot(y,p){yaw=y;pitch=p;dirty=5}};
+window.__v={life,go,room,set,get cam(){return cam},eye,key(k,v){keys[k]=v;dirty=2},st(a,b,c=bath,g=gen){after=a;bed=b;bath=+c;gen=g;return set()},rot(y,p){yaw=y;pitch=p;dirty=5}};
