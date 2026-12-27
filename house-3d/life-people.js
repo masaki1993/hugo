@@ -1,4 +1,4 @@
-// The 25 people: shapes, faces, joints and poses. Everything is drawn with a handful of instanced meshes.
+// The 36 people: shapes, faces, joints and poses. Everything is drawn with a handful of instanced meshes.
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -67,7 +67,7 @@ Object.assign(GEO,{
 });
 
 export class Stage{ // batches every part drawn this frame
-  constructor(scene){
+  constructor(scene,N){ // N: how many people
     this.g=new T.Group();scene.add(this.g);this.p={};const plain=weave(),stripe=weave(true);stripe.repeat.set(1,1);
     const M=(o,kind='smooth')=>patch(new T.MeshStandardMaterial({roughness:.82,envMapIntensity:.55,...o}),kind);
     const cloth=M({map:plain}),skin=M({roughness:.62}),hairM=M({roughness:.5,side:T.DoubleSide}),hard=M({roughness:.45}),wood=M({roughness:.6,map:new T.TextureLoader().load('tex/oak.jpg',t=>{t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping})}),striped=M({map:stripe});
@@ -75,9 +75,9 @@ export class Stage{ // batches every part drawn this frame
     f.onBeforeCompile=s=>{s.vertexShader='attribute vec2 aFace;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvMapUv=vMapUv*.25+aFace;')}; patch(f,'smooth');
     const bub=new T.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.28,roughness:.05,metalness:.3,envMapIntensity:2,depthWrite:false});
     const add=(k,mat,n,cast=true,geo=k)=>{const m=new T.InstancedMesh(GEO[geo],mat,n);m.frustumCulled=false;m.castShadow=cast;m.count=0;m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.instanceColor=new T.InstancedBufferAttribute(new Float32Array(n*3).fill(1),3);this.g.add(m);this.p[k]=m};
-    for(const k of['head'])add(k,skin,25); add('orb',skin,60);add('skin',skin,110,true,'limb');add('cloth',cloth,110,true,'limb');add('sock',cloth,60,false,'foot');add('torso',cloth,25);add('torsoS',striped,25,true,'torso');add('skirt',M({map:plain,side:T.DoubleSide}),25);add('hips',cloth,25);add('apron',M({map:plain,side:T.DoubleSide}),6,false);add('specs',hard,4,false);
-    HAIR.forEach((_,i)=>add('hair'+i,hairM,25)); add('face',f,25,false); this.p.face.renderOrder=3; this.af=new T.InstancedBufferAttribute(new Float32Array(50),2);this.p.face.geometry.setAttribute('aFace',this.af);
-    for(const[k,n]of[['mat',20],['quilt',26],['pillow',26]])add(k,cloth,n,false); for(const[k,n]of[['table',2],['stool',2]])add(k,wood,n); for(const[k,n]of[['bowl',52],['plate',26],['rice',26],['dish',26],['greens',26],['stick',26],['book',10],['toy',4],['block',14],['chalk',6],['pan',2],['dial',2],['rim',2],['hand',6]])add(k,hard,n,k=='toy'||k=='book'); add('bubble',bub,40,false);
+    for(const k of['head'])add(k,skin,N); add('orb',skin,N*2);add('skin',skin,N*5,true,'limb');add('cloth',cloth,N*5,true,'limb');add('sock',cloth,N*2,false,'foot');add('torso',cloth,N);add('torsoS',striped,N,true,'torso');add('skirt',M({map:plain,side:T.DoubleSide}),N);add('hips',cloth,N);add('apron',M({map:plain,side:T.DoubleSide}),6,false);add('specs',hard,4,false);
+    HAIR.forEach((_,i)=>add('hair'+i,hairM,N)); add('face',f,N,false); this.p.face.renderOrder=3; this.af=new T.InstancedBufferAttribute(new Float32Array(N*2),2);this.p.face.geometry.setAttribute('aFace',this.af);
+    for(const[k,n]of[['mat',N],['quilt',N],['pillow',N]])add(k,cloth,n,false); for(const[k,n]of[['table',3],['stool',2]])add(k,wood,n); for(const[k,n]of[['bowl',N*2],['plate',N],['rice',N],['dish',N],['greens',N],['stick',N],['book',N],['toy',4],['block',24],['chalk',6],['pan',2],['dial',2],['rim',2],['hand',6]])add(k,hard,n,k=='toy'||k=='book'); add('bubble',bub,40,false);
     this.c=new T.Color();
   }
   begin(){for(const k in this.p)this.p[k].count=0}

@@ -1,4 +1,4 @@
-// 暮らしモード: 20 children and 5 adults living in the renovated house, following the real clock.
+// 暮らしモード: 30 children and 6 adults living in the renovated house, following the real clock.
 import * as T from 'three';
 import {Nav} from './life-nav.js';
 import {setSky,sun,U,patch} from './life-light.js';
@@ -9,12 +9,13 @@ const face=(dx,dy)=>Math.atan2(dx,-dy), N_=face(0,1), S_=face(0,-1), E_=face(1,0
 // ---- who lives here (made-up names)
 const C=h=>new T.Color(h), SKIN=['#f6d3b8','#f1c7a6','#e9ba96','#f8dcc6','#dfa983'].map(C), HAIRC=['#2b211d','#3a2a22','#1f1a1b','#4d3527','#2f2622'].map(C);
 const TOPS=['#d9a13b','#3f6f9f','#c4553f','#6f9a6a','#f0e6d2','#7fb2cf','#e08a6d','#8a78ad','#4f8f8a','#e7c65a','#d77f92','#5a6e8c'].map(C), LOWS=['#3b4a63','#6b5a48','#8a8f6a','#2f3a3f','#a9764c','#54718f'].map(C), SOCK=['#f3efe6','#c9d6dc','#e9d2a8','#d7b1a6'].map(C);
-const KIDS=['そら','ゆい','りく','ひな','はると','めい','たける','さくら','けんた','あおい','ふみ','れん','もも','なお','つむぎ','だいち','いろは','かなた','すず','ともや'], ADULTS=[['ようこ',1.58,5,0],['まこと',1.72,7,1],['ちえ',1.55,6,0],['ひろし',1.70,0,1],['みちこ',1.52,1,0]];
+const KIDS=['そら','ゆい','りく','ひな','はると','めい','たける','さくら','けんた','あおい','ふみ','れん','もも','なお','つむぎ','だいち','いろは','かなた','すず','ともや','みお','ゆうた','ほのか','しゅん','あん','たくみ','ことね','いつき','まお','こうた'], ADULTS=[['ようこ',1.58,5,0],['まこと',1.72,7,1],['ちえ',1.55,6,0],['ひろし',1.70,0,1],['みちこ',1.52,1,0],['しんじ',1.68,7,1]];
 const people=[...KIDS.map((name,i)=>{const age=4+(i*7)%7,girl=i%2==1,style=girl?[2,1,3,2,1,6,3][i%7]:[0,4,0,4][i%4];return{name,age,kid:true,b:body(.90+(age-4)*.058+(i%3)*.012,false),c:{skin:SKIN[i%5],hair:HAIRC[(i*3)%5],style,top:TOPS[(i*5)%12],low:LOWS[(i*7)%6],sock:SOCK[i%4],skirt:girl&&i%4==1,shorts:i%3!=0,stripe:i%5==2,long:i%4==3}}}),
-  ...ADULTS.map(([name,H,style],i)=>({name,b:body(H,true),c:{skin:SKIN[(i*2+1)%5],hair:C(['#3a2a22','#2b211d','#4d3527','#5a5552','#b9b4ae'][i]),style,top:TOPS[[4,1,8,3,7][i]],low:LOWS[[0,3,1,5,3][i]],sock:SOCK[0],long:i!=2,apron:i==0?C('#cfd8c8'):i==4?C('#e6d6bb'):null,specs:i==1||i==4?C('#3a3634'):null}}))];
-people.forEach((w,i)=>Object.assign(w,{i,o:i*2.399,q:{...REST},x:3,y:3,z:.57,yaw:0,ph:0,j:((i*37)%25/25-.5)*.12,speed:(w.kid?.95:.85)+(i%5)*.05}));
+  ...ADULTS.map(([name,H,style],i)=>({name,b:body(H,true),c:{skin:SKIN[(i*2+1)%5],hair:C(['#3a2a22','#2b211d','#4d3527','#5a5552','#b9b4ae','#33251e'][i]),style,top:TOPS[[4,1,8,3,7,0][i]],low:LOWS[[0,3,1,5,3,2][i]],sock:SOCK[0],long:i!=2,apron:i==0?C('#cfd8c8'):i==4?C('#e6d6bb'):null,specs:i==1||i==4?C('#3a3634'):null}}))];
+people.forEach((w,i)=>Object.assign(w,{i,o:i*2.399,q:{...REST},x:3,y:3,z:.57,yaw:0,ph:0,j:((i*37)%36/36-.5)*.12,speed:(w.kid?.95:.85)+(i%5)*.05}));
 
 // ---- the day, by the real clock. hours
+const FOLD=[[3.2,2.55],[1.4,6.4],[8.75,1.78]];                                                         // where the folding tables go at meal times
 const DAY=[[0,'sleep','就寝'],[6.5,'wash','朝のしたく'],[7,'eat','朝ごはん'],[7.9,'play','あそびの時間'],[12,'eat','昼ごはん'],[12.9,'relax','くつろぎの時間'],[14,'play','あそびの時間'],[15,'eat','おやつ'],[15.5,'play','あそびの時間'],[17.5,'relax','くつろぎの時間'],[18.5,'eat','夕ごはん'],[19.5,'relax','くつろぎの時間'],[20.5,'wash','歯みがき'],[21,'sleep','就寝']];
 const slot=h=>{let r=DAY[0];for(const d of DAY)if(h>=d[0])r=d;return r};
 const phaseOf=(w,h)=>{const p=slot((h+w.j+24)%24)[1];return !w.kid&&(p=='sleep'||p=='wash')&&h>12&&h+w.j<22.5?'relax':p};
@@ -28,14 +29,14 @@ const ICON=(()=>{const mk=f=>{const c=document.createElement('canvas');c.width=c
     note:mk(g=>{g.fillStyle='#fff';g.strokeStyle='#8a4a2ccc';for(const p of[1,0]){g.lineWidth=p?14:0;g.beginPath();g.ellipse(48,92,15,11,-.3,0,7);p?g.stroke():g.fill()}L(g,[[60,88],[60,34],[88,44]],16,'#8a4a2ccc');L(g,[[60,88],[60,34],[88,44]],8,'#fff');g.fillStyle='#fff';g.beginPath();g.ellipse(48,92,15,11,-.3,0,7);g.fill()})}})();
 
 export class Life{
-  constructor(ctx){Object.assign(this,{ctx,on:false,t:0,seed:0,navs:{},spots:[],doors:new WeakMap(),balls:[],bubbles:[],alarm:0,preview:null,follow:null,ready:false}); this.ui()}
+  constructor(ctx){Object.assign(this,{ctx,on:false,t:0,seed:0,navs:{},spots:[],doors:new Map(),balls:[],bubbles:[],alarm:0,preview:null,follow:null,ready:false}); this.ui()}
   // ---- clock
   hour(){const n=this.now(); return n.getHours()+n.getMinutes()/60+n.getSeconds()/3600}
   now(){const n=new Date(); if(!this.preview)return n; const d=new Date(n); d.setHours(0,0,0,0); return new Date(+d+this.preview.h*36e5+(performance.now()-this.preview.t0))}
   // ---- switching on and off
   async set(on){
     this.on=on; U.uOn.value=on?1:0; $('lifeui').hidden=$('lifebar').hidden=!on; document.querySelectorAll('[data-life]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.life=='1')==on)); $('lwho').hidden=true; this.follow=null;
-    if(on&&!this.stage){this.stage=new Stage(this.ctx.sc); this.props(); this.shadow()} if(this.stage){this.stage.g.visible=on&&this.ready; this.sun.visible=on; this.marks.forEach(m=>m.visible=false)}
+    if(on&&!this.stage){this.stage=new Stage(this.ctx.sc,people.length); this.props(); this.shadow()} if(this.stage){this.stage.g.visible=on&&this.ready; this.sun.visible=on; this.marks.forEach(m=>m.visible=false)}
     if(!on){this.moveDoors(9,true);this.ctx.redraw();return}
     this.tick(); await this.house();
   }
@@ -51,15 +52,17 @@ export class Life{
   makeSpots(){
     const nav=this.nav, F=.57, U2=3.97, add=(k,x,y,z,yaw,o)=>{const s={k,x,y,z,yaw,who:null,...o}; const a=o.ap||[x,y]; s.ap=nav.near(a[0],a[1],o.floor??(z>3?U2:F),1.5); if(s.ap<0)s.ap=-1; this.spots.push(s); return s}, surf=(x,y,top)=>nav.drop(x,y,top,2)??top;
     this.spots=[]; nav.block=null;
-    // meals: 8 at the dining table, 8 at the low table, 8 at a folding table that is put out for the meal
+    // meals: 8 at the dining table, 8 at the low table, 8 at each of three folding tables put out for the meal
     const din=[]; for(const x of[8.83,9.47,10.03])din.push([x,4.17,S_]); for(const x of[8.78,9.37,9.97])din.push([x,3.08,N_]); din.push([8.06,3.62,E_],[10.64,3.62,W_]);
     this.seats=din.map(([x,y,a],i)=>add('eat',x,y,i<6?surf(x,y,1.2):F+.46,a,{pose:'eat',seat:1,top:1.305,table:0,ap:i<3?[x,4.72]:i<6?[x,2.6]:i==6?[7.8,3.6]:[10.82,3.6],plate:[x+[0,0,0,0,0,0,.52,-.52][i],i<3?3.86:i<6?3.4:3.62],say:'テーブルで食べています'}));
-    for(const[cx,cy,t]of[[6,2.55,1],[3.2,2.55,2]]){const L=[[-.5,.62,S_],[0,.62,S_],[.5,.62,S_],[-.5,-.62,N_],[0,-.62,N_],[.5,-.62,N_],[-1.0,0,E_],[1.0,0,W_]]; for(const[dx,dy,a]of L){const x=cx+dx,y=cy+dy; this.seats.push(add('eat',x,y,surf(x,y,1.0),a,{pose:'eat',low:1,top:t==1?.94:F+.355,table:t,plate:[cx+dx*(dy?1:.6),cy+dy*.42],say:'座卓で食べています'}))}}
+    for(const[cx,cy,t]of[[6,2.55,1],...FOLD.map(([x,y])=>[x,y,2])]){const L=[[-.5,.62,S_],[0,.62,S_],[.5,.62,S_],[-.5,-.62,N_],[0,-.62,N_],[.5,-.62,N_],[-1.0,0,E_],[1.0,0,W_]]; for(const[dx,dy,a]of L){const x=cx+dx,y=cy+dy; this.seats.push(add('eat',x,y,surf(x,y,1.0),a,{pose:'eat',low:1,top:t==1?.94:F+.355,table:t,plate:[cx+dx*(dy?1:.6),cy+dy*.42],say:'座卓で食べています'}))}}
     // beds: 7 built-in, the rest on futons
     this.beds=[]; const bed=(x,y,hx,hy,z,o)=>this.beds.push({x,y,hx,hy,z,...o}), bay=(x,y,hx,hy,ap,top)=>bed(x,y,hx,hy,surf(x,y,top),{ap,len:1.6,built:1});
     bay(.5,2.9,0,1,[1.3,3.7],F+1.2);bay(.5,2.9,0,1,[1.3,3.7],F+2.15);bay(.5,2.55,0,-1,[1.3,1.8],F+1.2);bay(.5,2.55,0,-1,[1.3,1.8],F+2.15);bay(1.68,8.6,-1,0,[1.0,7.85],F+1.2);bay(1.68,8.6,-1,0,[1.0,7.85],F+2.15);bay(5.62,5.0,1,0,[6.2,4.1],U2+1.75);
-    for(const x of[1.55,2.4,3.25,4.1]){bed(x,2.5,0,-1,U2,{len:1.42});bed(x,2.72,0,1,U2,{len:1.42})} for(const x of[1.95,2.8,3.65,4.5])bed(x,2.85,0,1,F,{len:1.42}); bed(4.72,2.66,0,-1,F,{len:1.42});
-    bed(5.05,2.42,0,1,U2,{len:1.9,big:1});bed(6.15,2.42,0,1,U2,{len:1.9,big:1}); for(const x of[1.98,2.92,3.86])bed(x,2.68,0,-1,F,{len:1.88,big:1});
+    const kid=(x,y,hy,z)=>bed(x,y,0,hy,z,{len:1.42}), grown=(x,y,hy,z)=>bed(x,y,0,hy,z,{len:1.88,big:1});
+    for(const x of[1.48,2.27,3.06,3.85,4.64,6.15])kid(x,2.5,-1,U2); for(let i=0;i<6;i++)kid(1.48+i*.79,2.72,1,U2);                      // upstairs: 12 children, 1 adult
+    for(let i=0;i<7;i++)kid(1.95+i*.79,3.0,1,F); for(const[x,y]of[[4.72,2.66],[5.55,2.1],[6.34,2.1]])kid(x,y,-1,F); kid(2.32,5.7,1,F);  // big room and north-west room: 11 children, 5 adults
+    for(const x of[1.98,2.92,3.86])grown(x,2.68,-1,F); for(const x of[.62,1.5])grown(x,5.62,1,F); grown(6.3,2.55,1,U2);
     this.beds.forEach((b,i)=>{const w=people[i],d=(w.b.leg+w.b.foot+(b.big?.1:.14)),m=b.built?0:.09; b.s=add('sleep',b.x+b.hx*d,b.y+b.hy*d,b.z+m,face(-b.hx,-b.hy),{pose:'sleep',bed:b,ap:b.ap||[b.x+b.hx*d,b.y+b.hy*d],floor:b.z>3?U2:F,climb:b.built&&(b.z>1.5&&b.z<3||b.z>4.5),say:b.built?'造り付けの寝床で寝ています':'布団で寝ています'}); b.w=w});
     // free time
     const R='relax',P='play';
@@ -67,8 +70,8 @@ export class Life{
     for(const s of this.seats.slice(0,6))add(R,s.x,s.y,s.z,s.yaw,{pose:'tea',seat:1,adult:1,ap:s.y>3.6?[s.x,4.72]:[s.x,2.6],share:s,say:'お茶を飲んでいます',top:1.305});
     for(const s of this.seats.slice(8,16))add(R,s.x,s.y,s.z,s.yaw,{pose:pick(['tea','read','seiza']),low:1,share:s,say:'座卓でくつろいでいます',top:.94});
     for(const[x,y,a]of[[2.2,3.7,1],[3.6,1.6,4],[1.9,1.5,2.4],[3.9,3.6,5.2]])add(R,x,y,F,a,{pose:'belly',low:1,kid:1,say:'畳に寝ころんで本を読んでいます'});
-    for(const[x,y,a,p]of[[2.4,6.1,W_,'hug'],[1.7,5.6,N_,'read'],[.75,7.3,E_,'read'],[5.0,.55,N_,'legs'],[5.9,.5,N_,'legs'],[3.4,.5,N_,'hug']])add(R,x,y,F,a,{pose:p,low:1,say:p=='read'?'本を読んでいます':'ぼんやりくつろいでいます'});
-    for(const[x,y,a,p]of[[4.55,2.45,E_,'read'],[5.9,2.7,S_,'hug'],[1.5,3.8,E_,'belly'],[6.6,3.4,W_,'read']])add(R,x,y,surf(x,y,U2+.5),a,{pose:p,low:1,say:'2階でのんびりしています'});
+    for(const[x,y,a,p]of[[2.4,6.1,W_,'hug'],[1.7,5.6,N_,'read'],[.75,7.3,E_,'read'],[5.0,.55,N_,'legs'],[5.9,.5,N_,'legs'],[3.4,.5,N_,'hug'],[2.5,4.9,S_,'hug'],[6.4,4.9,S_,'read'],[8.0,5.6,E_,'legs'],[1.3,4.9,E_,'seiza']])add(R,x,y,F,a,{pose:p,low:1,say:p=='read'?'本を読んでいます':'ぼんやりくつろいでいます'});
+    for(const[x,y,a,p]of[[4.55,2.45,E_,'read'],[5.9,2.7,S_,'hug'],[1.5,3.8,E_,'belly'],[6.6,3.4,W_,'read'],[1.5,1.4,N_,'legs'],[4.2,1.4,N_,'hug']])add(R,x,y,surf(x,y,U2+.5),a,{pose:p,low:1,say:'2階でのんびりしています'});
     for(const[x,y]of[[8.75,-.3],[10.02,-.45],[9.28,-1.5]])add(R,x,y,surf(x,y,1.35),face(9.37-x,-.73-y),{pose:'tea',seat:1,adult:1,day:1,deck:1,ap:[x+(x-9.37)*.8,y+(y+.73)*.8],say:'デッキで見守っています',top:1.2});
     for(const[x,y]of[[10.0,2.0],[10.75,1.5],[10.8,2.6]])add(P,x,y,F,face(10.45-x,2.1-y),{pose:'blocks',low:1,kid:1,blocks:1,say:'つみきで遊んでいます'});
     for(const x of[7.75,8.12])add(P,x,1.3,F,S_,{pose:'draw',kid:1,chalk:1,say:'黒板に絵をかいています'}); for(const x of[3.92,4.35])add(P,x,4.2,U2,N_,{pose:'draw',kid:1,chalk:1,say:'2階の黒板に絵をかいています'});
@@ -85,13 +88,13 @@ export class Life{
   busy(s,w){return s.ap<0||s.who&&s.who!=w||s.share?.who&&s.share.who!=w||this.spots.some(o=>o.share==s&&o.who&&o.who!=w)}
   choose(w,ph){
     if(ph=='sleep')return this.beds[w.i].s;
-    if(ph=='eat'){ if(w.i==20)return this.cook[0]; return this.seats[w.i<20?[0,1,2,3,4,5,8,9,10,11,12,13,14,16,17,18,19,20,21,22][w.i]:[6,7,15,23][w.i-21]] }
+    if(ph=='eat'){ if(w.i==KIDS.length)return this.cook[0]; const g=w.kid?w.i/6|0:w.i-KIDS.length-1; return this.seats[g*8+(w.kid?w.i%6:g?7:6)] }
     const day=sun(this.now(),this.hour())>0, ok=s=>(!s.kid||w.kid)&&(!s.adult||!w.kid)&&(!s.deck||day)&&s!=w.last, free=this.spots.filter(s=>ok(s)&&!this.busy(s,w)), of=k=>free.filter(s=>s.k==k);
     if(ph=='wash'){const l=of('wash'); if(l.length&&!w.washed&&Math.random()<.5){w.washed=1;return pick(l)} if(Math.random()<.5)return null; return pick(of('relax'))}
     w.washed=0;
     if(w.kid&&Math.random()<.13){const l=this.spots.filter(s=>ok(s)&&s.k==(ph=='play'?'play':'relax')&&!s.tag&&s.who&&s.who!=w&&s.who.kid); if(l.length)return pick(l)} // goes for a place without noticing it is taken
     const h=this.hour(), meal=(h>17.4&&h<18.6)||(h>11.2&&h<12)||(h>6.4&&h<7.1);
-    if(!w.kid){if(meal&&w.i<22&&of('chore').length)return pick(of('chore')); return Math.random()<.2?null:pick(of(Math.random()<.12&&of('chore').length?'chore':'relax'))}
+    if(!w.kid){if(meal&&w.i<KIDS.length+2&&of('chore').length)return pick(of('chore')); return Math.random()<.2?null:pick(of(Math.random()<.12&&of('chore').length?'chore':'relax'))}
     if(ph=='play'){if(Math.random()<.1)return null; const g=of('play').filter(s=>s.group&&this.spots.some(o=>o.group==s.group&&o.who)); if(g.length&&Math.random()<.5)return pick(g); return pick(of(Math.random()<.84?'play':'relax'))}
     return Math.random()<.14?null:pick(of('relax'));
   }
@@ -176,7 +179,7 @@ export class Life{
         if(p=='tea')S.put('bowl',M.copy(h),.7,1.1,.7,this.col.tea); if(s.blocks)for(let i=0;i<4;i++){const a=w.i*2+i*1.9;S.put('block',at(s.x+Math.sin(w.yaw)*.42+Math.cos(a)*.1*(i%3),s.y-Math.cos(w.yaw)*.42+Math.sin(a)*.1*(i%3),s.z+(i==3?.105:.035),a),1,1,1,TOPS[(i*3+w.i)%12])}}
     }
     const h=this.hour(), meal=slot(h)[1]=='eat', put=(k,x,y,z,yaw,sx,sy,sz,c)=>{if(this.see(z))S.put(k,at(x,y,z,yaw),sx,sy,sz,c)}, g=(o,on,sp=3)=>{o.g=clamp((o.g??(on?1:0))+(on?dt:-dt)*sp,0,1);return this.warm>2.9?o.g=on?1:0:o.g};
-    const tb=g(this.tableG??={},meal,1.6); if(tb>.02){put('table',3.2,2.55,.57+.355*tb,0,1,tb,1);for(const x of[8.06,10.64])put('stool',x,3.62,.57+.46*tb,0,1,tb,1)}
+    const tb=g(this.tableG??={},meal,1.6); if(tb>.02){for(const[x,y]of FOLD)put('table',x,y,.57+.355*tb,0,1,tb,1);for(const x of[8.06,10.64])put('stool',x,3.62,.57+.46*tb,0,1,tb,1)}
     this.seats.forEach((s,i)=>{const w=s.who,e=g(s.m??={},meal&&!!w,2); if(e<.03)return; const[x,y]=s.plate,a=s.yaw,fx=Math.sin(a),fy=-Math.cos(a),rx=Math.cos(a),ry=Math.sin(a),snack=h>14.9&&h<15.6,z=s.top+.002; put('plate',x+fx*.07,y+fy*.07,z,a,e,e,e,this.col.cream); put('dish',x+fx*.07,y+fy*.07,z+.012,a,e,e,e,snack?this.col.cookie:this.col.meat); if(!snack){put('greens',x+fx*.07,y+fy*.07,z+.012,a,e,e,e,this.col.green);put('bowl',x-rx*.09-fx*.05,y-ry*.09-fy*.05,z,a,e,e,e,TOPS[(i*5)%12]);put('rice',x-rx*.09-fx*.05,y-ry*.09-fy*.05,z,a,e,e,e,this.col.white)} put('bowl',x+rx*.1-fx*.05,y+ry*.1-fy*.05,z,a,e*.8,e,e*.8,snack?this.col.white:this.col.soup)});
     for(const b of this.beds){const w=b.w,e=g(b,w.phase=='sleep',1.8); if(e<.03||!this.see(b.z))continue; const inn=w.state=='act'&&w.goal==b.s,ln=b.len,wd=b.big?.86:b.built?.74:.76,yaw=face(-b.hx,-b.hy),cx=b.x+b.hx*ln/2,cy=b.y+b.hy*ln/2,m=b.built?0:.09; if(!b.built)put('mat',cx,cy,b.z,yaw,wd,m*e,ln,this.col.cream);
       const hd=w.b.leg+w.b.foot+.12+w.b.torso+w.b.hr; put('pillow',b.x+b.hx*(b.big?hd-.02:hd),b.y+b.hy*hd,b.z+m-.005,yaw,.36*e,.075*e,.24*e,this.col.white);
@@ -204,7 +207,7 @@ export class Life{
         m.geometry.setIndex(new T.BufferAttribute(new Uint32Array(B),1)); const n=m.geometry.clone(); n.setIndex(A); const o=new T.Mesh(n,m.material); o.userData={...u}; o.renderOrder=m.renderOrder; o.visible=m.visible; g.add(o); d.m.push(o)}
       L.push(d)}
     this.doors.set(g,L) }
-  moveDoors(dt,shut){const g=this.ctx.get().cur,L=g&&this.doors.get(g); if(!L)return; for(const d of L){const on=!shut&&people.some(w=>Math.abs(w.z-d.z)<.4&&Math.abs(w.x-d.x)<.75&&Math.abs(w.y-d.y)<.7&&(w.state=='go'||w.state=='hop')),k=d.k=clamp(d.k+(on?dt:-dt)*2.6,0,1),e=k*k*(3-2*k); for(const m of d.m){if(Array.isArray(d.mv)){const a=e*1.45,[x,y]=d.mv;m.rotation.y=a;m.position.set(x-x*Math.cos(a)+y*Math.sin(a),0,-y+x*Math.sin(a)+y*Math.cos(a))}else m.position.x=d.mv*e}}}
+  moveDoors(dt,shut){const g=this.ctx.get().cur,L=shut?[...this.doors.values()].flat():g&&this.doors.get(g); if(!L)return; for(const d of L){const on=!shut&&people.some(w=>Math.abs(w.z-d.z)<.4&&Math.abs(w.x-d.x)<.75&&Math.abs(w.y-d.y)<.7&&(w.state=='go'||w.state=='hop')),k=d.k=clamp(d.k+(on?dt:-dt)*2.6,0,1),e=k*k*(3-2*k); for(const m of d.m){if(Array.isArray(d.mv)){const a=e*1.45,[x,y]=d.mv;m.rotation.y=a;m.position.set(x-x*Math.cos(a)+y*Math.sin(a),0,-y+x*Math.sin(a)+y*Math.cos(a))}else m.position.x=d.mv*e}}}
   // ---- controls
   ui(){
     const chip=(host,l,f)=>{l.forEach((r,i)=>{const b=document.createElement('button');b.type='button';b.textContent=r[0];b.onclick=()=>f(r,i);host.append(b)})};
