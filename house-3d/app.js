@@ -41,8 +41,9 @@ function mat0(m,lm){
 }
 const houses={}; let cur=null, mode='ext', dirty=9, bed=1, after=true, bath=1, gen=0, part=null; // gen: 0 toilet lobby open to the hall, 1 closed off with a sliding door. bath: 0 none, 1 deck terrace, 2 sauna
 async function fetchP(u,cb){const r=await fetch(u); if(!r.ok) throw new Error(u+' '+r.status); if(!r.body) return new Blob([await r.arrayBuffer()]); const rs=r.body.getReader(),ch=[];let n=0;for(;;){const{done,value}=await rs.read();if(done)break;ch.push(value);n+=value.length;cb(n)}return new Blob(ch)}
-async function load(k){
-  if(houses[k]) return houses[k];
+const coming={}; // one download at a time for each variant
+const load=k=>houses[k]??(coming[k]??=fetchHouse(k).finally(()=>delete coming[k]));
+async function fetchHouse(k){
   const got=[0,0], show=()=>{if(k!=key())return; $('ld').hidden=false;$('ldt').textContent=`3Dモデルを読み込み中　${((got[0]+got[1])/1e6).toFixed(1)}MB / 約${SIZE[k]}MB`;$('ldb').style.width=Math.min(100,(got[0]+got[1])/1e4/SIZE[k])+'%'}; show();
   // n1/n6 hold the futon closet (1F) and the toilet (2F) with their own light map; the current house 'b' has neither
   const nk=k=='b'?null:'n'+k[1];
@@ -128,7 +129,7 @@ let drag=null; cv.addEventListener('pointerdown',e=>{if(mode=='walk'){drag=[e.cl
 let inView=true; new IntersectionObserver(e=>{inView=e[0].isIntersecting;dirty=2}).observe(cv);
 const size=()=>{const r=cv.parentElement.getBoundingClientRect(); rd.setSize(r.width,r.height,false); cam.aspect=r.width/r.height; cam.updateProjectionMatrix(); dirty=5}; const sizeWatch=new ResizeObserver(size); sizeWatch.observe(cv.parentElement); size();
 const pv=new T.Vector3(); let last=performance.now(), lastReal=last;
-function frame(t){ requestAnimationFrame(frame); const dt=Math.min(.05,(t-last)/1000); last=t; if(!inView)return;
+function frame(t){ requestAnimationFrame(frame); const dt=Math.min(.05,(t-last)/1000); last=t; if(!inView||game.busy){lastReal=t;return} // nothing is drawn while the game gets ready, so it is ready sooner
   if(mode=='walk'){ if(keys.tl)yaw+=1.6*dt; if(keys.tr)yaw-=1.6*dt; if(keys.tl||keys.tr)dirty=2; step(dt); cam.position.copy(eye); cam.rotation.set(pitch,yaw,0,'YXZ') } else if(!life.game)oc.update();
   if(playing){season.pick+=Math.min(.3,(t-lastReal)/1000)*10; if(season.pick>=playEnd){play(0);season.pick=null;shown=null}} grow();
   if(life.on&&(lifeT+=Math.min(9,(t-lastReal)/1000))>(life.game?0:.03)){life.update(lifeT);lifeT=0;dirty=Math.max(dirty,1)} lastReal=t;

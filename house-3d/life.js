@@ -142,7 +142,7 @@ export class Life{
     const p=v=>String(v).padStart(2,'0'), tx=`${p(n.getHours())}:${p(n.getMinutes())}:${p(n.getSeconds())}`; if(tx!=this.clockText){this.clockText=tx;$('lclock').innerHTML=`${tx.slice(0,5)}<small>${tx.slice(5)}</small>`;$('lclock').dateTime=tx; if(this.ready)$('lphase').textContent=(this.preview?'見本　':'')+(this.alarm>0?this.alarmMsg:s[2]); $('lphase').classList.toggle('bad',this.alarm>0)}
   }
   update(dt){
-    if(!this.on)return; if(this.game){this.game.update(Math.min(dt,.05));return} if(dt>4&&this.ready)this.snap(); dt=Math.min(dt,.1); this.t+=dt; this.tick(dt); if(!this.ready)return; const h=this.hour(); this.alarm=Math.max(0,this.alarm-dt); this.warm=Math.max(0,(this.warm||0)-dt);
+    if(!this.on)return; if(this.game){for(let r=Math.min(dt,.2);r>.001&&this.game;r-=.05)this.game.update(Math.min(r,.05));return} if(dt>4&&this.ready)this.snap(); dt=Math.min(dt,.1); this.t+=dt; this.tick(dt); if(!this.ready)return; const h=this.hour(); this.alarm=Math.max(0,this.alarm-dt); this.warm=Math.max(0,(this.warm||0)-dt);
     if(season.day()!=this.fieldDay&&(this.fieldT=(this.fieldT||0)+dt)>.8){this.fieldT=0;this.refield()} for(const w of people)this.live(w,dt,h); this.group(dt); this.moveDoors(dt); this.render(dt); this.followCam(dt); if(this.follow)this.who();
   }
   live(w,dt,h){
