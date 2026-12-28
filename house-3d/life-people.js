@@ -63,6 +63,11 @@ Object.assign(GEO,{
   dish:merge([ball(.026,-.025,.02,0,1.3,.75,1,10),ball(.024,.03,.02,.012,1.2,.8,1,10),ball(.02,.005,.022,-.032,1,.8,1,10)]), greens:merge([ball(.018,.045,.022,-.03,1,.9,1,8),ball(.018,-.045,.022,.03,1,.9,1,8),ball(.02,.0,.02,.045,1,.8,1,8)]),
   stick:new T.CylinderGeometry(.004,.003,.17,5).rotateX(PI/2).translate(0,0,.06), book:merge([rb(.13,.012,.19,.004,1).rotateZ(.3).translate(-.062,.018,0),rb(.13,.012,.19,.004,1).rotateZ(-.3).translate(.062,.018,0)]),
   toy:ball(.11,0,0,0,1,1,1,20), block:rb(.07,.07,.07,.008,1), bubble:ball(1,0,0,0,1,1,1,14), chalk:new T.CylinderGeometry(.008,.008,.05,6).rotateX(PI/2), pan:merge([new T.CylinderGeometry(.13,.12,.09,24),new T.CylinderGeometry(.012,.012,.16,8).rotateZ(PI/2).translate(.2,.02,0)]),
+  // for the garden
+  can:merge([new T.CylinderGeometry(.075,.085,.15,18).translate(0,-.12,0),new T.CylinderGeometry(.012,.018,.2,8).rotateX(.95).translate(0,-.1,.15),new T.CylinderGeometry(.034,.016,.03,12).rotateX(.95).translate(0,-.04,.235),new T.TorusGeometry(.06,.009,6,18,PI).rotateY(PI/2).translate(0,-.045,0)]),
+  drop:ball(.009,0,0,0,.8,1.8,.8,6), hoe:merge([new T.CylinderGeometry(.013,.013,1.15,8).translate(0,.35,0),new T.BoxGeometry(.11,.012,.16).translate(0,.92,.06)]), trowel:merge([new T.CylinderGeometry(.01,.01,.1,6).rotateX(PI/2).translate(0,0,.03),new T.BoxGeometry(.05,.008,.11).translate(0,0,.13)]),
+  basket:merge([lathe([[0,.006],[.12,.006],[.17,.13],[.18,.14],[.16,.13],[.11,.02],[0,.02]],20),new T.TorusGeometry(.165,.009,6,24,PI).translate(0,.13,0),ball(.05,.05,.07,.02,1,1,1,10),ball(.05,-.05,.07,.03,1,1,1,10),ball(.05,0,.075,-.05,1,1,1,10)]),
+  scrawl:merge([new T.TorusGeometry(.12,.008,4,26).rotateX(PI/2),...[0,1,2,3,4,5].map(i=>new T.BoxGeometry(.012,.004,.07).translate(0,0,.18).rotateY(i*PI/3))]), shade:new T.PlaneGeometry(1,1).rotateX(-PI/2),
   dial:new T.CylinderGeometry(.17,.17,.035,40).rotateX(PI/2), rim:new T.TorusGeometry(.17,.014,8,40).translate(0,0,.018), hand:new T.BoxGeometry(1,1,.006).translate(0,.42,0),
 });
 
@@ -78,6 +83,8 @@ export class Stage{ // batches every part drawn this frame
     for(const k of['head'])add(k,skin,N); add('orb',skin,N*2);add('skin',skin,N*5,true,'limb');add('cloth',cloth,N*5,true,'limb');add('sock',cloth,N*2,false,'foot');add('torso',cloth,N);add('torsoS',striped,N,true,'torso');add('skirt',M({map:plain,side:T.DoubleSide}),N);add('hips',cloth,N);add('apron',M({map:plain,side:T.DoubleSide}),6,false);add('specs',hard,4,false);
     HAIR.forEach((_,i)=>add('hair'+i,hairM,N)); add('face',f,N,false); this.p.face.renderOrder=3; this.af=new T.InstancedBufferAttribute(new Float32Array(N*2),2);this.p.face.geometry.setAttribute('aFace',this.af);
     for(const[k,n]of[['mat',N],['quilt',N],['pillow',N]])add(k,cloth,n,false); for(const[k,n]of[['table',3],['stool',2]])add(k,wood,n); for(const[k,n]of[['bowl',N*2],['plate',N],['rice',N],['dish',N],['greens',N],['stick',N],['book',N],['toy',4],['block',24],['chalk',6],['pan',2],['dial',2],['rim',2],['hand',6]])add(k,hard,n,k=='toy'||k=='book'); add('bubble',bub,40,false);
+    for(const[k,n]of[['can',16],['drop',80],['hoe',10],['trowel',14],['basket',20],['scrawl',12]])add(k,hard,n,false);
+    {const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,2,32,32,31);r.addColorStop(0,'rgba(14,16,10,.62)');r.addColorStop(.45,'rgba(14,16,10,.4)');r.addColorStop(1,'rgba(14,16,10,0)');g.fillStyle=r;g.fillRect(0,0,64,64);add('shade',new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6}),N,false);this.p.shade.renderOrder=2}
     this.c=new T.Color();
   }
   begin(){for(const k in this.p)this.p[k].count=0}
@@ -89,6 +96,7 @@ export const REST={hip:0,lie:0,lean:0,twist:0,tilt:0,look:0,turn:0,nod:0,aL:0,aL
 export function body(H,adult){const hr=H*(adult?.1:.152),leg=H*(adult?.44:.33),foot=H*.028,neck=adult?H*.022:0;return{H,hr,leg,foot,neck,torso:H-hr*1.92-leg-foot-neck,sw:H*(adult?.108:.1),hw:H*(adult?.052:.055),ra:H*(adult?.026:.034),rl:H*(adult?.036:.045),arm:H*(adult?.36:.29)}}
 const E=new T.Euler(),pool=[...Array(24)].map(()=>new T.Matrix4()),L=new T.Matrix4();
 const jt=(out,a,x,y,z,rx=0,ry=0,rz=0)=>{E.set(rx,ry,rz,'YXZ');L.makeRotationFromEuler(E).setPosition(x,y,z);return out.multiplyMatrices(a,L)};
+const SHOE=['#c4553f','#3f6f9f','#e9e4d8','#4a4038'].map(c=>new T.Color(c));
 export function draw(S,w,q){ // w: person (body b, look c), q: pose; root in w.x, w.y, w.z, w.yaw
   const b=w.b,c=w.c,[R,Hp,To,Hd,A,A2,Lg,L2,Ft]=pool, th=b.leg/2;
   const reach=(p,k)=>th*cos(p)+th*cos(p-k), up=q.hip>0?q.hip*b.rl:Math.max(reach(q.lL,q.kL),reach(q.lR,q.kR))+b.foot;
@@ -100,7 +108,7 @@ export function draw(S,w,q){ // w: person (body b, look c), q: pose; root in w.x
   const n=S.put('face',Hd,b.hr,b.hr,b.hr); if(n!==undefined){const i=Math.max(0,FACES.indexOf(w.face));S.af.setXY(n,i%4*.25,1-((i>>2)+1)*.25)}
   for(const s of[1,-1]){const l=s>0,p=l?q.aL:q.aR,o=l?q.aLo:q.aRo,e=l?q.eL:q.eR,h=b.arm/2;
     jt(A,To,s*b.sw*.86,b.torso*.84,0,-p,0,s*o); S.put('cloth',A,b.ra*1.18,h+b.ra*.4,b.ra*1.18,c.top); jt(A2,A,0,-h,0,-e); S.put(c.long?'cloth':'skin',A2,b.ra,h,b.ra,c.long?c.top:c.skin); jt(A2,A2.clone(),0,-h,0); S.put('orb',A2,b.ra*1.25,b.ra*1.35,b.ra*1.2,c.skin); if(!l)(w.handR??=new T.Matrix4()).copy(A2); else (w.handL??=new T.Matrix4()).copy(A2);
-    const lp=l?q.lL:q.lR,lo=l?q.lLo:q.lRo,k=l?q.kL:q.kR; jt(Lg,Hp,s*b.hw,0,0,-lp,0,s*lo); S.put(c.skirt?'skin':'cloth',Lg,b.rl*1.06,th+b.rl*.4,b.rl*1.06,c.skirt?c.skin:c.low); jt(L2,Lg,0,-th,0,k); S.put(c.shorts||c.skirt?'skin':'cloth',L2,b.rl*.86,th,b.rl*.86,c.shorts||c.skirt?c.skin:c.low); jt(Ft,L2,0,-th,0,q.lie<-.5?.9:q.hip>0&&k>2?.9:q.hip>0?0:lp-k); S.put('sock',Ft,b.rl*.95,b.rl*.8,b.rl*1.05,c.sock)}
+    const lp=l?q.lL:q.lR,lo=l?q.lLo:q.lRo,k=l?q.kL:q.kR; jt(Lg,Hp,s*b.hw,0,0,-lp,0,s*lo); S.put(c.skirt?'skin':'cloth',Lg,b.rl*1.06,th+b.rl*.4,b.rl*1.06,c.skirt?c.skin:c.low); jt(L2,Lg,0,-th,0,k); S.put(c.shorts||c.skirt?'skin':'cloth',L2,b.rl*.86,th,b.rl*.86,c.shorts||c.skirt?c.skin:c.low); jt(Ft,L2,0,-th,0,q.lie<-.5?.9:q.hip>0&&k>2?.9:q.hip>0?0:lp-k); S.put('sock',Ft,b.rl*.95,b.rl*.8,b.rl*1.05,w.out?SHOE[w.i%4]:c.sock)}
   w.top??=new T.Vector3(); w.top.setFromMatrixPosition(Hd); return Hd;
 }
 // ---- poses: (person, seconds) => angles that differ from REST. hip > 0 means sitting, in leg thicknesses above the surface
@@ -127,6 +135,15 @@ export const POSE={
   dance:(w,t)=>{const b=t*5.2+w.o*.0;return{aL:1.6+sin(b)*1.0,aR:1.6-sin(b)*1.0,aLo:.5,aRo:.5,eL:.5,eR:.5,twist:sin(b)*.25,tilt:sin(b)*.12,lL:.3+sin(b)*.3,kL:.6+sin(b)*.6,lR:.3-sin(b)*.3,kR:.6-sin(b)*.6,nod:sin(b)*.12}},
   blow:(w,t)=>({aR:1.2,eR:1.75,aRo:-.12,aL:.7,eL:1.1,look:-.16,lean:-.04,turn:S1(t,.8,.25,w.o)}),
   wave:(w,t)=>({aR:2.75,aRo:.35+S1(t,9,.25),eR:.35,aL:.1,look:-.12,nod:.08}),
+  // outside. A squat has hip 0, so the legs carry the body and the feet stay flat
+  squat:(w,t)=>({lL:1.72,lR:1.6,kL:2.2,kR:2.12,lLo:.16,lRo:.16,lean:.42,look:.2,aL:1,aR:.9,eL:.5,eR:.5,turn:S1(t,.6,.15,w.o)}),
+  pick:(w,t)=>{const u=Math.max(0,S1(t,1.3,1,w.o));return{...POSE.squat(w,t),aR:.75+u*.45,eR:.5-u*.4,aL:.8+(1-u)*.35,eL:.45-(1-u)*.3,aLo:-.1,aRo:-.1,twist:S1(t,1.3,.16,w.o),lean:.5}},
+  sow:(w,t)=>({...POSE.squat(w,t),aR:.7+S1(t,5,.14),eR:.25,aRo:-.08,aL:1.25,eL:.9,lean:.52,look:.26}),
+  scrawl:(w,t)=>({...POSE.squat(w,t),aR:.72+S1(t,3.1,.12,w.o),aRo:.02+S1(t,2.3,.26,w.o),eR:.15,aL:1.2,eL:1.2,lean:.55,look:.24}),
+  water:(w,t)=>({aR:1.0+S1(t,.9,.08,w.o),eR:.35,aRo:-.05+S1(t,.7,.22,w.o),aL:.6,eL:.95,aLo:-.2,lean:.1,look:.34,twist:S1(t,.7,.2,w.o)}),
+  hoe:(w,t)=>{const u=.5+.5*sin(t*2.3+w.o);return{aR:.75+u*1.0,aL:1.05+u*1.0,eR:.55,eL:.25,aRo:-.22,aLo:-.3,lean:.42-u*.3,look:.12,lL:.35,lR:-.12,kL:.4,kR:.12}},
+  hopper:(w,t)=>({lL:.85,kL:1.75,lR:.16,kR:.3,aL:.4+S1(t,8.4,.3),aR:.4+S1(t,8.4,.3),aLo:.9,aRo:.9,eL:.5,eR:.5,look:.08}),
+  lookup:(w,t)=>({look:-.5+S1(t,.6,.08,w.o),turn:S1(t,.4,.35,w.o),lean:-.06,aR:w.kid?1.9+S1(t,1.1,.2,w.o):.1,eR:.2,aL:.1}),
   trouble:(w,t)=>({aL:1.05,aR:1.05,eL:2.2,eR:2.2,aLo:.42,aRo:.42,look:.1,nod:S1(t,3.2,.16),tilt:S1(t,3.2,.04),lean:.06,kL:.16,kR:.16,lL:.08,lR:.08}),
   worry:(w,t)=>({...POSE[w.sit||'stand'](w,t),aL:1.0,aR:1.0,eL:2.2,eR:2.2,aLo:.4,aRo:.4,nod:S1(t,3.2,.14),look:.14,turn:0}),
 };

@@ -4,6 +4,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {patch} from './life-light.js';
+import {Crops} from './crops.js';
 export const FIELD={x0:-4.6,x1:9.9,y0:11.7,y1:20.9,path:3.1};               // 畑と、真ん中の防草シートの通路
 export const GARAGE={x0:13.2,x1:18.2,y0:14.8,y1:21.4};
 const PI=Math.PI, SUN=new T.Vector3(.4,.75,.45).normalize(), UP=new T.Vector3(0,1,0), V=(x,y,z=0)=>new T.Vector3(x,z,-y);
@@ -42,7 +43,7 @@ class Leaves{
 }
 
 export function garden(){
-  const root=new T.Group(), kit=new Kit(), R=random(11), big=new Leaves(170,.2,5), small=new Leaves(46,.3,9), fine=new Leaves(330,.12,3), fruit=[], shadows=[];
+  const root=new T.Group(), kit=new Kit(), R=random(11), big=new Leaves(170,.2,5), small=new Leaves(46,.3,9), fine=new Leaves(330,.12,3), shadows=[];
   const steel='#a9adad', dark='#3b3029', timber='#5a4334', grey='#6c7073', autumn='#5b4030', mocha='#6a5140';
   const tint=(a,b)=>'#'+new T.Color(a).lerp(new T.Color(b),R()).getHexString();
   // 影は日の反対側(西と北)へずらして地面に置く
@@ -73,22 +74,14 @@ export function garden(){
   // 北の斜面
   {const g=new T.PlaneGeometry(70,24,70,24).rotateX(-PI/2).translate(6,0,-35),p=g.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,ground(p.getX(i),-p.getZ(i))+.02);g.computeVertexNormals();kit.add(g,'#4d5a2c')}
 
-  // ---- 野菜。うねに沿って並べる(種類は飾り)
-  const row=i=>F.y0+.225+.9*i, W=[F.x0+.5,F.path-1.05], E=[F.path+1.05,F.x1-.5];
-  const line=(r,[a,b],gap,f)=>{for(let x=a;x<=b;x+=gap)f(x+(R()-.5)*.06,row(r)+(R()-.5)*.05)};
-  for(const r of[1,2])line(r,W,.48,(x,y)=>{small.put(x,y,.24,.2,tint('#7fa05a','#a3bd72'),.13);fruit.push([x,y,.26,.1,'#a9c578'])});  // キャベツ
-  for(const r of[4,5])line(r,W,.3,(x,y)=>small.put(x,y,.27,.13,tint('#4c7a34','#6d9a45'),.17));                                          // 大根
-  for(const r of[7,8])line(r,W,.36,(x,y)=>small.put(x,y,.24,.15,tint('#6b8f3c','#8c4f4a'),.12));                                        // レタス
-  for(const r of[1,2])line(r,E,.16,(x,y)=>{for(let k=0;k<3;k++)kit.bar(V(x,y,.15),V(x+(R()-.5)*.14,y+(R()-.5)*.14,.5+R()*.12),.008,k?'#5e8f4c':'#86ad6a')});  // ねぎ
-  for(const r of[4,5])line(r,E,.42,(x,y)=>small.put(x,y,.29,.2,tint('#4a7436','#5f8c42'),.17));                                         // ブロッコリー
-  line(7,E,.6,(x,y)=>{kit.bar(V(x,y,.1),V(x,y+.45,1.75),.012,'#8f9a72');for(let k=0;k<4;k++)small.put(x,y+.05+k*.1,.35+k*.36,.17,tint('#527d38','#79a04c'),.22)});  // 支柱のえんどう
-  line(8,E,.6,(x,y)=>kit.bar(V(x,y,.1),V(x,y-.45,1.75),.012,'#8f9a72')); kit.bar(V(E[0],row(7)+.45,1.72),V(E[1],row(7)+.45,1.72),.012,'#8f9a72');
+  // ---- 作物は crops.js が日付に合わせて並べる
+  const kiwi=[], orchard=[];
 
   // ---- キウイのアーチ13基。1基に2株
   for(let i=0;i<13;i++){const y=F.y0+.25+i*.72,q=[];for(let k=0;k<=14;k++){const a=PI*k/14;q.push(V(F.path+Math.cos(a)*.68,y,1.55+Math.sin(a)*.62))}
     kit.tube([V(F.path+.68,y,0),V(F.path+.68,y,.8),...q,V(F.path-.68,y,.8),V(F.path-.68,y,0)],.014,'#3f4a3c',36);
     for(const s of[-1,1]){kit.tube([V(F.path+s*.74,y,0),V(F.path+s*.7,y+.05,.7),V(F.path+s*.7,y-.04,1.5)],.016,'#6b513a',8);
-      for(let k=0;k<7;k++){const t=k/6,a=t*1.75;const px=k<2?s*.7:s*Math.cos(a-.25)*.7,pz=k<2?.55+k*.5:1.5+Math.sin(a-.25)*.66;small.put(F.path+px,y+(R()-.5)*.35,pz,.2+R()*.07,tint('#54782f','#86a344'),.17)}}}
+      for(let k=0;k<7;k++){const t=k/6,a=t*1.75;const px=k<2?s*.7:s*Math.cos(a-.25)*.7,pz=k<2?.55+k*.5:1.5+Math.sin(a-.25)*.66;kiwi.push([F.path+px,y+(R()-.5)*.35,pz,.2+R()*.07,R()]);if(k>3&&k<6)for(let f=0;f<2;f++)orchard.push({name:'キウイ',x:F.path+px*.82+(R()-.5)*.1,y:y+(R()-.5)*.3,z:pz-.2-R()*.06,r:.03,tall:1.35})}}}
   for(const s of[-1,1])for(const z of[.7,1.55])kit.bar(V(F.path+s*.68,F.y0+.25,z),V(F.path+s*.68,F.y0+8.89,z),.008,'#3f4a3c');
 
   // ---- 木の手すり: 畑の南11m、北と東39m
@@ -113,7 +106,7 @@ export function garden(){
     for(const[y,s]of[[13.2,1],[15.4,-1]])for(let k=0;k<3;k++)kit.tube([V(12.2+k*.05,y,0),V(12.1-k*.12,y+s*.2,.6),V(12.35-k*.1,y-s*.15,1.3),V(12.2+(k-1)*.45,y+s*(k-1)*.6,2.1)],.045-.008*k,'#6a5844',14);
     for(let i=0;i<54;i++)small.put(lerp(x0-.4,x1+.3,R()),lerp(12.3,16.6,R()),2.12+R()*.22,.26+R()*.14,tint('#7ea13e','#b2bf55'),.16);shade(x0-.4,x1+.3,12.3,16.5,2,.3);
     for(const y of[17,18.6,20.2,21.4])for(const x of[x0,x1])post(x,y,1.45);for(const x of[x0,x1])kit.bar(V(x,17,1.45),V(x,21.4,1.45),.022,steel);for(const y of[17,21.4])kit.bar(V(x0,y,1.45),V(x1,y,1.45),.022,steel);
-    for(let i=0;i<6;i++){const y=17.4+i*.72,x=12.2+(i%2?.18:-.18);for(let k=0;k<5;k++)kit.bar(V(x,y,0),V(x+(R()-.5)*.6,y+(R()-.5)*.6,.9+R()*.35),.009,'#6e4a3a');for(let k=0;k<7;k++)small.put(x+(R()-.5)*.6,y+(R()-.5)*.55,.6+R()*.65,.17,tint('#a8352c','#5d7a3a'),.16);for(let k=0;k<9;k++)fruit.push([x+(R()-.5)*.7,y+(R()-.5)*.6,.6+R()*.6,.017,'#2f3f78'])}}
+    for(let i=0;i<6;i++){const y=17.4+i*.72,x=12.2+(i%2?.18:-.18);for(let k=0;k<5;k++)kit.bar(V(x,y,0),V(x+(R()-.5)*.6,y+(R()-.5)*.6,.9+R()*.35),.009,'#6e4a3a');for(let k=0;k<7;k++)small.put(x+(R()-.5)*.6,y+(R()-.5)*.55,.6+R()*.65,.17,tint('#a8352c','#5d7a3a'),.16);for(let k=0;k<9;k++)orchard.push({name:'ブルーベリー',x:x+(R()-.5)*.7,y:y+(R()-.5)*.6,z:.6+R()*.6,r:.017})}}
   // ---- 枕木の階段
   for(let i=0;i<4;i++)kit.box(10.4,11.4,12.6+i*.42,12.86+i*.42,0,.07+i*.035,'#4a3428');
 
@@ -121,10 +114,10 @@ export function garden(){
   const tree=(x,y,h,r,a,b,o={})=>{const z=ground(x,y),n=o.n??9,t=h*(o.trunk??.45);kit.add(new T.CylinderGeometry(h*.012+.02,h*.022+.035,t+h*.2,7).translate(0,(t+h*.2)/2,0),o.bark??'#584637',new T.Matrix4().setPosition(V(x,y,z)));
     for(let i=0;i<n;i++){const q=i*2.4+R(),u=(i+.5)/n,d=o.cone?r*(1-u)*.75:r*.62*Math.sqrt(1-(u*2-1)**2*.8),cx=x+Math.cos(q)*d,cy=y+Math.sin(q)*d,cz=z+t+(h-t)*(o.cone?u*.95:.12+u*.76);if(i%3==0&&!o.cone)kit.bar(V(x,y,z+t*.85),V(cx,cy,cz),h*.007+.008,o.bark??'#584637');(y<23?fine:big).put(cx,cy,cz,r*(o.cone?.72*(1.15-u):.56)*(.85+R()*.3),tint(a,b),r*(o.cone?.55:.44))}
     if(y<23)shade(x-r*.8,x+r*.8,y-r*.8,y+r*.8,t,.24)};
-  const ripe=(x,y,z,r,n,s,color)=>{for(let i=0;i<n;i++){const q=R()*2*PI,u=R()*2-1,k=Math.sqrt(1-u*u);fruit.push([x+Math.cos(q)*r*k,y+Math.sin(q)*r*k,z+u*r*.7,s,color])}};
+  const ripe=(x,y,z,r,n,s,name)=>{for(let i=0;i<n;i++){const q=R()*2*PI,u=R()*2-1,k=Math.sqrt(1-u*u);orchard.push({name,x:x+Math.cos(q)*r*k,y:y+Math.sin(q)*r*k,z:z+u*r*.7,r:s})}};
   tree(-6.4,20.6,2.6,1,'#6f7a3a','#a98b3a',{n:6});
-  tree(6.6,22.0,4.2,1.7,'#9a8436','#7e8e3c'); ripe(6.6,22.0,3,1.5,46,.045,'#e0701f');         // 柿
-  tree(20.6,20.2,4.8,2.1,'#7c8a3c','#a8903e'); tree(21.3,16.6,2.6,1.2,'#40632f','#547a38'); ripe(21.3,16.6,1.85,1.12,40,.04,'#eb9a1e');   // 栗、みかん
+  tree(6.6,22.0,4.2,1.7,'#9a8436','#7e8e3c'); ripe(6.6,22.0,3,1.5,46,.045,'柿');
+  tree(20.6,20.2,4.8,2.1,'#7c8a3c','#a8903e'); tree(21.3,16.6,2.6,1.2,'#40632f','#547a38'); ripe(21.3,16.6,1.85,1.12,40,.04,'みかん'); ripe(20.6,20.2,3.4,1.9,26,.05,'栗');
   tree(26.5,18,4,1.9,'#b23a22','#d0602c');                                                     // 紅葉
   // 南東の、段に刈りこんだ松と丸い刈りこみ
   const pine=(x,y,h)=>{const q=[V(x,y,0),V(x+.18,y+.05,h*.35),V(x-.12,y-.05,h*.65),V(x+.05,y,h)];kit.tube(q,.06,'#5a4636',14);for(const[dx,dy,z,r]of[[.62,.1,.45,.5],[-.58,.25,.62,.52],[.3,-.5,.78,.45],[-.15,.1,1,.55]]){kit.bar(V(x,y,h*z-.12),V(x+dx,y+dy,h*z),.028,'#5a4636');for(let k=0;k<3;k++)small.put(x+dx+Math.cos(k*2.1)*r*.4,y+dy+Math.sin(k*2.1)*r*.4,h*z+.05,r*.66,tint('#2f5130','#446a36'),r*.32)}shade(x-.9,x+.9,y-.8,y+.8,1,.24)};
@@ -146,7 +139,7 @@ export function garden(){
   for(const[x,y]of[[14.9,-3.6],[13.2,-1.9]]){kit.bar(V(x,y,0),V(x,y,.2),.012,dark);kit.bar(V(x,y,.2),V(x+.05,y-.1,.3),.035,dark)}
 
   root.add(soil,kit.mesh(),big.mesh(),small.mesh(),fine.mesh(),new T.Mesh(mergeGeometries(glow),patch(new T.MeshBasicMaterial({color:0xfff0cf,toneMapped:false}),'glow')));
-  {const g=new T.IcosahedronGeometry(1,1),k=new T.InstancedMesh(g,patch(new T.MeshStandardMaterial({roughness:.5}),'smooth'),fruit.length),M=new T.Matrix4(),q=new T.Quaternion(),c=new T.Color();fruit.forEach(([x,y,z,r,color],i)=>{k.setMatrixAt(i,M.compose(V(x,y,z),q,new T.Vector3(r,r,r)));k.setColorAt(i,c.set(color))});k.frustumCulled=false;root.add(k)}
+  const crops=root.userData.crops=new Crops({row:i=>F.y0+.225+.9*i,W:[F.x0+.5,F.path-1.05],E:[F.path+1.05,F.x1-.5],top:.17,kiwi,fruit:orchard}); root.add(crops.g);
   {const P=[],I=[],A=[];for(const[x0,x1,y0,y1,h,o]of shadows){const dx=-h*SUN.x/SUN.y,dy=h*SUN.z/SUN.y,s=.35,n=P.length/3,ring=(e,a)=>{for(const[x,y]of[[x0+Math.min(dx,0)-e,y0-e],[x1+Math.min(0,dx*.2)+e,y0-e],[x1+Math.min(0,dx*.2)+e,y1+dy+e],[x0+Math.min(dx,0)-e,y1+dy+e]]){P.push(x,.075,-y);A.push(0,0,0,a)}};ring(-Math.min(s,(x1-x0)/3),o);ring(s,0);I.push(n,n+1,n+2,n,n+2,n+3);for(let k=0;k<4;k++){const a=n+k,b=n+(k+1)%4;I.push(a,a+4,b+4,a,b+4,b)}}
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('color',new T.Float32BufferAttribute(A,4));g.setIndex(I);const m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));m.renderOrder=2;root.add(m)}
   root.userData.solid=kit.solid;                                                               // 歩くときにぶつかる形

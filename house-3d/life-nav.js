@@ -1,13 +1,20 @@
-// Where people can walk: a 10 cm grid flood-filled from the main hall over the model's own collision mesh.
-// Heights come from the mesh too, so stairs and the raised garden deck need no special data.
+// Where people can walk: a 10 cm grid over the model's own collision mesh.
+// In and around the house it is flood-filled from the main hall and heights come from the mesh, so stairs and the
+// raised deck need no special data. The open garden is too large for that: there big empty squares are taken whole.
 import * as T from 'three';
 export const CELL=.1;
-const X0=-.2,Y0=-2.4,W=134,H=118,LEV=1.3,N=4;                       // plan rectangle in metres, one key per 1.3 m of height
+const X0=-9.2,Y0=-8.4,W=326,H=306,LEV=1.3,N=4;                      // plan rectangle in metres, one key per 1.3 m of height
+const NEAR=(x,y)=>x>-.2&&x<12.9&&y>-2.6&&y<9.4;                     // the part that is flood-filled
 const STAIR=(x,y)=>x>3.55&&x<7.3&&y>5.35&&y<6.45;
 // the sliding windows and upstairs doors open for people (life.js moves them), so the grid runs straight through
-const OPEN=(x,y)=>(x>2.6&&x<3.78&&y>-.36&&y<.3)||(x>8.98&&x<10.1&&y>.6&&y<1.25);
+const OPEN=(x,y)=>(x>2.6&&x<3.78&&y>-.36&&y<.3)||(x>8.98&&x<10.1&&y>.6&&y<1.25)||(x>12.4&&x<12.95&&y>5.4&&y<6.42);
+// how high a step may be: the stairs, the deck's garden step and the entrance hall are higher than the rest
+const RISE=(x,y)=>STAIR(x,y)?.45:y<-1.9||x>11&&y>4.5&&y<7?.35:.26;
 const key=(i,j,z)=>(Math.max(0,Math.min(N-1,Math.floor(z/LEV)))*H+j)*W+i;
 const D8=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[1,-1,1.414],[-1,1,1.414],[-1,-1,1.414]];
+
+// scratch for the path search, shared by all grids
+const G=new Float32Array(W*H*N),P=new Int32Array(W*H*N),S=new Uint32Array(W*H*N),done=new Uint32Array(W*H*N); let RUN=0;
 
 export class Nav{
   // solids: BVH-backed meshes; keep(x,y,z): false for places nobody should enter
@@ -18,7 +25,7 @@ export class Nav{
     const rc=this.rc??=Object.assign(new T.Raycaster(),{firstHitOnly:true}); rc.set(new T.Vector3(x,top,-y),new T.Vector3(0,-1,0)); rc.far=far; let d=1/0;
     for(const s of this.solids){const h=rc.intersectObject(s,false)[0]; if(h)d=Math.min(d,h.distance)} return d<1/0?top-d:null}
   clear(x,y,lo,hi,r){const b=this.box??=new T.Box3(),I=this.I??=new T.Matrix4(); b.min.set(x-r,lo,-y-r); b.max.set(x+r,hi,-y+r); return !this.solids.some(s=>s.geometry.boundsTree.intersectsBox(b,I))}
-  async build(seeds,alive=()=>true){
+  async build(seeds,alive=()=>true,land=()=>0){
     const q=[]; const put=(i,j,z)=>{const k=key(i,j,z); if(this.z[k]>=0)return; this.z[k]=-2-z; q.push([i,j,z,k])};
     for(const[x,y,z]of seeds){const[i,j]=this.cell(x,y),g=this.drop(x,y,z+.6); if(g!==null)put(i,j,g)}
     let t=performance.now();
@@ -27,22 +34,27 @@ export class Nav{
       const[i,j,z,k]=q[n],[x,y]=this.at(i,j),st=STAIR(x,y);
       if(!this.keep(x,y,z)||!OPEN(x,y)&&!(st?this.clear(x,y,z+.5,z+1.05,.06):this.clear(x,y,z+.3,z+1.1,.13)))continue;
       this.z[k]=z; this.list.push(k); this.wide[k]=!st&&this.clear(x,y,z+.15,z+1.1,.3)?1:0;
-      for(const[a,b]of D8.slice(0,4)){const u=i+a,v=j+b; if(u<0||v<0||u>=W||v>=H)continue; const[x2,y2]=this.at(u,v),g=this.drop(x2,y2,z+.75,1.4); if(g===null||Math.abs(g-z)>(STAIR(x2,y2)?.45:.26))continue; const kk=key(u,v,g); if(this.z[kk]==-1)put(u,v,g)}
+      for(const[a,b]of D8.slice(0,4)){const u=i+a,v=j+b; const[x2,y2]=this.at(u,v); if(!NEAR(x2,y2))continue; const g=this.drop(x2,y2,z+.75,1.4); if(g===null||Math.abs(g-z)>Math.max(RISE(x,y),RISE(x2,y2)))continue; const kk=key(u,v,g); if(this.z[kk]==-1)put(u,v,g)}
     }
     for(let k=0;k<this.z.length;k++)if(this.z[k]<-1)this.z[k]=-1;
+    // the garden: a square with nothing in it needs one test, otherwise it is cut in four
+    const box=(i,j,n,r)=>{const b=this.box,[x,y]=this.at(i,j),a=CELL/2; b.min.set(x-a-r+.05,.3,-(y-a+n*CELL)-r+.05); b.max.set(x-a+n*CELL+r-.05,1.1,-y+a+r-.05); return !this.solids.some(s=>s.geometry.boundsTree.intersectsBox(b,this.I))};
+    const fill=(i,j,n,r,f)=>{if(i>=W||j>=H)return; if(box(i,j,n,r)){for(let b=j;b<Math.min(H,j+n);b++)for(let a=i;a<Math.min(W,i+n);a++)f(a,b)}else if(n>1){const h=n/2;fill(i,j,h,r,f);fill(i+h,j,h,r,f);fill(i,j+h,h,r,f);fill(i+h,j+h,h,r,f)}};
+    for(let j=0;j<H;j+=32)for(let i=0;i<W;i+=32){ if(performance.now()-t>12){await new Promise(r=>setTimeout(r)); if(!alive())return null; t=performance.now()}
+      fill(i,j,32,.13,(a,b)=>{const[x,y]=this.at(a,b),k=b*W+a; if(NEAR(x,y)||!this.keep(x,y,0))return; this.z[k]=land(x,y); this.list.push(k)});
+      fill(i,j,32,.3,(a,b)=>{const k=b*W+a,[x,y]=this.at(a,b); if(this.z[k]>=0&&!NEAR(x,y))this.wide[k]=1}) }
     return this}
   near(x,y,z,max=1.2){ // closest walkable cell
     const[i,j]=this.cell(x,y),R=Math.ceil(max/CELL); let best=-1,bd=1/0;
-    for(let b=-R;b<=R;b++)for(let a=-R;a<=R;a++){const u=i+a,v=j+b; if(u<0||v<0||u>=W||v>=H)continue; for(let l=0;l<N;l++){const k=(l*H+v)*W+u,h=this.z[k]; if(h<0||Math.abs(h-z)>1)continue; const d=a*a+b*b+Math.abs(h-z)*20; if(d<bd){bd=d;best=k}}} return best}
+    for(let b=-R;b<=R;b++)for(let a=-R;a<=R;a++){const u=i+a,v=j+b; if(u<0||v<0||u>=W||v>=H)continue; for(let l=0;l<N;l++){const k=(l*H+v)*W+u,h=this.z[k]; if(h<0||Math.abs(h-z)>1)continue; const d=a*a+b*b+Math.abs(h-z)*(h<.3&&z>.45?120:20); if(d<bd){bd=d;best=k}}} return best}
   pos(k){const c=k%(W*H); return[...this.at(c%W,c/W|0),this.z[k]]}
   height(x,y,z){const[i,j]=this.cell(x,y); if(i<0||j<0||i>=W||j>=H)return null; let r=null,bd=.5; for(let l=0;l<N;l++){const h=this.z[(l*H+j)*W+i]; if(h>=0&&Math.abs(h-z)<bd){bd=Math.abs(h-z);r=h}} return r}
   step(k,d){const c=k%(W*H),i=c%W+d[0],j=(c/W|0)+d[1]; if(i<0||j<0||i>=W||j>=H)return-1; const z=this.z[k]; let r=-1,bd=.46; for(let l=0;l<N;l++){const n=(l*H+j)*W+i,h=this.z[n]; if(h>=0&&Math.abs(h-z)<bd){bd=Math.abs(h-z);r=n}} return r}
   path(a,b){ // A*; returns [[x,y,z],...] or null when there is no way
-    if(a<0||b<0)return null; if(a==b)return[this.pos(b)];
-    const G=this.G??=new Float32Array(this.z.length),P=this.P??=new Int32Array(this.z.length),S=this.S??=new Uint32Array(this.z.length),run=this.run=(this.run||0)+1,T0=this.pos(b);
+    if(a<0||b<0)return null; if(a==b)return[this.pos(b)]; const A0=this.pos(a),T0=this.pos(b); if(A0[2]<.3&&T0[2]<.3&&this.sees(A0,T0))return[A0,T0];
+    const run=++RUN, far=Math.hypot(A0[0]-T0[0],A0[1]-T0[1])>9?1.25:1;
     const hq=[],hp=[], push=(k,p)=>{let i=hq.length;hq.push(k);hp.push(p);while(i){const q=(i-1)>>1;if(hp[q]<=p)break;hq[i]=hq[q];hp[i]=hp[q];i=q}hq[i]=k;hp[i]=p}, pop=()=>{const r=hq[0],k=hq.pop(),p=hp.pop(),n=hq.length;if(n){let i=0;for(;;){let c=2*i+1;if(c>=n)break;if(c+1<n&&hp[c+1]<hp[c])c++;if(hp[c]>=p)break;hq[i]=hq[c];hp[i]=hp[c];i=c}hq[i]=k;hp[i]=p}return r};
-    const h=k=>{const p=this.pos(k); return Math.hypot(p[0]-T0[0],p[1]-T0[1])/CELL}; G[a]=0;S[a]=run;P[a]=-1;push(a,h(a));
-    const done=this.done??=new Uint32Array(this.z.length);
+    const h=k=>{const p=this.pos(k); return Math.hypot(p[0]-T0[0],p[1]-T0[1])/CELL*far}; G[a]=0;S[a]=run;P[a]=-1;push(a,h(a));
     while(hq.length){const k=pop(); if(done[k]==run)continue; done[k]=run; if(k==b)break;
       for(const d of D8){const n=this.step(k,d); if(n<0||done[n]==run)continue; if(d[0]&&d[1]&&(this.step(k,[d[0],0])<0||this.step(k,[0,d[1]])<0))continue; const g=G[k]+d[2]*(this.wide[n]?1:1.7); if(S[n]!=run||g<G[n]){S[n]=run;G[n]=g;P[n]=k;push(n,g+h(n))}}}
     if(done[b]!=run)return null;
