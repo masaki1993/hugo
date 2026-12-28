@@ -77,7 +77,8 @@ export class Game{
   panel(html,b=0){$('gpanel').hidden=!html;$('gmsg').innerHTML=html;$('gagain').hidden=b!=2;$('gquit2').hidden=!b;$('ghelp').hidden=!!html}
   // ---- controls
   ui(){
-    $('gstart').onclick=()=>this.start(); $('gquit').onclick=$('gquit2').onclick=()=>this.quit(); $('gagain').onclick=()=>this.round();
+    // the button may have been pressed before this program arrived
+    $('gstart').textContent='鬼ごっこを始める'; $('gstart').onclick=()=>this.start(); if(window.WANT)setTimeout(()=>this.start()); $('gquit').onclick=$('gquit2').onclick=()=>this.quit(); $('gagain').onclick=()=>this.round();
     const v=$('game'),k=$('gstick'),R=52; let id=null,o=null; const set=e=>{let x=(e.clientX-o[0])/R,y=(e.clientY-o[1])/R;const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}this.stick={x,y:-y};k.lastElementChild.style.transform=`translate(${x*R}px,${y*R}px)`}, off=e=>{if(e.pointerId!==id)return;id=null;this.stick=null;k.hidden=true};
     v.addEventListener('pointerdown',e=>{if(e.target.closest('button')||id!==null||!/ready|play/.test(this.state))return;id=e.pointerId;o=[e.clientX,e.clientY];k.hidden=false;k.style.left=o[0]+'px';k.style.top=o[1]+'px';k.lastElementChild.style.transform='';try{v.setPointerCapture(id)}catch{}});
     v.addEventListener('pointermove',e=>{if(e.pointerId===id)set(e)}); for(const n of['pointerup','pointercancel'])v.addEventListener(n,off); v.addEventListener('touchmove',e=>e.preventDefault(),{passive:false}); v.addEventListener('contextmenu',e=>e.preventDefault());
