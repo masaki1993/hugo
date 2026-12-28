@@ -126,10 +126,10 @@ const KM={ArrowUp:'f',KeyW:'f',ArrowDown:'b',KeyS:'b',KeyA:'l',KeyD:'r',ArrowLef
 addEventListener('keydown',e=>{if(mode=='walk'&&KM[e.code]&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)&&inView){keys[KM[e.code]]=1;e.preventDefault();dirty=2}}); addEventListener('keyup',e=>{keys[KM[e.code]]=0}); addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
 document.querySelectorAll('#pad button').forEach(b=>{const k=b.dataset.k,on=e=>{e.preventDefault();keys[k]=1;dirty=2;try{b.setPointerCapture(e.pointerId)}catch{}},off=()=>keys[k]=0; b.onpointerdown=on;b.onpointerup=b.onpointercancel=b.onlostpointercapture=off; b.oncontextmenu=e=>e.preventDefault()});
 let drag=null; cv.addEventListener('pointerdown',e=>{if(mode=='walk'){drag=[e.clientX,e.clientY];try{cv.setPointerCapture(e.pointerId)}catch{}}}); cv.addEventListener('pointermove',e=>{if(!drag)return;const k=cam.fov/innerHeight*.022; yaw+=(e.clientX-drag[0])*k;pitch=T.MathUtils.clamp(pitch+(e.clientY-drag[1])*k,-1.3,1.3);drag=[e.clientX,e.clientY];dirty=2}); for(const t of['pointerup','pointercancel'])cv.addEventListener(t,()=>drag=null);
-let inView=true; new IntersectionObserver(e=>{inView=e[0].isIntersecting;dirty=2}).observe(cv);
+let inView=true; new IntersectionObserver(e=>{inView=e[e.length-1].isIntersecting;dirty=2}).observe(cv);
 const size=()=>{const r=cv.parentElement.getBoundingClientRect(); rd.setSize(r.width,r.height,false); cam.aspect=r.width/r.height; cam.updateProjectionMatrix(); dirty=5}; const sizeWatch=new ResizeObserver(size); sizeWatch.observe(cv.parentElement); size();
 const pv=new T.Vector3(); let last=performance.now(), lastReal=last;
-function frame(t){ requestAnimationFrame(frame); const dt=Math.min(.05,(t-last)/1000); last=t; if(!inView||game.busy){lastReal=t;return} // nothing is drawn while the game gets ready, so it is ready sooner
+function frame(t){ requestAnimationFrame(frame); const dt=Math.min(.05,(t-last)/1000); last=t; if(!inView&&!life.game||game.busy){lastReal=t;return} // nothing is drawn while the game gets ready, so it is ready sooner
   if(mode=='walk'){ if(keys.tl)yaw+=1.6*dt; if(keys.tr)yaw-=1.6*dt; if(keys.tl||keys.tr)dirty=2; step(dt); cam.position.copy(eye); cam.rotation.set(pitch,yaw,0,'YXZ') } else if(!life.game)oc.update();
   if(playing){season.pick+=Math.min(.3,(t-lastReal)/1000)*10; if(season.pick>=playEnd){play(0);season.pick=null;shown=null}} grow();
   if(life.on&&(lifeT+=Math.min(9,(t-lastReal)/1000))>(life.game?0:.03)){life.update(lifeT);lifeT=0;dirty=Math.max(dirty,1)} lastReal=t;
