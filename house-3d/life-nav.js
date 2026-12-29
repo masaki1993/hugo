@@ -60,5 +60,13 @@ export class Nav{
     if(done[b]!=run)return null;
     const raw=[]; for(let k=b;k>=0;k=P[k])raw.push(this.pos(k)); raw.reverse();
     const out=[raw[0]]; let i=0; while(i<raw.length-1){let j=Math.min(raw.length-1,i+45); while(j>i+1&&!this.sees(raw[i],raw[j]))j--; out.push(raw[j]); i=j} return out}
+  // distances from one place to every place on the ground floor and outside, for many people going to the same spot
+  flow(from,f){
+    if(!this.next){const L=this.list.filter(k=>this.z[k]<.75),at=this.slot=new Int32Array(this.z.length).fill(-1); this.low=L; L.forEach((k,i)=>at[k]=i); this.next=new Int32Array(L.length*8).fill(-1);
+      L.forEach((k,i)=>D8.forEach((d,j)=>{const n=this.step(k,d); if(n<0||at[n]<0)return; if(d[0]&&d[1]&&(this.step(k,[d[0],0])<0||this.step(k,[0,d[1]])<0))return; this.next[i*8+j]=at[n]}))}
+    const n=this.low.length,X=this.next,D=f?.d??new Uint16Array(n),Q=f?.q??new Int32Array(n); D.fill(65535); let h=0,t=0; const s=this.slot[from]; if(s>=0){D[s]=0;Q[t++]=s} while(h<t){const i=Q[h++],d=D[i]+1; for(let j=0;j<8;j++){const m=X[i*8+j]; if(m>=0&&D[m]==65535){D[m]=d;Q[t++]=m}}} return{d:D,q:Q}}
+  down(k,f,max=45){ // the next few metres towards the place the distances start from
+    let i=this.slot[k]??-1; if(i<0||!f)return null; const p=[this.pos(k)],raw=[]; for(let s=0;s<max&&f.d[i]>0;s++){let b=-1,bd=f.d[i]; for(let j=0;j<8;j++){const m=this.next[i*8+j]; if(m>=0&&f.d[m]<bd){bd=f.d[m];b=m}} if(b<0)break; i=b; raw.push(i)}
+    let a=0; while(a<raw.length){let b=raw.length-1; const q=p[p.length-1]; while(b>a&&!this.sees(q,this.pos(this.low[raw[b]])))b=(a+b)>>1; p.push(this.pos(this.low[raw[b]])); a=b+1; if(p.length>4)break} return p.length>1?p:null}
   sees(a,b){const L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.ceil(L/.06); let z=a[2]; for(let i=1;i<=n;i++){const t=i/n,h=this.height(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,z); if(h===null||Math.abs(h-z)>.12)return false; z=h} return Math.abs(z-b[2])<.05}
 }
