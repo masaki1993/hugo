@@ -27,14 +27,17 @@ function floor(x,z,y=99,step=.55){let g=height(x,z);for(const p of PLAT)if(x>p[0
 function walls(p,r,lo=.75,hi=1.3){if(!house.active||!nearSolid(p.x,p.z))return;a1.set(p.x,p.y+lo,p.z);b1.set(p.x,p.y+hi,p.z);house.push(a1,b1,r);p.x=a1.x;p.z=a1.z}
 function edge(p){const d=hyp(p.x-C.x,p.z-C.z);if(d>RADIUS-8){p.x=C.x+(p.x-C.x)/d*(RADIUS-8);p.z=C.z+(p.z-C.z)/d*(RADIUS-8)}}
 
+// take something out of the scene and give its shapes back to the graphics memory
+const drop=o=>{o.removeFromParent();o.traverse(m=>m.geometry?.dispose())};
+
 // ---- the player
 const WPN=Object.fromEntries(WEAPONS.map(w=>[w.id,w])), DUR={sword:.36,axe:.6,hammer:.66,spear:.4,bow:.46,gun:.27,gatling:.085,bazooka:.85,bomb:.65,wand:.48};
 const me={pow:1,spd:6,p:V(17,0,6),vy:0,yaw:0,sp:0,ground:true,hp:100,max:100,id:'ken',list:['sword','gun','bomb'],w:0,at:-1,len:.4,combo:0,cd:{},hurt:0,safe:0,dash:0,spin:0,down:0,buff:0,pose:null};
 let game={state:'load',pts:0,wave:0,easy:false,kills:0}, look={yaw:0,pitch:.28,dist:5.4,idle:0}, shake=0, slow=0, time=0;
 const keys={}, stick={x:0,y:0}, btn={a:0,b:0,j:0};
 let best=0; try{best=+localStorage.getItem('ouchi-guard-best')||0}catch{}
-function dress(id){if(me.o)sc.remove(me.o.root);me.id=id;me.o=hero(id);sc.add(me.o.root);const h=HEROES.find(h=>h.id==id);me.pow=.75+h.pow*.12;me.spd=4.9+h.spd*.42;me.max=me.hp=70+h.hp*22;arm(me.w)}
-function arm(i){me.w=i;const id=me.list[i];if(!me.o||!id)return;me.o.hand.clear();me.o.hand.add(weapon(id));me.at=-1;me.pose=null;hud()}
+function dress(id){if(me.o)drop(me.o.root);me.id=id;me.o=hero(id);sc.add(me.o.root);const h=HEROES.find(h=>h.id==id);me.pow=.75+h.pow*.12;me.spd=4.9+h.spd*.42;me.max=me.hp=70+h.hp*22;arm(me.w)}
+function arm(i){me.w=i;const id=me.list[i];if(!me.o||!id)return;for(const c of[...me.o.hand.children])drop(c);me.o.hand.add(weapon(id));me.at=-1;me.pose=null;hud()}
 const cur=()=>me.list[me.w];
 const fwd=(yaw,v=V())=>v.set(Math.sin(yaw),0,Math.cos(yaw));
 
@@ -46,7 +49,7 @@ class Foe{
   flash(on){this.o.root.traverse(m=>{if(m.isMesh){if(on){m.userData.m??=m.material;m.material=WHITE}else if(m.userData.m)m.material=m.userData.m}});this.lit=on}
   damage(n,from,push=3){if(this.dead)return;n=Math.round(n*(.9+R()*.2));this.hp-=n;this.hurt=.16;this.alert=6;if(!this.lit)this.flash(true);const m=this.mid,dx=this.p.x-from.x,dz=this.p.z-from.z,d=hyp(dx,dz)||1,q=push/(this.kind=='dragon'?14:this.k.pts==3?1.8:1);this.kx+=dx/d*q;this.kz+=dz/d*q;fx.burst(m,7,{c:['#fff','#ffe27a','#ffb02e'],speed:5,life:.3,size:.2});m.y+=this.k.h*.45;fx.say(m,n);snd.play('hit',vol(this.p));
     if(this.bang&&this.kind!='dragon'){this.at=-1;this.bang=false;raidT=Math.max(raidT,3+R()*3)} if(this.hp<=0)this.die()}
-  die(){this.dead=true;const m=this.mid;fx.burst(m,30,{c:['#ffe27a','#fff','#8ff0c0','#ff9ad0'],speed:6,up:3,g:6,life:.9,size:.3});fx.ring(this.p,this.k.r*3.4,'#ffe27a');fx.dust(m,8,this.k.r);snd.play('pop');sc.remove(this.o.root);foes.splice(foes.indexOf(this),1);
+  die(){this.dead=true;const m=this.mid;fx.burst(m,30,{c:['#ffe27a','#fff','#8ff0c0','#ff9ad0'],speed:6,up:3,g:6,life:.9,size:.3});fx.ring(this.p,this.k.r*3.4,'#ffe27a');fx.dust(m,8,this.k.r);snd.play('pop');drop(this.o.root);foes.splice(foes.indexOf(this),1);
     game.pts+=this.k.pts;game.kills++;m.y+=.5;fx.say(m,'+'+this.k.pts+'ポイント','pt');if(this.spot)this.spot.t=40;if(this.kind=='dragon'){snd.play('chest');banner('ドラゴンを たおした！','すごい！ +10ポイント')}else if(this.raid&&!foes.some(f=>f.raid))snd.play('wave');hud()}
   update(dt){
     const p=this.p,k=this.k,dx=me.p.x-p.x,dz=me.p.z-p.z,d=hyp(dx,dz);this.t+=dt;this.cool-=dt;this.hurt-=dt;this.alert=(this.alert||0)-dt;if(this.lit&&this.hurt<.08)this.flash(false);
@@ -94,7 +97,7 @@ function wave(){game.wave++;const w=game.wave,pool=['deer','deer',...(w>1?['slim
 const spots=[];{const q=rnd(31),add=(k,x,z)=>spots.push({k,x,z,t:0,f:null}),around=(ks,x,z,r)=>ks.forEach(k=>{const a=q()*6.28,d=Math.sqrt(q())*r;add(k,x+Math.cos(a)*d,z+Math.sin(a)*d)}),P=PLACES;
   around(['oni','oni','oni'],P.fort.x,P.fort.z,14);around(['bat','bat','bat','spider'],P.shrine.x+4,P.shrine.z,18);around(['slime','slime','slime','slime'],P.flowers.x,P.flowers.z,32);around(['wolf','wolf','boar','bat'],P.village.x,P.village.z,28);add('dragon',P.dragon.x,P.dragon.z);
   around(['deer','deer','deer'],62,45,16);around(['deer','deer'],-55,45,16);around(['slime','slime'],66,-40,14);around(['boar','boar'],-60,-62,16);around(['bear'],20,-125,18);around(['bear','wolf'],-80,-120,24);around(['spider','spider'],-110,40,18);around(['slime','slime','deer'],150,30,18);around(['boar','deer','deer'],-20,100,20);around(['wolf','wolf'],130,-80,18);around(['bear','spider'],70,-190,20);around(['deer','boar'],60,120,16);around(['oni'],-20,-215,14)}
-function dwellers(dt){for(const s of spots){if(s.f&&s.f.dead)s.f=null;const d=hyp(s.x-me.p.x,s.z-me.p.z);if(!s.f){s.t-=dt;if(s.t<=0&&d<112&&d>22){s.f=new Foe(s.k,s.x,s.z);s.f.spot=s}}else if(d>150&&hyp(s.f.p.x-me.p.x,s.f.p.z-me.p.z)>130){sc.remove(s.f.o.root);foes.splice(foes.indexOf(s.f),1);s.f=null}}}
+function dwellers(dt){for(const s of spots){if(s.f&&s.f.dead)s.f=null;const d=hyp(s.x-me.p.x,s.z-me.p.z);if(!s.f){s.t-=dt;if(s.t<=0&&d<112&&d>22){s.f=new Foe(s.k,s.x,s.z);s.f.spot=s}}else if(d>150&&hyp(s.f.p.x-me.p.x,s.f.p.z-me.p.z)>130){drop(s.f.o.root);foes.splice(foes.indexOf(s.f),1);s.f=null}}}
 
 // ---- shots
 const shots=[]; const SHAPE={};
@@ -111,7 +114,7 @@ function flyShots(dt){for(let i=shots.length;i--;){const s=shots[i];s.t+=dt;let 
     else if(!s.still)for(const f of[...foes]){if(s.seen.has(f))continue;const m=f.mid,ry=f.k.h*.5+s.r+.1;const t=L?clamp(V().subVectors(m,old).dot(step)/(L*L),0,1):0,q=old.clone().addScaledVector(step,t);if(hyp(q.x-m.x,q.z-m.z)<f.k.r+s.r+.12&&Math.abs(q.y-m.y)<ry){s.seen.add(f);if(s.boom){hit=true;break}f.damage(s.dmg,old,s.push??2.5);if(!s.pierce){hit=true;break}}}
     if(s.trail&&R()<dt*(s.dense||45))fx.burst(s.p,1,{c:s.trail,speed:.4,life:.35,size:s.look=='bullet'?.12:.28,grow:.2,a:.8});
     if(s.fuse&&s.t>s.fuse)end=true;if(s.fuse&&s.big>1&&Math.floor(s.t*4)!=Math.floor((s.t-dt)*4)){fx.ring(s.p,1.1,'#ff5a3c',.25);snd.play('click')}
-    if(hit||end){if(s.boom&&(hit||s.fuse||s.look=='rocket'))blast(s.p,s.boom,s.dmg);else if(hit)fx.burst(s.p,5,{c:s.trail||'#fff',speed:3,life:.25,size:.16});sc.remove(s.m);shots.splice(i,1);continue}
+    if(hit||end){if(s.boom&&(hit||s.fuse||s.look=='rocket'))blast(s.p,s.boom,s.dmg);else if(hit)fx.burst(s.p,5,{c:s.trail||'#fff',speed:3,life:.25,size:.16});s.look=='bomb'||s.look=='axe'?drop(s.m):sc.remove(s.m);shots.splice(i,1);continue}
     s.m.position.copy(s.p);if(s.look=='arrow'||s.look=='rocket'||s.look=='bullet')s.m.lookAt(a1.copy(s.p).add(s.v))}}
 const RANGE={gun:34,gatling:26,bow:40,bazooka:36,bomb:12,wand:26};
 function target(range,wide){let b=null,bs=1/0;const c=look.yaw+PI,m=hyp(stick.x,stick.y)>.2;for(const f of foes){const dx=f.p.x-me.p.x,dz=f.p.z-me.p.z,d=hyp(dx,dz)-f.k.r;if(d>range||Math.abs(f.p.y-me.p.y)>9+d*.4)continue;const a=Math.atan2(dx,dz),q=Math.min(Math.abs(ang(a-c)),m?Math.abs(ang(a-me.yaw)):9);if(q>wide&&d>5)continue;const s=d*(1+q*1.4);if(s<bs){bs=s;b=f}}return b}
@@ -200,7 +203,7 @@ function guideScreen(from){$('gsub').textContent=TOUCH?'がめんの ボタン�
   $('gweap').innerHTML=me.list.map(i=>`<article>${img(i)}<div><h4>${WPN[i].name}</h4>${acts(WPN[i])}</div></article>`).join('');
   $('gmon').innerHTML=Object.entries(KINDS).map(([k,m])=>`<li>${img(k)}<b>${m.name}</b><strong>${m.pts}ポイント</strong><small>${m.say}</small></li>`).join('');$('gstart').textContent=from=='pause'?'もどる':'スタート！';$('gback').hidden=$('easyl').hidden=from=='pause';$('gstart').onclick=()=>{snd.start();if(from=='pause'){show('pause')}else begin()};show('guide');$('gbody').scrollTop=0}
 function begin(){clearAll();me.list=[...chosen];house.reset();game={state:'play',pts:0,wave:0,kills:0,easy:$('easy').checked,next:5,over:false};me.p.set(8,height(8,6),6);me.yaw=PI;me.vy=0;me.ground=true;me.cd={};me.buff=me.safe=me.down=me.dash=me.spin=0;me.sp=0;me.o.root.rotation.x=0;me.w=0;look.yaw=0;look.pitch=.26;me.hp=me.max;arm(0);raidT=8;for(const c of world.chests)c.open=0;show('play');hud();banner('おうちを まもれ！','もりから どうぶつや モンスターが くるよ')}
-function clearAll(){for(const f of foes.splice(0))sc.remove(f.o.root);for(const s of shots.splice(0))sc.remove(s.m);for(const s of spots){s.f=null;s.t=0}fx.clear();for(const k in keys)keys[k]=0;stick.x=stick.y=0;btn.a=btn.b=btn.j=0;$('knob').style.transform=''}
+function clearAll(){for(const f of foes.splice(0))drop(f.o.root);for(const s of shots.splice(0))drop(s.m);for(const s of spots){s.f=null;s.t=0}fx.clear();for(const k in keys)keys[k]=0;stick.x=stick.y=0;btn.a=btn.b=btn.j=0;$('knob').style.transform=''}
 function over(){game.over=true;slow=1.4;snd.play('over');btn.a=0;const nw=game.pts>best;if(nw){best=game.pts;try{localStorage.setItem('ouchi-guard-best',best)}catch{}}setTimeout(()=>{if(!game.over)return;$('opts').textContent=game.pts;$('oinfo').textContent=`だい ${game.wave}かい まで まもった。たおした かず ${game.kills}`;$('obest').textContent=nw?'さいこうきろく！':'さいこうきろく '+best+'ポイント';show('over')},3600)}
 let bt=0;function banner(a,b=''){$('ban').innerHTML=`<b>${a}</b><span>${b}</span>`;$('ban').classList.remove('on');void $('ban').offsetWidth;$('ban').classList.add('on');bt=time}
 $('hbar').innerHTML=Array.from({length:HITS},()=>'<s></s>').join('');
