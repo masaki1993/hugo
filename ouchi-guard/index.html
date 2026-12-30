@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#12372a">
+<title>まもれ！ぼくらの おうち</title>
+<style>
+:root{--pine:#12372a;--cream:#fff8e6;--red:#e2472f;--gold:#f5b82e;--ink:#1d2b24;--moss:#dfe8c8}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#cfe3ea;overscroll-behavior:none}
+body{position:fixed;inset:0;font-family:"Hiragino Maru Gothic ProN","M PLUS Rounded 1c","BIZ UDPGothic","Yu Gothic UI",sans-serif;font-weight:700;color:var(--ink);line-height:1.5;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:4px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#nums,#hud{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.num{position:absolute;left:0;top:0;font-size:22px;color:#fff;-webkit-text-stroke:5px #3a1f14;paint-order:stroke fill;white-space:nowrap}
+.num.pt{font-size:28px;color:var(--gold)}.num.warn{font-size:58px;color:var(--red);-webkit-text-stroke:8px #fff}
+.big{background:var(--red);color:#fff;border-radius:999px;padding:.6em 1.7em;font-size:clamp(20px,5.4vw,28px);box-shadow:0 6px 0 #9c2413;white-space:nowrap}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 #9c2413}.big:disabled{background:#9aa59c;box-shadow:0 6px 0 #6f7a72}
+.sub{background:var(--cream);border-radius:999px;padding:.5em 1.2em;font-size:16px;min-height:44px;box-shadow:0 4px 0 #cdbf98;white-space:nowrap}
+.sub:active{transform:translateY(3px);box-shadow:0 1px 0 #cdbf98}
+section{position:absolute;inset:0;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+/* title */
+#title,#load{display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;pointer-events:none}#title>*{pointer-events:auto}
+h1{font-size:clamp(38px,11.5vw,92px);line-height:1.12;font-weight:900;color:var(--cream);-webkit-text-stroke:.24em var(--pine);paint-order:stroke fill;margin-top:4vh}h1 em{font-style:normal;color:var(--gold)}
+#title p,#load p{color:#fff;-webkit-text-stroke:6px var(--pine);paint-order:stroke fill;font-size:clamp(15px,4vw,20px)}
+.foot{display:flex;flex-direction:column;gap:14px;align-items:center;margin-bottom:3vh}
+.bar{width:min(320px,70vw);height:18px;border-radius:9px;background:var(--pine);padding:4px;margin:0 auto 10px}.bar i{display:block;height:100%;width:0;border-radius:5px;background:var(--gold)}
+/* choose */
+.pick{display:flex;flex-direction:column;justify-content:flex-end;pointer-events:none}.pick>*{pointer-events:auto}
+.sheet{background:var(--cream);border-radius:26px;padding:16px;display:flex;flex-direction:column;gap:10px;max-width:620px;width:100%;margin:0 auto;box-shadow:0 8px 0 rgba(18,55,42,.35)}
+.pick>h2{position:absolute;top:max(14px,env(safe-area-inset-top));left:0;right:0;text-align:center;font-size:clamp(22px,6.4vw,36px);font-weight:900;color:var(--cream);-webkit-text-stroke:.26em var(--pine);paint-order:stroke fill;pointer-events:none}
+#heroes,#weapons{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+#heroes button,#weapons button{background:var(--moss);border-radius:16px;position:relative;border:4px solid transparent;overflow:hidden;min-width:0;display:flex;flex-direction:column;align-items:center}
+#heroes img{width:100%;aspect-ratio:1;object-fit:cover;display:block}#weapons img{width:100%;aspect-ratio:1.3;object-fit:cover;display:block}
+#weapons b{font-size:clamp(9px,2.35vw,11.5px);padding-bottom:4px;white-space:nowrap;letter-spacing:-.08em}
+button[aria-pressed=true]{border-color:var(--red)!important;background:#ffe3a6!important}#weapons .see{outline:3px solid var(--pine);outline-offset:-1px}
+#weapons em{position:absolute;right:3px;top:2px;font-style:normal;font-size:14px;color:#fff;background:var(--red);border-radius:50%;width:21px;height:21px;line-height:21px;text-align:center}#weapons em:empty{display:none}
+#hname,#wname{font-size:22px;font-weight:900;line-height:1.3}#hsay{font-size:15px}
+#hstat{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px}#hstat span{display:flex;align-items:center;gap:7px}#hstat i{display:flex;gap:3px}#hstat s{width:13px;height:13px;border-radius:4px;background:#d9cda8}#hstat s.on{background:var(--red)}
+.row{display:flex;gap:12px;align-items:center;justify-content:space-between}
+kbd{font:inherit;font-size:13px;background:var(--pine);color:#fff;border-radius:10px;padding:3px 9px;white-space:nowrap;text-align:center}kbd.ka{background:var(--red)}kbd.kb{background:#2f6fc4}
+#wact p,#guide p{display:grid;grid-template-columns:auto 1fr;gap:9px;align-items:start;font-size:14px;margin-top:5px}#wact span b,#gweap span b{display:block;font-size:15px}
+.try{background:#fff;border:3px solid currentColor;border-radius:14px;padding:4px 12px;font-size:14px;min-height:40px}#trya{color:var(--red)}#tryb{color:#2f6fc4}
+.touchonly{display:none}
+/* guide */
+.paper{background:var(--cream);display:flex;flex-direction:column;gap:10px}#gbody{overflow:auto;flex:1;min-height:0;-webkit-overflow-scrolling:touch;touch-action:pan-y;width:100%;max-width:860px;margin:0 auto;display:grid;gap:18px;align-content:start}
+.paper h2{font-size:26px;font-weight:900}.paper h3{font-size:19px;font-weight:900;border-left:8px solid var(--red);padding-left:10px;line-height:1.3;margin-bottom:8px}
+#gweap{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px}#gweap article{display:grid;grid-template-columns:76px 1fr;gap:10px;background:var(--moss);border-radius:18px;padding:10px}#gweap img{width:76px}#gweap p{grid-template-columns:1fr!important;gap:2px!important;justify-items:start}h4{font-size:19px;font-weight:900}
+#gmon{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}#gmon li{background:var(--moss);border-radius:16px;text-align:center;padding:6px 4px;font-size:14px;line-height:1.35}#gmon img{width:70px;display:block;margin:auto}#gmon b,#gmon strong,#gmon small{display:block}#gmon strong{color:#b32c17}#gmon small{font-size:11px;font-weight:500}
+.rule{font-size:15px}.paper .row{justify-content:center;max-width:860px;width:100%;margin:0 auto;flex:none;padding-bottom:4px}
+.easy{flex:none;display:flex;gap:10px;align-items:center;justify-content:center;font-size:16px;min-height:44px}.easy input{width:26px;height:26px;accent-color:var(--red)}
+/* pause, over */
+.card{display:grid;place-items:center;background:rgba(18,55,42,.5)}.card>div{background:var(--cream);border-radius:30px;padding:26px 24px;display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center;width:min(420px,100%)}
+.card h2{font-size:28px;font-weight:900}#opts{font-size:86px;line-height:1;color:var(--red);font-weight:900}#obest{background:var(--gold);border-radius:999px;padding:3px 16px}
+/* play */
+#hud>*{position:absolute}
+.lab{color:#fff;-webkit-text-stroke:4px var(--pine);paint-order:stroke fill}
+#hbox{left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));width:min(206px,38vw)}
+#hbar{display:grid;grid-template-columns:repeat(25,1fr);gap:1px;background:var(--pine);border-radius:8px;padding:4px;height:22px}#hbar s{border-radius:2px;background:#2c5a48}#hbar .ok{background:var(--gold)}#hbar .bad{background:var(--red);animation:bl .5s infinite alternate}@keyframes bl{to{opacity:.45}}
+#hpb{background:var(--pine);border-radius:8px;padding:4px;height:18px;margin-top:2px}#hp{height:100%;border-radius:4px;background:#58c26a;width:100%}#hp.low{background:var(--red)}
+#hbox .lab{font-size:14px;line-height:1.35}
+#sbox{top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);text-align:center;line-height:1.1;margin-left:14px}#pts{font-size:42px;font-weight:900;color:var(--gold);-webkit-text-stroke:8px var(--pine);paint-order:stroke fill}#sbox small{font-size:12px;display:block}
+#mbox{right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));width:104px;text-align:center}#map{width:104px;height:104px;border-radius:50%;border:4px solid var(--pine);display:block}#mbox .lab{font-size:13px;line-height:1.35;white-space:nowrap}
+#pz{pointer-events:auto;position:absolute;left:-46px;top:0;width:44px;height:44px;background:var(--cream);border-radius:14px;display:grid;place-items:center}#pz:before{content:"";width:14px;height:16px;border:solid var(--pine);border-width:0 5px}
+#ban{left:0;right:0;top:23%;text-align:center;opacity:0;padding:0 12px}#ban.on{animation:ban 3.2s both}#ban b{display:block;font-size:clamp(28px,8.4vw,54px);font-weight:900;line-height:1.2;color:var(--cream);-webkit-text-stroke:.24em var(--red);paint-order:stroke fill}#ban span{font-size:clamp(15px,4.2vw,22px);color:#fff;-webkit-text-stroke:.3em var(--pine);paint-order:stroke fill}
+@keyframes ban{0%{opacity:0;transform:scale(1.4)}8%{opacity:1;transform:scale(1)}82%{opacity:1}100%{opacity:0}}
+#alarm{left:50%;transform:translateX(-50%);top:max(128px,calc(env(safe-area-inset-top) + 122px));background:var(--red);color:#fff;border-radius:999px;padding:5px 16px;font-size:16px;white-space:nowrap;animation:bl .3s infinite alternate}
+#boss{left:50%;transform:translateX(-50%);top:max(170px,calc(env(safe-area-inset-top) + 164px));width:min(420px,76vw);text-align:center}#boss div{background:var(--pine);border-radius:8px;padding:4px;height:20px}#bossb{display:block;height:100%;background:#c24a9a;border-radius:4px}
+#buff{left:max(12px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 98px);background:var(--gold);border-radius:999px;padding:2px 12px;font-size:14px}
+#stick{width:124px;height:124px;border-radius:50%;background:rgba(18,55,42,.28);border:4px solid rgba(255,248,230,.75);left:calc(max(14px,env(safe-area-inset-left)) + 66px);top:calc(100% - max(24px,env(safe-area-inset-bottom)) - 78px);transform:translate(-50%,-50%);display:none}#knob{position:absolute;left:29px;top:29px;width:58px;height:58px;border-radius:50%;background:var(--cream);opacity:.9}
+.act{display:none;pointer-events:auto;touch-action:none;border-radius:50%;background:var(--cream) center/76% no-repeat;border:5px solid var(--pine);right:var(--r);bottom:calc(var(--b) + max(14px,env(safe-area-inset-bottom)));width:var(--w);height:var(--w);margin-right:env(safe-area-inset-right)}
+.touch .act,.touch #stick{display:block}.act.dn{transform:scale(.9)}.act span{position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);background:var(--pine);color:#fff;border-radius:999px;font-size:12px;padding:1px 9px;white-space:nowrap;line-height:1.5}
+#ba{--r:16px;--b:30px;--w:104px;background-color:#ffd9cf;border-color:var(--red)}#ba span{background:var(--red);font-size:13px}#bb{--r:126px;--b:20px;--w:74px;background:#2f6fc4;border-color:#fff}#bb:before{content:"";position:absolute;inset:12px;background:#fff;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}#bb span{background:#1d4a88}#bb:after{content:"";position:absolute;inset:-1px;border-radius:50%;background:conic-gradient(rgba(10,20,40,.72) calc(var(--c)*360deg),transparent 0)}
+#bj{--r:112px;--b:112px;--w:66px}#bj:before{content:"";position:absolute;left:50%;top:44%;width:20px;height:20px;border:solid var(--pine);border-width:7px 0 0 7px;transform:translate(-50%,-30%) rotate(45deg)}#bs{--r:26px;--b:154px;--w:66px}#bh{--r:26px;--b:236px;--w:54px;border-radius:18px;background:var(--gold)}#bh:before{content:"";position:absolute;inset:7px 8px 10px;background:var(--pine);clip-path:polygon(50% 0,100% 48%,86% 48%,86% 100%,14% 100%,14% 48%,0 48%)}#bh span{font-size:10px;padding:0 7px}
+#pck{left:50%;transform:translateX(-50%);bottom:12px;font-size:14px;white-space:nowrap}.touch #pck{display:none}
+#red{inset:0;opacity:0;box-shadow:inset 0 0 90px 24px var(--red)}.ouch #red{animation:fl .4s}.bang #red{animation:fl .8s}@keyframes fl{0%{opacity:.85}100%{opacity:0}}
+@media (max-height:520px) and (orientation:landscape){.pick{align-items:flex-end}.sheet{margin:0;width:56%;padding:10px 12px;gap:6px;max-height:100%;overflow:auto}.pick>h2{right:58%;font-size:20px}#weapons img{aspect-ratio:2.1}#heroes img{aspect-ratio:1.25}h1{margin-top:0;font-size:54px}.big{font-size:20px}#ban{top:16%}#alarm{top:76px}#boss{top:112px}#mbox,#map{width:84px}#map{height:84px}#bs{--r:128px;--b:104px;--w:60px}#bj{--r:200px;--b:104px;--w:60px}#wact p{font-size:12px;margin-top:2px;line-height:1.3}#wact span b{display:inline;margin-right:8px;font-size:13px}#hname,#wname{font-size:18px}.try{min-height:34px;font-size:12px}.pick .big{padding:.4em 1.4em;font-size:18px}#weapons b{padding:0 0 2px;line-height:1.2}.pick .sheet{padding:8px 12px}#guide{gap:4px;padding-top:10px}.easy{position:absolute;right:24px;bottom:26px;z-index:1}#ban b{font-size:34px}#bh{--r:204px;--b:26px}.card>div{padding:12px 20px;gap:8px}#opts{font-size:54px}.card h2{font-size:22px}}
+@media (min-width:900px) and (min-height:521px){.pick{align-items:flex-end;justify-content:center}.sheet{margin:0 3vw 0 0;width:44%}.pick>h2{right:46%}#mbox,#map{width:150px}#map{height:150px}#hbox{width:290px}#hbox .lab,#mbox .lab{font-size:16px}#wact p{font-size:16px}}
+@media (prefers-reduced-motion:reduce){#ban.on{animation-name:none;opacity:1}#hbar .bad,#alarm{animation:none}}
+</style></head><body data-s="load">
+<canvas id="cv"></canvas><div id="nums"></div>
+<section id="load" data-screen="load"><h1>まもれ！<br><em>ぼくらの</em> おうち</h1><div class="foot"><div><div class="bar"><i id="ldb"></i></div><p id="ldt">おうちを たてています</p></div></div></section>
+<section id="title" data-screen="title" hidden><h1>まもれ！<br><em>ぼくらの</em> おうち</h1><div class="foot"><p>もりから くる どうぶつと モンスターから<br>おうちを まもろう</p><button class="big" id="go">あそぶ</button><p id="tbest"></p><button class="sub snd" aria-pressed="true">おと あり</button></div></section>
+<section class="pick" data-screen="hero" hidden><h2>キャラクターを えらぼう</h2><div class="sheet"><div><div id="hname"></div><div id="hsay"></div></div><div id="hstat"></div><div id="heroes"></div><div class="row"><button class="sub" id="hbk">もどる</button><button class="big" id="hgo">これに する</button></div></div></section>
+<section class="pick" data-screen="weapon" hidden><h2>ぶきを 3つ えらぼう</h2><div class="sheet"><div class="row"><div id="wname"></div><div class="row"><button class="try" id="trya">みる</button><button class="try" id="tryb">ひっさつを みる</button></div></div><div id="wact"></div><div id="weapons"></div><div class="row"><button class="sub" id="wbk">もどる</button><span id="wcount"></span><button class="big" id="wgo">つぎへ</button></div></div></section>
+<section class="paper" id="guide" data-screen="guide" hidden><div id="gbody"><div><h2>あそびかた</h2><p id="gsub" style="display:block"></p></div>
+<div><h3>きみの ぶき</h3><div id="gweap"></div></div><div><h3>うごきかた</h3><div id="gmove"></div></div>
+<div><h3>ルール</h3><div class="rule">どうぶつや モンスターが もりから おうちに やってくる。ときどき おうちを 1かい バンと たたくよ。たたく まえに 「！」が でるから、その あいだに こうげきすると とめられる。25かい たたかれて おうちが ぜんぶ なくなったら ゲームオーバー。じぶんが やられても、すぐに ふっかつ できるよ。</div></div>
+<div><h3>たおすと もらえる ポイント</h3><ul id="gmon"></ul></div></div>
+<label class="easy" id="easyl"><input type="checkbox" id="easy"><span>やさしい モード</span></label>
+<div class="row"><button class="sub" id="gback">もどる</button><button class="big" id="gstart">スタート！</button></div></section>
+<div id="hud" data-screen="play" hidden><div id="red"></div>
+<div id="hbox"><div class="lab">おうち あと <span id="hleft">25</span></div><div id="hbar"></div><div class="lab">げんき</div><div id="hpb"><div id="hp"></div></div></div>
+<div id="buff" hidden>ちから 2ばい</div>
+<div id="sbox"><div id="pts">0</div><small class="lab">ポイント</small><small class="lab" id="best"></small></div>
+<div id="mbox"><button id="pz" aria-label="とめる"></button><canvas id="map" width="220" height="220"></canvas><div class="lab" id="wv"></div><div class="lab" id="left"></div></div>
+<div id="ban"></div><div id="alarm" hidden></div><div id="boss" hidden><span class="lab">ドラゴン</span><div><i id="bossb"></i></div></div>
+<div id="stick"><div id="knob"></div></div>
+<button class="act" id="ba" aria-label="こうげき"><span id="bal">こうげき</span></button><button class="act" id="bb" aria-label="ひっさつ"><span id="bbl">ひっさつ</span></button><button class="act" id="bj" aria-label="ジャンプ"><span>ジャンプ</span></button><button class="act" id="bs" aria-label="ぶきを かえる"><span>ぶき</span></button><button class="act" id="bh" aria-label="おうちへ もどる"><span>おうちへ</span></button>
+<div id="pck" class="lab">J こうげき　K ひっさつ　スペース ジャンプ　Q ぶき　H おうちへ</div></div>
+<section class="card" data-screen="pause" hidden><div><h2>ひとやすみ</h2><button class="big" id="pgo">つづける</button><button class="sub" id="pguide">あそびかたを みる</button><button class="sub snd" aria-pressed="true">おと あり</button><button class="sub" id="pend">おわる</button></div></section>
+<section class="card" data-screen="over" hidden><div><h2>おうちが なくなっちゃった</h2><div><div id="opts">0</div>ポイント</div><div id="obest"></div><div id="oinfo"></div><button class="big" id="again">もういちど</button><button class="sub" id="change">キャラクターを かえる</button></div></section>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.3/build/index.module.js","./world.js":"./world.js?v=1","./house.js":"./house.js?v=1","./actors.js":"./actors.js?v=1","./fx.js":"./fx.js?v=1"}}</script>
+<script type="module" src="main.js?v=1" onerror="document.getElementById('ldt').textContent='よみこめませんでした。ページを ひらきなおしてね。'"></script>
+</body></html>
