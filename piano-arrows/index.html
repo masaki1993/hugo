@@ -238,7 +238,9 @@ function input(m,ago,touch){if(!G||G.over||G.mode=='listen')return;G.press[m]=pe
   if(G.i==0)q=2;else if(G.frozen)q=0;else q=Math.abs(err)<=.14?2:1;
   if(G.frozen)G.clk=e.t+Math.min(ago,GRACE*.9)}
  G.pts+=[.3,.75,1][q];G.shift=touch?0:m-e.m;G.frozen=false;G.wait=0;G.fx.push({m:e.m,t:performance.now()});G.press[e.m]=performance.now()+260;
- say(timed()?t(['late','ok','good'][q]):t('yes'),600);G.i++;if(G.i>=G.ns.length)finish()}
+ say(timed()?t(['late','ok','good'][q]):t('yes'),600);G.i++;if(G.i>=G.ns.length)finish();
+ // from memory the child may play faster than the song: keep the clock close, so a hint never comes late
+ else if(mem())G.clk=Math.max(G.clk,G.ns[G.i].t-G.spb)}
 // Rhythm from memory: is each gap between notes right for the child's own speed?
 function steady(g){const gaps=g.on.slice(1).map((o,i)=>({is:o-g.on[i],want:g.ns[i+1].t-g.ns[i].t}));if(gaps.length<2)return 1;
  const k=gaps.map(x=>x.is/x.want).sort((a,b)=>a-b)[gaps.length>>1];return gaps.filter(x=>Math.abs(x.is-x.want*k)<=Math.max(.12,x.want*k*.3)).length/gaps.length}
