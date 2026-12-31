@@ -34,7 +34,7 @@ h1{font-size:clamp(42px,13vw,84px);line-height:1.12;font-weight:900;margin-top:3
 #low{left:0;right:0;bottom:max(12px,env(safe-area-inset-bottom));padding:0 12px;text-align:center}
 #tip{font-size:clamp(15px,4.2vw,19px);margin-bottom:7px}
 #hands{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;max-width:520px;margin:0 auto;pointer-events:auto}
-#hands button{background:var(--chalk);border:4px solid var(--ink);border-radius:20px;padding:5px 2px 6px;font-size:clamp(12.5px,3.5vw,16px);line-height:1.2;white-space:nowrap}#hands svg{display:block;height:44px;margin:0 auto}
+#hands button{background:var(--chalk);border:4px solid var(--ink);border-radius:20px;padding:5px 2px 6px;font-size:clamp(16px,4.6vw,20px);line-height:1.2;white-space:nowrap}#hands svg{display:block;height:44px;margin:0 auto}
 #hands button[aria-pressed=true]{background:var(--post)}#hands button:active{transform:scale(.96)}
 #low.back #hands{visibility:hidden}
 @media (max-height:520px){h1{font-size:44px;margin:0}.pane{flex-direction:row;gap:18px}.sheet{padding:10px 16px;gap:6px}.sheet li{grid-template-columns:26px 1fr}.sheet li svg{width:26px;height:26px}.sheet ol{font-size:14px;gap:4px}#hands{max-width:400px}#hands svg{height:28px}#tip{margin-bottom:3px}#pts{font-size:56px}.big{font-size:20px}}
@@ -46,19 +46,19 @@ h1{font-size:clamp(42px,13vw,84px);line-height:1.12;font-weight:900;margin-top:3
 <div id="score"><div id="n" class="out">0</div><span class="out">パス</span></div>
 <div id="say" hidden></div><div id="msg" class="out" role="status"></div>
 <div id="low"><div id="tip" class="out"></div><div id="hands">
-<button data-d="left" aria-pressed="false"><svg viewBox="0 0 48 48" fill="none" stroke="#17335c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M33 44V32C33 21 27 16 12 15M20 6 11 15l9 9"/></svg>ひだりに まがる</button>
-<button data-d="straight" aria-pressed="true"><svg viewBox="0 0 48 48" fill="none" stroke="#17335c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M24 44V8M14 17 24 7l10 10"/></svg>まっすぐ</button>
-<button data-d="right" aria-pressed="false"><svg viewBox="0 0 48 48" fill="none" stroke="#17335c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 44V32C15 21 21 16 36 15M28 6l9 9-9 9"/></svg>みぎに まがる</button></div></div></div>
+<button data-d="left" aria-pressed="false"><svg viewBox="0 0 48 48" fill="none" stroke="#17335c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M33 44V32C33 21 27 16 12 15M20 6 11 15l9 9"/></svg>ひだり</button>
+<button data-d="straight" aria-pressed="false"><svg viewBox="0 0 48 48" fill="none" stroke="#17335c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M24 44V8M14 17 24 7l10 10"/></svg>まっすぐ</button>
+<button data-d="right" aria-pressed="false"><svg viewBox="0 0 48 48" fill="none" stroke="#17335c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 44V32C15 21 21 16 36 15M28 6l9 9-9 9"/></svg>みぎ</button></div></div></div>
 <section class="pane" id="title"><h1 class="out"><em>まがる！</em><br>バウンドパス</h1>
 <div class="sheet"><ol>
-<li><svg viewBox="0 0 34 34"><rect x="2" y="4" width="30" height="21" rx="8" fill="#fff" stroke="#17335c" stroke-width="3"/><path d="M12 23v8l8-8z" fill="#17335c"/><path d="M9 14.5h14m-5-5 5 5-5 5" fill="none" stroke="#ee7420" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ともだちが「みぎ！」と いったら、みぎに まがる 手を えらぶ</span></li>
-<li><svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="14" fill="#ee7420" stroke="#17335c" stroke-width="3"/><path d="M3 17h28M17 3v28M7 7c7 6 7 14 0 20M27 7c-7 6-7 14 0 20" fill="none" stroke="#17335c" stroke-width="2"/></svg><span>ゆびで さわって ねらい、はなすと パス</span></li>
-<li><svg viewBox="0 0 34 34"><path d="M3 17h28M9 10l-7 7 7 7M25 10l7 7-7 7" fill="none" stroke="#17335c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>かえって くる ボールは、よこに うごいて キャッチ</span></li>
-<li><svg viewBox="0 0 34 34"><rect x="11" y="2" width="12" height="30" rx="3" fill="#ffd22e" stroke="#17335c" stroke-width="3"/><path d="M11 12h12M11 22h12" stroke="#17335c" stroke-width="3"/></svg><span>3本の はしらに ちゅうい。5かい ミスで ゲームオーバー</span></li></ol>
+<li><svg viewBox="0 0 34 34"><rect x="2" y="4" width="30" height="21" rx="8" fill="#fff" stroke="#17335c" stroke-width="3"/><path d="M12 23v8l8-8z" fill="#17335c"/><path d="M9 14.5h14m-5-5 5 5-5 5" fill="none" stroke="#ee7420" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ボタンを 1かい おすと「みぎ！」と いって パス。ボールが かってに まがる</span></li>
+<li><svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="14" fill="#ee7420" stroke="#17335c" stroke-width="3"/><path d="M3 17h28M17 3v28M7 7c7 6 7 14 0 20M27 7c-7 6-7 14 0 20" fill="none" stroke="#17335c" stroke-width="2"/></svg><span>ともだちも じぶんの だす ほうを いって、パスを かえす</span></li>
+<li><svg viewBox="0 0 34 34"><path d="M3 17h28M9 10l-7 7 7 7M25 10l7 7-7 7" fill="none" stroke="#17335c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ゆびを よこに うごかして キャッチ</span></li>
+<li><svg viewBox="0 0 34 34"><rect x="11" y="2" width="12" height="30" rx="3" fill="#ffd22e" stroke="#17335c" stroke-width="3"/><path d="M11 12h12M11 22h12" stroke="#17335c" stroke-width="3"/></svg><span>はしらに あたらない ほうを えらぼう。5かい ミスで ゲームオーバー</span></li></ol>
 <label class="easy"><input type="checkbox" id="easy">やさしい モード</label>
 <button class="big" id="go" disabled>よみこみちゅう</button></div></section>
 <section class="pane" id="over" hidden><div class="sheet"><h2>ゲームオーバー</h2><div><div id="pts">0</div>かい パスが つながった！</div><div id="best"></div><button class="big" id="again">もういちど</button><button id="home" style="min-height:44px;text-decoration:underline">さいしょに もどる</button></div></section>
 <button id="snd" aria-label="おと" aria-pressed="true"><svg viewBox="0 0 26 26" fill="none" stroke="#17335c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v6h4l6 5V5L7 10z" fill="#17335c"/><path class="w" d="M17 9c2 2 2 6 0 8M20 6c4 4 4 10 0 14"/><path class="m" d="m18 10 6 6m0-6-6 6"/></svg></button>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","./sim.js":"./sim.js?v=1","./scene.js":"./scene.js?v=1"}}</script>
-<script type="module" src="main.js?v=1" onerror="document.getElementById('go').textContent='ひらきなおしてね'"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","./sim.js":"./sim.js?v=2","./scene.js":"./scene.js?v=2"}}</script>
+<script type="module" src="main.js?v=2" onerror="document.getElementById('go').textContent='ひらきなおしてね'"></script>
 </body></html>
