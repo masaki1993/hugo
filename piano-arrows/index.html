@@ -193,9 +193,11 @@ function audio(){if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)(
 function deaf(s){deafUntil=Math.max(deafUntil,performance.now()+s*1000);if(ear)ear.reset()}
 function tone(m,when=0,len=.9,vol=.32){audio();const at=ac.currentTime+when,f=440*2**((m-69)/12);
  [[1,1],[2,.45],[3,.2],[4,.09]].forEach(([h,v])=>{const o=ac.createOscillator(),g=ac.createGain(),l=len/Math.sqrt(h);o.frequency.value=f*h;g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol*v,at+.006);g.gain.exponentialRampToValueAtTime(.0008,at+l);o.connect(g).connect(out);o.start(at);o.stop(at+l+.05)})}
-async function micOn(){if(mic&&mic.getTracks()[0].readyState=='live')return true;
+async function micOn(){const my=run;if(mic&&mic.getTracks()[0].readyState=='live')return true;
  try{const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-  mic=st;an=ac.createAnalyser();an.fftSize=4096;an.smoothingTimeConstant=0;ac.createMediaStreamSource(st).connect(an);ear=new NoteEar(ac.sampleRate);return true}catch(e){mic=null;an=null;return false}}
+  // the player left, or started again, while the permission question was open
+  if(my!=run){st.getTracks().forEach(x=>x.stop());return false}
+  micOff();mic=st;an=ac.createAnalyser();an.fftSize=4096;an.smoothingTimeConstant=0;ac.createMediaStreamSource(st).connect(an);ear=new NoteEar(ac.sampleRate);return true}catch(e){mic=null;an=null;return false}}
 function micOff(){if(mic)mic.getTracks().forEach(x=>x.stop());mic=null;an=null;ear=null}
 let lock=null;const awake=async on=>{try{if(on)lock=await navigator.wakeLock.request('screen');else if(lock){lock.release();lock=null}}catch(e){}};
 
