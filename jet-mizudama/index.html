@@ -201,14 +201,14 @@ function shoot(sup){if(screen!=='play'||G.wait>0||G.over)return;const e=near(),m
  toss(m,e.x+e.vx*d,e.z+e.vz*d,d,sup?'sup':'',true,e)}
 function landed(b){
  if(b.mine){const e=b.tgt,q=Math.hypot(e.x-b.x1,e.z-b.z1);
-  if(e.hp>0&&q<(b.kind?.6:.36)){e.hp=b.kind?0:e.hp-1;e.hurt=.6;e.aim=0;if(G.atk===e.i){G.atk=-1;G.turn=Math.max(G.turn,easy?1e9:1.2)}const k=.8/(q+dist(e,G.me)+.2);e.vx+=(e.x-G.me.x)*k;e.vz+=(e.z-G.me.z)*k;
+  if(!G.over&&e.hp>0&&q<(b.kind?.6:.36)){e.hp=b.kind?0:e.hp-1;e.hurt=.6;e.aim=0;if(G.atk===e.i){G.atk=-1;G.turn=Math.max(G.turn,easy?1e9:1.2)}const k=.8/(q+dist(e,G.me)+.2);e.vx+=(e.x-G.me.x)*k;e.vz+=(e.z-G.me.z)*k;
    splash(e.x,.3,e.z,b.kind?60:24,b.kind?1.6:1.1);
    if(e.hp<=0){e.out=.001;SFX.ko();G.shake=b.kind?.35:.2;pop(b.kind?'スーパー！！':'たおした！',e.x,.7,e.z,'#ffd21f',b.kind?40:32);if(!alive().length)finish(true)}else{SFX.hit();pop('あと '+e.hp+'回',e.x,.75,e.z,'#ffd21f',24)}hud()}
-  else{splash(b.x1,.03,b.z1,14,.8);SFX.splash();if(e.hp>0)pop('はずれ',b.x1,.4,b.z1,'#fff',20)}
+  else{splash(b.x1,.03,b.z1,14,.8);SFX.splash();if(e.hp>0&&!G.over)pop('はずれ',b.x1,.4,b.z1,'#fff',20)}
  }else{const m=G.me,q=Math.hypot(m.x-b.x1,m.z-b.z1);splash(b.x1,.05,b.z1,20,1);
   if(q<.3&&m.safe<=0&&!G.over){m.hp--;m.safe=1.6;m.hurt=.6;G.shake=.35;SFX.ouch();pop('ビシャッ！',m.x,.75,m.z,'#ff9db4',32);hud();if(m.hp<=0){m.out=.001;finish(false)}}
   else{SFX.splash();if(q<.8&&!G.over)pop('よけた！',m.x,.75,m.z,'#fff',22)}}}
-function finish(win){G.over=1;G.win=win;const g=G,t=Math.round(G.t*10)/10;win?SFX.win():SFX.lose();let rec=false;if(win&&(!best||t<best)){best=t;rec=true;save()}
+function finish(win){if(G.over)return;G.over=1;G.win=win;const g=G,t=Math.round(G.t*10)/10;win?SFX.win():SFX.lose();let rec=false;if(win&&(!best||t<best)){best=t;rec=true;save()}
  setTimeout(()=>{if(G!==g||screen!=='play')return;$('eT').textContent=win?'かち！':'まけ…';
  $('eP').textContent=win?`${t}秒で 5人 みんな たおした！${rec?'\nさいこう きろく！':`\nさいこうは ${best}秒`}`:`あと ${alive().length}人だった\n赤い わが 出たら 船で にげよう`;show('end')},1900)}
 
