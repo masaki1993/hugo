@@ -28,7 +28,7 @@ h2{font-size:21px;margin:22px 0 10px}
 .song{display:flex;align-items:center;gap:12px;text-align:left;border:3px solid var(--line);padding:12px 14px;width:100%}
 .song i{font-style:normal;font-size:34px;line-height:1}
 .song b{display:block;line-height:1.25;overflow-wrap:anywhere}
-.stars{letter-spacing:2px;color:#d9cba9;font-size:19px;line-height:1.2}.stars em{font-style:normal;color:#e89a00}
+.stars{letter-spacing:1px;color:#d9cba9;font-size:17px;line-height:1.2}.stars em{font-style:normal;color:#e89a00}
 .new{border-style:dashed;background:transparent}
 .fine{font-size:14px;margin-top:22px;max-width:52em}
 .fine a{color:inherit}
@@ -43,19 +43,20 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #mic u{display:block;width:56px;height:12px;border-radius:6px;background:#39366a;overflow:hidden}
 #mic u s{display:block;height:100%;width:0;background:#5fe0a5}
 #msg{position:absolute;left:0;right:0;top:27%;text-align:center;pointer-events:none;color:#fff;font-size:clamp(20px,4vw,36px);padding:0 16px;text-shadow:0 2px 8px #000a}
-.modal{position:absolute;inset:0;background:#14122ccc;display:grid;place-items:center;padding:16px;overflow-y:auto}
-.card{background:var(--paper);border-radius:26px;padding:22px;width:min(560px,100%);display:grid;gap:12px;text-align:center}
+.modal{position:absolute;inset:0;background:#14122ccc;display:flex;padding:16px;overflow-y:auto}
+.card{margin:auto;background:var(--paper);border-radius:26px;padding:22px;width:min(560px,100%);display:grid;gap:12px;text-align:center}
 .card .t{font-size:28px;overflow-wrap:anywhere}
 .lv{display:flex;align-items:center;gap:14px;text-align:left;border:3px solid var(--line);width:100%}
 .lv span{flex:1}.lv small{display:block;font-size:14px;line-height:1.35}
 .lv.next{background:var(--sun);border-color:var(--sun)}
 .lv i{font-style:normal;font-size:28px}
+#lvls{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr))}#pick .card{width:min(760px,100%)}
 .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .pri{background:var(--sun)}.ghost{background:transparent;border:3px solid var(--line)}
-#res .stars{font-size:54px}
+#res .stars{font-size:clamp(28px,7vw,44px)}
 #pct{font-size:44px}
 input{font:inherit;color:inherit;width:100%;padding:10px 14px;border-radius:14px;border:3px solid var(--line);background:#fff;user-select:text;-webkit-user-select:text}
-@media(max-height:430px){.card{padding:14px;gap:8px}.lv{min-height:44px;padding:6px 12px}#res .stars{font-size:36px}}
+@media(max-height:430px){.card{padding:14px;gap:8px}.lv{min-height:44px;padding:6px 12px}#res .stars{font-size:28px}}
 </style></head><body>
 <main id="home"><div class="wrap">
  <div class="top"><h1 class="big" data-t="title"></h1><div class="langs" id="langs"></div></div>
@@ -72,7 +73,7 @@ input{font:inherit;color:inherit;width:100%;padding:10px 14px;border-radius:14px
   <div id="mic"><span id="heard">🎤</span><u><s id="lvl"></s></u></div></div>
  <div id="msg" class="big" aria-live="polite"></div></section>
 <div class="modal" id="pick" hidden><div class="card" role="dialog" aria-modal="true"><div class="t big" id="pT"></div><div class="stars" id="pS"></div>
- <button class="ghost" id="bListen" data-t="listen"></button><div id="lvls" style="display:grid;gap:10px"></div>
+ <button class="ghost" id="bListen" data-t="listen"></button><div id="lvls"></div>
  <div class="row"><button class="ghost" id="bDel" data-t="del"></button><button class="ghost" id="bClose" data-t="close"></button></div></div></div>
 <div class="modal" id="res" hidden><div class="card" role="dialog" aria-modal="true"><div class="t big" id="rT"></div><div class="stars" id="rS"></div><div id="pct" class="big"></div><p id="rM"></p>
  <div class="row"><button class="pri" id="bNext"></button><button class="ghost" id="bRe" data-t="again"></button><button class="ghost" id="bHome" data-t="songs"></button></div></div></div>
@@ -147,19 +148,19 @@ const T={
 ja:{title:'やじるしピアノ',lead:'うえから おちてくる やじるしの けんばんを ひいてね。ただしい おとが きこえるまで、やじるしは まっているよ。タブレットを ピアノの うえに おいて はじめよう！',easy:'やさしい うた（5ほんの ゆびで ひける）',next:'つぎの うた',mine:'じぶんの うた',add:'うたを つくる',addS:'すきな うたを ひいて とっておく',
 fine:'おうちの方へ：マイクの音はこのタブレットの中だけで使い、録音や送信はしません。「うたを つくる」で弾いた曲も、このタブレットにだけ保存されます。＋と−で、画面の鍵盤を本物の鍵盤の大きさに合わせられます。',list:'ゲームの いちらんへ',
 back:'もどる',again:'もういちど',undo:'ひとつ けす',done:'できた',smaller:'けんばんを ちいさく',larger:'けんばんを おおきく',listen:'👂 きいてみる',del:'この うたを けす',delq:'この うたを けしますか？',close:'とじる',songs:'うたを えらぶ',name:'うたの なまえ',save:'とっておく',discard:'やめる',
-l:['まっててくれる','ゆっくり リズム','ほんものの はやさ'],ld:['いそがなくて いいよ。ただしい けんばんを さがそう','やじるしが せんに ついた ときに ひこう','ぴったりの リズムで ひけるかな'],
+l:['まっててくれる','ゆっくり リズム','ほんものの はやさ','なまえが きえる','やじるしが きえる','やじるしは ちょっとだけ','おぼえて ひく','コンサート'],ld:['いそがなくて いいよ。ただしい けんばんを さがそう','やじるしが せんに ついた ときに ひこう','ぴったりの リズムで ひけるかな','ドレミの なまえは なし。やじるしを よく みよう','やじるしは とちゅうで きえるよ。どこだったかな','3つに 1つだけ やじるしが でるよ。あとは おぼえてね','やじるしは なし！じぶんの はやさで ひこう','やじるしなしで、リズムも きれいに ひこう'],mem:'おぼえて ひいてみよう',next1:'つぎは どこ？',hint:'ヒントだよ！',both:(a,b)=>`おと ${a}%・リズム ${b}%`,needN:n=>`${n}% で ほしが もらえるよ`,champ:'ぜんぶ おぼえたね！',
 first:'この けんばんを ひいてね',nomic:'マイクが つかえないので、がめんの けんばんを タッチしてね',stuck:'おとが とどかない ときは、がめんの けんばんを タッチしても いいよ',good:'ぴったり！',ok:'いいね！',late:'まってたよ！',yes:'せいかい！',
 r1:'さいごまで ひけた！',r2:['もういちど ゆっくり ひいてみよう','いい リズム！','かんぺき！'],need:n=>`リズムが ${n}% で ほしが もらえるよ`,nl:'つぎの レベルへ',rec:'すきな うたを ひいてね',recT:'うたを つくる',few:'まず なにか ひいてね',listenT:'きいてみよう',full:'とっておけませんでした'},
 en:{title:'Arrow Piano',lead:'Play the key each arrow lands on. The arrow waits until it hears the right note. Put your tablet on the piano and start!',easy:'Easy songs (five fingers)',next:'Next songs',mine:'My songs',add:'Make a song',addS:'Play a song you love and keep it',
 fine:'For parents: microphone sound is used only on this tablet. It is never recorded or sent. Songs from “Make a song” are kept only on this tablet. Use + and − to match the keys on screen to the size of your real keys.',list:'All games',
 back:'Back',again:'Again',undo:'Undo note',done:'Done',smaller:'Smaller keys',larger:'Larger keys',listen:'👂 Listen first',del:'Delete song',delq:'Delete this song?',close:'Close',songs:'Pick a song',name:'Name your song',save:'Keep it',discard:'Throw away',
-l:['It waits for you','Slow rhythm','Real speed'],ld:['No hurry. Find the right key','Play when the arrow touches the line','Can you play in perfect rhythm?'],
+l:['It waits for you','Slow rhythm','Real speed','No note names','Vanishing arrows','Just a few arrows','From memory','Concert'],ld:['No hurry. Find the right key','Play when the arrow touches the line','Can you play in perfect rhythm?','No names now. Watch the arrows','Arrows vanish on the way down. Where was it going?','Only one arrow in three. Remember the rest','No arrows! Play at your own speed','No arrows, and a lovely rhythm too'],mem:'Play it from memory',next1:'What comes next?',hint:'Here’s a hint!',both:(a,b)=>`Notes ${a}% · Rhythm ${b}%`,needN:n=>`Reach ${n}% to win the star`,champ:'You know it by heart!',
 first:'Play this key',nomic:'No microphone, so tap the keys on the screen',stuck:'If it can’t hear you, tap the key on the screen',good:'Perfect!',ok:'Good!',late:'Got it!',yes:'Yes!',
 r1:'You played the whole song!',r2:['Try it slowly once more','Great rhythm!','Perfect!'],need:n=>`Reach ${n}% rhythm to win the star`,nl:'Next level',rec:'Play a song you love',recT:'Make a song',few:'Play something first',listenT:'Listen',full:'Could not save'},
 fr:{title:'Piano à flèches',lead:'Joue la touche où tombe chaque flèche. La flèche attend d’entendre la bonne note. Pose la tablette sur le piano et c’est parti !',easy:'Chansons faciles (cinq doigts)',next:'Chansons suivantes',mine:'Mes chansons',add:'Créer une chanson',addS:'Joue une chanson que tu aimes et garde-la',
 fine:'Pour les parents : le son du micro reste sur cette tablette, rien n’est enregistré ni envoyé. Les chansons créées sont gardées seulement sur cette tablette. Avec + et −, ajuste les touches à la taille de ton vrai clavier.',list:'Tous les jeux',
 back:'Retour',again:'Encore',undo:'Effacer une note',done:'Fini',smaller:'Touches plus petites',larger:'Touches plus grandes',listen:'👂 Écouter d’abord',del:'Supprimer',delq:'Supprimer cette chanson ?',close:'Fermer',songs:'Choisir une chanson',name:'Nom de ta chanson',save:'Garder',discard:'Jeter',
-l:['Elle t’attend','Rythme lent','Vraie vitesse'],ld:['Prends ton temps, trouve la bonne touche','Joue quand la flèche touche la ligne','Sauras-tu jouer en rythme parfait ?'],
+l:['Elle t’attend','Rythme lent','Vraie vitesse','Sans les noms','Flèches qui s’effacent','Quelques flèches','Par cœur','Concert'],ld:['Prends ton temps, trouve la bonne touche','Joue quand la flèche touche la ligne','Sauras-tu jouer en rythme parfait ?','Plus de noms de notes. Regarde bien les flèches','Les flèches s’effacent en route. Où allaient-elles ?','Une flèche sur trois. Souviens-toi du reste','Sans flèches ! Joue à ta vitesse','Sans flèches, et avec un beau rythme'],mem:'Joue de mémoire',next1:'Et ensuite ?',hint:'Voici un indice !',both:(a,b)=>`Notes ${a}% · Rythme ${b}%`,needN:n=>`Atteins ${n}% pour gagner l’étoile`,champ:'Tu la connais par cœur !',
 first:'Joue cette touche',nomic:'Pas de micro : touche le clavier de l’écran',stuck:'Si je ne t’entends pas, touche la touche à l’écran',good:'Parfait !',ok:'Bien !',late:'Voilà !',yes:'Oui !',
 r1:'Tu as joué toute la chanson !',r2:['Essaie encore, doucement','Super rythme !','Parfait !'],need:n=>`Atteins ${n}% de rythme pour gagner l’étoile`,nl:'Niveau suivant',rec:'Joue une chanson que tu aimes',recT:'Créer une chanson',few:'Joue d’abord quelque chose',listenT:'Écoute',full:'Impossible de garder'}};
 const NAMES={ja:['ド','ド♯','レ','レ♯','ミ','ファ','ファ♯','ソ','ソ♯','ラ','ラ♯','シ'],en:['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'],fr:['Do','Do♯','Ré','Ré♯','Mi','Fa','Fa♯','Sol','Sol♯','La','La♯','Si']};
@@ -204,10 +205,12 @@ let lock=null;const awake=async on=>{try{if(on)lock=await navigator.wakeLock.req
 /* ---------- game ---------- */
 // mode: 'listen' plays by itself, 'play' waits for the right note, 'rec' collects a new song
 let G=null,run=0;
-const GRACE=.26,SPEED=[.75,.65,1],NEED=[0,70,85];
+const LV=[0,1,2,3,4,5,6,7],GRACE=.26,SPEED=[.75,.65,1,1,1,1,1,1],NEED=[0,70,85,85,85,70,80,80],TOP=7,HINT=6;
+// levels 1-4 follow the clock; 5-7 are played from memory at the child's own speed; names go away from level 3
+const timed=()=>G.lv>0&&G.lv<5,mem=()=>G.mode=='play'&&G.lv>4,bare=()=>G.mode=='play'&&G.lv>2;
 function begin(song,mode,lv=0){const spb=60/(song?song.bpm:60)/(mode=='play'?SPEED[lv]:mode=='listen'?.85:1);
  const ns=song?song.notes.map(n=>({m:n.m,t:n.b*spb,d:n.d*spb})):[];
- G={song,mode,lv,spb,ns,i:0,clk:-2.4*spb,shift:null,pts:0,wait:0,heard:null,fx:[],press:{},rec:[],over:false,frozen:false};
+ G={song,mode,lv,spb,ns,i:0,clk:-2.4*spb,shift:null,pts:0,wait:0,heard:null,fx:[],press:{},rec:[],on:[],missed:new Set,clean:0,over:false,frozen:false};
  const pcs={};ns.forEach(n=>(pcs[n.m%12]=pcs[n.m%12]||new Set).add(n.m));G.pcs=pcs;
  let lo=song?Math.min(...ns.map(n=>n.m)):60,hi=song?Math.max(...ns.map(n=>n.m)):76;
  if(isB(lo))lo--;if(isB(hi))hi++;const cnt=()=>{let c=0;for(let m=lo;m<=hi;m++)if(!isB(m))c++;return c};
@@ -215,7 +218,7 @@ function begin(song,mode,lv=0){const spb=60/(song?song.bpm:60)/(mode=='play'?SPE
  for(let k=0;k<3&&cnt()<10&&![0,5].includes(lo%12);k++)dn();while(cnt()<8)up();
  G.lo=lo;G.hi=hi;G.whites=cnt();
  $('ttl').textContent=(mode=='rec'?t('recT'):songName(song));$('bUndo').hidden=$('bDone').hidden=mode!='rec';$('bAgain').hidden=mode=='rec';$('mic').hidden=mode=='listen';
- $('heard').textContent=an?'🎤':'🔇';say(mode=='rec'?t('rec'):mode=='listen'?t('listenT'):t('first'),2600);layout()}
+ $('heard').textContent=an?'🎤':'🔇';say(mode=='rec'?t('rec'):mode=='listen'?t('listenT'):mem()?t('mem'):t('first'),2600);layout()}
 async function start(song,mode,lv){const my=++run;audio();hide();$('home').hidden=true;$('play').hidden=false;awake(true);let ok=true;G=null;
  if(mode!='listen'){ok=await micOn();if(my!=run)return}
  deaf(.25);begin(song,mode,lv);if(!ok)say(t('nomic'),6000)}
@@ -227,19 +230,27 @@ function matches(m){const e=G.ns[G.i];if(!e||(m-e.m)%12)return false;return G.sh
 function input(m,ago,touch){if(!G||G.over||G.mode=='listen')return;G.press[m]=performance.now()+260;G.heard={m,until:performance.now()+900};if(!touch)$('heard').textContent='🎤 '+nm(m);
  if(G.mode=='rec'){G.rec.push({m,at:performance.now()/1000-ago});say(G.rec.slice(-8).map(n=>nm(n.m)).join(' '),1e9);return}
  // in the rhythm levels a very quick note can slip past the microphone: do not stop the song for it if the one after it is right
- {const a=G.ns[G.i],b=G.ns[G.i+1];if(G.lv&&G.i&&!matches(m)&&b&&b.t-a.t<.35&&G.clk-ago>a.t&&(m-b.m)%12==0){G.pts+=.75;G.i++;if(G.frozen){G.clk=b.t+ago;G.frozen=false}}}
- if(!matches(m))return;const e=G.ns[G.i],at=G.clk-ago,err=at-e.t;let q=2;
- if(G.lv){const gap=G.i?e.t-G.ns[G.i-1].t:9;if(err<-Math.max(.16,Math.min(.4,gap*.45)))return;
+ {const a=G.ns[G.i],b=G.ns[G.i+1];if(timed()&&G.i&&!matches(m)&&b&&b.t-a.t<.35&&G.clk-ago>a.t&&(m-b.m)%12==0){G.pts+=.75;G.i++;if(G.frozen){G.clk=b.t+ago;G.frozen=false}}}
+ if(!matches(m)){const e=G.ns[G.i],l=G.ns[G.i-1];if(mem()&&(m-e.m)%12&&!(l&&(m-l.m)%12==0)){G.missed.add(G.i);say(t('next1'),900)}return}
+ const e=G.ns[G.i],at=G.clk-ago,err=at-e.t;let q=2;
+ if(mem()){q=G.missed.has(G.i)?0:2;if(q)G.clean++;G.on.push(performance.now()/1000-ago)}
+ if(timed()){const gap=G.i?e.t-G.ns[G.i-1].t:9;if(err<-Math.max(.16,Math.min(.4,gap*.45)))return;
   if(G.i==0)q=2;else if(G.frozen)q=0;else q=Math.abs(err)<=.14?2:1;
   if(G.frozen)G.clk=e.t+Math.min(ago,GRACE*.9)}
  G.pts+=[.3,.75,1][q];G.shift=touch?0:m-e.m;G.frozen=false;G.wait=0;G.fx.push({m:e.m,t:performance.now()});G.press[e.m]=performance.now()+260;
- say(G.lv?t(['late','ok','good'][q]):t('yes'),600);G.i++;if(G.i>=G.ns.length)finish()}
+ say(timed()?t(['late','ok','good'][q]):t('yes'),600);G.i++;if(G.i>=G.ns.length)finish()}
+// Rhythm from memory: is each gap between notes right for the child's own speed?
+function steady(g){const gaps=g.on.slice(1).map((o,i)=>({is:o-g.on[i],want:g.ns[i+1].t-g.ns[i].t}));if(gaps.length<2)return 1;
+ const k=gaps.map(x=>x.is/x.want).sort((a,b)=>a-b)[gaps.length>>1];return gaps.filter(x=>Math.abs(x.is-x.want*k)<=Math.max(.12,x.want*k*.3)).length/gaps.length}
 function finish(){const g=G;g.over=true;const my=run;setTimeout(()=>{if(my!=run||G!==g)return;
   if(g.mode=='listen'){leave();openSong(g.song);return}
-  const p=Math.round(100*g.pts/g.ns.length),win=!g.lv||p>=NEED[g.lv],k=g.song.id;let v=db.stars[k]||0;if(win)v|=1<<g.lv;db.stars[k]=v;keep();
+  let p=Math.round(100*g.pts/g.ns.length),both='';
+  if(g.lv>4)p=Math.round(100*g.clean/g.ns.length);
+  if(g.lv==TOP){const q=Math.round(100*steady(g));both=t('both')(p,q);p=Math.min(p,q)}
+  const win=!g.lv||p>=NEED[g.lv],k=g.song.id;let v=db.stars[k]||0;if(win)v|=1<<g.lv;db.stars[k]=v;keep();
   deaf(2.5);[60,64,67,72].forEach((m,i)=>tone(m+(win?0:-5),i*.13,.8,.22));
-  $('rT').textContent=win?(g.lv?t('r2')[p>=95?2:1]:t('r1')):t('r2')[0];stars($('rS'),v);$('pct').textContent=g.lv?p+'%':'';$('rM').textContent=win?'':t('need')(NEED[g.lv]);
-  const nx=win&&g.lv<2;$('bNext').textContent=nx?t('nl'):t('again');$('bNext').onclick=()=>start(g.song,'play',nx?g.lv+1:g.lv);$('bRe').hidden=!nx;$('bRe').onclick=()=>start(g.song,'play',g.lv);$('res').hidden=false;$('bNext').focus()},g.mode=='listen'?900:700)}
+  $('rT').textContent=win?(g.lv?g.lv==TOP?t('champ'):t('r2')[p>=95?2:1]:t('r1')):t('r2')[0];stars($('rS'),v);$('pct').textContent=g.lv?p+'%':'';$('rM').textContent=both+(both&&!win?' ／ ':'')+(win?'':t(g.lv>4?'needN':'need')(NEED[g.lv]));
+  const nx=win&&g.lv<TOP;$('bNext').textContent=nx?t('nl'):t('again');$('bNext').onclick=()=>start(g.song,'play',nx?g.lv+1:g.lv);$('bRe').hidden=!nx;$('bRe').onclick=()=>start(g.song,'play',g.lv);$('res').hidden=false;$('bNext').focus()},g.mode=='listen'?900:700)}
 
 /* ---------- drawing ---------- */
 const cv=$('cv'),c=cv.getContext('2d');let W=0,H=0,kw=60,x0=0,ky=0;const keys=[];
@@ -256,16 +267,18 @@ function draw(now){c.fillStyle='#1d1b3a';c.fillRect(0,0,W,H);if(!G)return;const 
  for(const k of keys)if(!k.b){c.fillStyle=(k.m%12==0||k.m%12==5)?'#2d2a55':'#252248';c.fillRect(k.x+1,0,k.w-2,ky)}
  c.fillStyle='#fff';c.fillRect(x0,ky-5,kw*g.whites,5);
  for(let i=Math.min(g.ns.length,g.i+14)-1;i>=g.i;i--){const n=g.ns[i],k=keys.find(k=>k.m==n.m);let tip=ky-8-(n.t-g.clk)*pxs;const wait=i==g.i&&g.clk>=n.t-.02;if(tip>ky-8)tip=ky-8;if(tip<0)continue;
+  const help=i==g.i&&g.wait>(g.lv==4?3:HINT);let al=i==g.i?1:.72;
+  if(!help&&g.mode=='play'){if(g.lv>5||g.lv==5&&(i!=g.i||i%3))continue;if(g.lv==4)al*=Math.max(0,Math.min(1,(ky*.62-tip)/(ky*.16)));if(al<=0)continue}
   if(wait&&g.mode=='play'&&g.wait>.5)tip-=Math.abs(Math.sin(now/180))*aw*.18;
-  arrow(k.x+k.w/2,tip,aw,COL[n.m%12],nm(n.m),n.d*pxs*.9,i==g.i?1:.72)}
+  arrow(k.x+k.w/2,tip,aw,COL[n.m%12],bare()&&!help?'':nm(n.m),n.d*pxs*.9,al)}
  c.fillStyle='#1d1b3a';c.fillRect(0,0,W,H<430?80:88);
  // small picture of the whole piano: where this part of the keyboard is
  {const w=Math.min(W*.5,360),q=w/52,y=66+(H<430?-6:0),x=(W-w)/2;let i=0;for(let m=21;m<=108;m++)if(!isB(m)){c.fillStyle=m>=g.lo&&m<=g.hi?'#ffc933':'#5a568c';c.fillRect(x+q*i++,y,q-1,12)}i=0;for(let m=21;m<=108;m++){if(!isB(m)){i++;continue}c.fillStyle='#14122c';c.fillRect(x+q*i-q*.3-.5,y,q*.6,7)}}
- for(const k of keys){const on=g.press[k.m]>now,want=nx&&nx.m==k.m&&g.mode!='rec'&&g.clk>nx.t-1.1*g.spb;const heardOff=g.heard&&g.heard.until>now&&(g.heard.m==k.m);
-  c.fillStyle=on&&(!g.ns.length||want||g.fx.some(f=>f.m==k.m&&now-f.t<300))?COL[k.m%12]:heardOff&&!want&&!g.fx.some(f=>f.m==k.m&&now-f.t<900)&&g.mode=='play'?'#b9b3cf':k.b?'#1a1828':'#fffdf6';
+ for(const k of keys){const on=g.press[k.m]>now,want=nx&&nx.m==k.m&&g.mode!='rec'&&g.clk>nx.t-1.1*g.spb&&(!bare()||g.wait>HINT);const heardOff=g.heard&&g.heard.until>now&&(g.heard.m==k.m);
+  c.fillStyle=on&&(!g.ns.length||want||g.mode=='listen'||g.fx.some(f=>f.m==k.m&&now-f.t<300))?COL[k.m%12]:heardOff&&!(nx&&nx.m==k.m&&!mem())&&!g.fx.some(f=>f.m==k.m&&now-f.t<900)&&g.mode=='play'?'#b9b3cf':k.b?'#1a1828':'#fffdf6';
   rr(k.x+1.5,k.y,k.w-3,k.h-2,[0,0,k.w*.12,k.w*.12]);c.fill();if(k.b){c.strokeStyle='#4b4768';c.lineWidth=2;c.stroke()}
   if(want){c.lineWidth=6;c.strokeStyle=COL[k.m%12];c.globalAlpha=.6+.4*Math.sin(now/130);rr(k.x+5,k.y+3,k.w-10,k.h-9,[0,0,k.w*.1,k.w*.1]);c.stroke();c.globalAlpha=1}
-  if(!k.b){const r=k.w*.33,y=k.y+k.h-r-9;c.fillStyle=COL[k.m%12];c.beginPath();c.arc(k.x+k.w/2,y,r,0,7);c.fill();const lab=nm(k.m);c.fillStyle='#1d1b3a';c.textAlign='center';c.textBaseline='middle';c.font=`800 ${r*(lab.length>2?.75:.95)}px "M PLUS Rounded 1c",sans-serif`;c.fillText(lab,k.x+k.w/2,y+1)}}
+  if(!k.b&&!bare()){const r=k.w*.33,y=k.y+k.h-r-9;c.fillStyle=COL[k.m%12];c.beginPath();c.arc(k.x+k.w/2,y,r,0,7);c.fill();const lab=nm(k.m);c.fillStyle='#1d1b3a';c.textAlign='center';c.textBaseline='middle';c.font=`800 ${r*(lab.length>2?.75:.95)}px "M PLUS Rounded 1c",sans-serif`;c.fillText(lab,k.x+k.w/2,y+1)}}
  g.fx=g.fx.filter(f=>now-f.t<900);for(const f of g.fx){const k=keys.find(k=>k.m==f.m),p=(now-f.t)/650;if(!k||p>1)continue;c.fillStyle=COL[f.m%12];c.globalAlpha=1-p;for(let i=0;i<10;i++){const a=i*.63+f.m,r=p*aw*1.5;c.beginPath();c.arc(k.x+k.w/2+Math.cos(a)*r,ky-aw*.5+Math.sin(a)*r*.8,7*(1-p)+2,0,7);c.fill()}c.globalAlpha=1}
  if(g.ns.length){c.fillStyle='#39366a';c.fillRect(0,0,W,5);c.fillStyle='#ffc933';c.fillRect(0,0,W*g.i/g.ns.length,5)}}
 let prev=performance.now();
@@ -273,9 +286,9 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,Math.max(0
  if(G&&!G.over){const g=G,n=g.ns[g.i];
   if(g.mode=='listen'){g.clk+=dt;if(n&&g.clk>=n.t){tone(n.m,0,Math.max(.5,n.d*1.1));g.press[n.m]=now+Math.min(400,n.d*700);g.fx.push({m:n.m,t:now});g.i++;if(g.i>=g.ns.length)finish()}}
   else if(g.mode=='play'){
-   if(!g.lv)g.clk=Math.min(n.t,g.clk+dt*(g.i?2.2:1));
+   if(!timed())g.clk=Math.min(n.t,g.clk+dt*(g.i?2.2:1));
    else{g.clk+=dt;if(g.clk>=n.t+GRACE){g.clk=n.t+GRACE;g.frozen=true}}
-   if(g.clk>=n.t){g.wait+=dt;if(g.wait>9&&g.wait-dt<=9)say(t('stuck'),5000)}}
+   if(g.clk>=n.t){g.wait+=dt;if(g.wait>9&&g.wait-dt<=9)say(t('stuck'),5000);if(mem()&&g.wait>HINT&&g.wait-dt<=HINT){g.missed.add(g.i);say(t('hint'),2500)}}}
   if(g.mode!='listen'&&an){an.getFloatTimeDomainData(buf);
    if(now>deafUntil){const r=ear.feed(buf,now/1000);$('lvl').style.width=Math.min(100,Math.sqrt(ear.level)*220)+'%';if(r)input(r.midi,Math.max(0,now/1000-r.t))}}}
  if(msgT&&now>msgT){$('msg').textContent='';msgT=0}
@@ -287,7 +300,7 @@ addEventListener('resize',layout);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(G&&G.mode=='listen')leave()}else if(ac&&G){ac.resume().catch(()=>{});awake(true);if(mic&&mic.getTracks()[0].readyState!='live'){const m=G.mode;if(m!='listen')micOn().then(ok=>{if(!ok)say(t('nomic'),6000)})}}});
 
 /* ---------- menus ---------- */
-function stars(el,v){el.replaceChildren(...[0,1,2].map(i=>{const e=document.createElement(v>>i&1?'em':'span');e.textContent='★';return e}));el.setAttribute('aria-label',[0,1,2].filter(i=>v>>i&1).length+'/3')}
+function stars(el,v){el.replaceChildren(...LV.map(i=>{const e=document.createElement(v>>i&1?'em':'span');e.textContent='★';return e}));el.setAttribute('aria-label',LV.filter(i=>v>>i&1).length+'/'+LV.length)}
 function tile(icon,name,sub,fn,cls=''){const b=document.createElement('button'),i=document.createElement('i'),s=document.createElement('span'),n=document.createElement('b');b.className='song '+cls;i.textContent=icon;n.textContent=name;s.append(n,sub);b.append(i,s);b.onclick=fn;return b}
 function home(){document.documentElement.lang=L;document.title=t('title');document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));document.querySelectorAll('[data-a]').forEach(e=>e.setAttribute('aria-label',t(e.dataset.a)));
  const row=s=>{const d=document.createElement('div');d.className='stars';stars(d,db.stars[s.id]||0);return tile(s.i||'🎵',songName(s),d,()=>openSong(s))};
@@ -295,8 +308,8 @@ function home(){document.documentElement.lang=L;document.title=t('title');docume
  const sm=document.createElement('small');sm.textContent=t('addS');$('s2').replaceChildren(tile('➕',t('add'),sm,()=>start(null,'rec'),'new'),...db.mine.map(row));
  $('langs').replaceChildren(...[['ja','日本語'],['en','English'],['fr','Français']].map(([k,n])=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',k==L);b.onclick=()=>{L=db.lang=k;keep();home()};return b}))}
 let cur=null;
-function openSong(s){cur=s;const v=db.stars[s.id]||0,nx=[0,1,2].find(i=>!(v>>i&1));$('pT').textContent=songName(s);stars($('pS'),v);$('bDel').hidden=!db.mine.includes(s);
- $('lvls').replaceChildren(...[0,1,2].map(i=>{const b=document.createElement('button'),ic=document.createElement('i'),x=document.createElement('span'),sm=document.createElement('small');b.className='lv'+(i==nx?' next':'');ic.textContent=['🐢','🚶','🚀'][i];x.textContent=t('l')[i];sm.textContent=t('ld')[i];x.append(sm);b.append(ic,x);if(v>>i&1)b.append('⭐');b.onclick=()=>start(s,'play',i);return b}));$('pick').hidden=false}
+function openSong(s){cur=s;const v=db.stars[s.id]||0,nx=LV.find(i=>!(v>>i&1));$('pT').textContent=songName(s);stars($('pS'),v);$('bDel').hidden=!db.mine.includes(s);
+ $('lvls').replaceChildren(...LV.map(i=>{const b=document.createElement('button'),ic=document.createElement('i'),x=document.createElement('span'),sm=document.createElement('small');b.className='lv'+(i==nx?' next':'');ic.textContent=['🐢','🚶','🚀','🙈','👻','🧩','🧠','👑'][i];x.textContent=(i+1)+'. '+t('l')[i];sm.textContent=t('ld')[i];x.append(sm);b.append(ic,x);if(v>>i&1)b.append('⭐');b.onclick=()=>start(s,'play',i);return b}));$('pick').hidden=false;const nb=$('lvls').querySelector('.next');$('pick').scrollTop=0;if(nb)nb.scrollIntoView({block:'nearest'})}
 $('bClose').onclick=()=>$('pick').hidden=true;$('pick').onclick=e=>{if(e.target==$('pick'))$('pick').hidden=true};
 $('bListen').onclick=()=>start(cur,'listen');
 $('bDel').onclick=()=>{if(confirm(t('delq'))){db.mine=db.mine.filter(s=>s!==cur);delete db.stars[cur.id];keep();hide();home()}};
