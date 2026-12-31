@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#17335c">
+<title>まがる！バウンドパス</title>
+<style>
+:root{--ink:#17335c;--chalk:#fdfaf0;--ball:#ee7420;--deep:#a8480c;--post:#ffd22e}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#9fd3ee;overscroll-behavior:none}
+body{position:fixed;inset:0;font-family:"Hiragino Maru Gothic ProN","M PLUS Rounded 1c","BIZ UDPGothic","Yu Gothic UI",sans-serif;font-weight:700;color:var(--ink);line-height:1.5;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:4px solid var(--post);outline-offset:2px}
+[hidden]{display:none!important}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.out{color:var(--chalk);-webkit-text-stroke:.24em var(--ink);paint-order:stroke fill}
+.big{background:var(--ball);color:#fff;border-radius:999px;padding:.5em 1.7em;font-size:clamp(22px,6vw,30px);box-shadow:0 6px 0 var(--deep);white-space:nowrap}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 var(--deep)}.big:disabled{background:#8c98a8;box-shadow:0 6px 0 #67717f}
+.pane{position:absolute;inset:0;padding:max(18px,env(safe-area-inset-top)) 18px max(20px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center}
+h1{font-size:clamp(42px,13vw,84px);line-height:1.12;font-weight:900;margin-top:3vh}h1 em{font-style:normal;color:var(--post)}
+.sheet{background:var(--chalk);border-radius:26px;padding:18px 20px;width:min(440px,100%);display:flex;flex-direction:column;gap:12px;align-items:center}
+.sheet ol{list-style:none;padding:0;text-align:left;display:grid;gap:8px;font-size:16px;line-height:1.45;width:100%}
+.sheet li span,#tip{word-break:keep-all}.sheet li{display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:center}.sheet li svg{width:34px;height:34px}
+.easy{display:flex;gap:10px;align-items:center;min-height:44px;font-size:16px}.easy input{width:26px;height:26px;accent-color:var(--ball)}
+#over{background:rgba(23,51,92,.45);justify-content:center}#over h2{font-size:28px;font-weight:900}#pts{font-size:84px;line-height:1;font-weight:900;color:var(--ball)}
+#hud{position:absolute;inset:0;pointer-events:none;overflow:hidden}#hud>*{position:absolute}
+#lives{left:14px;top:max(12px,env(safe-area-inset-top))}#lives div{display:flex;gap:4px}#lives i{width:25px;height:25px;border-radius:50%;background:var(--ball);border:3px solid var(--ink)}#lives i.x{background:rgba(253,250,240,.55)}
+#lives span,#score span{font-size:14px;display:block;line-height:1.4}
+#score{right:68px;top:max(8px,env(safe-area-inset-top));text-align:center;line-height:1}#n{font-size:44px;font-weight:900;color:var(--post)}
+#snd{position:absolute;right:12px;top:max(12px,env(safe-area-inset-top));width:46px;height:46px;background:var(--chalk);border-radius:15px;pointer-events:auto;display:grid;place-items:center}#snd svg{width:26px}#snd[aria-pressed=false] .w{display:none}#snd[aria-pressed=true] .m{display:none}
+#say{left:0;top:0;background:var(--chalk);border:4px solid var(--ink);border-radius:20px;padding:1px 16px;font-size:clamp(24px,7.4vw,38px);font-weight:900;white-space:nowrap;line-height:1.4}
+#say:after{content:"";position:absolute;left:calc(50% + var(--t,0px));bottom:-13px;width:18px;height:18px;margin-left:-9px;background:var(--chalk);border:solid var(--ink);border-width:0 4px 4px 0;transform:rotate(45deg)}
+#msg{left:0;right:0;top:44%;text-align:center;font-size:clamp(26px,8vw,46px);font-weight:900;line-height:1.25;padding:0 10px;opacity:0}#msg.on{animation:m 1.5s both}#msg.good{color:var(--post)}
+@keyframes m{0%{opacity:0;transform:scale(.6)}12%{opacity:1;transform:scale(1.08)}20%,80%{opacity:1;transform:scale(1)}100%{opacity:0}}
+#low{left:0;right:0;bottom:max(12px,env(safe-area-inset-bottom));padding:0 12px;text-align:center}
+#tip{font-size:clamp(15px,4.2vw,19px);margin-bottom:7px}
+#hands{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;max-width:520px;margin:0 auto;pointer-events:auto}
+#hands button{background:var(--chalk);border:4px solid var(--ink);border-radius:20px;padding:5px 2px 6px;font-size:clamp(12.5px,3.5vw,16px);line-height:1.2;white-space:nowrap}#hands svg{display:block;height:44px;margin:0 auto}
+#hands button[aria-pressed=true]{background:var(--post)}#hands button:active{transform:scale(.96)}
+#low.back #hands{visibility:hidden}
+@media (max-height:520px){h1{font-size:44px;margin:0}.pane{flex-direction:row;gap:18px}.sheet{padding:10px 16px;gap:6px}.sheet li{grid-template-columns:26px 1fr}.sheet li svg{width:26px;height:26px}.sheet ol{font-size:14px;gap:4px}#hands{max-width:400px}#hands svg{height:28px}#tip{margin-bottom:3px}#pts{font-size:56px}.big{font-size:20px}}
+@media (prefers-reduced-motion:reduce){#msg.on{animation:mm 1.5s both}@keyframes mm{0%,90%{opacity:1}100%{opacity:0}}}
+</style></head><body>
+<canvas id="cv"></canvas>
+<div id="hud" hidden>
+<div id="lives"><div></div><span class="out">ミス <b id="mn">0</b> / 5</span></div>
+<div id="score"><div id="n" class="out">0</div><span class="out">パス</span></div>
+<div id="say" hidden></div><div id="msg" class="out" role="status"></div>
+<div id="low"><div id="tip" class="out"></div><div id="hands">
+<button data-d="left" aria-pressed="false"><svg viewBox="0 0 48 48" fill="none" stroke="#17335c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M33 44V32C33 21 27 16 12 15M20 6 11 15l9 9"/></svg>ひだりに まがる</button>
+<button data-d="straight" aria-pressed="true"><svg viewBox="0 0 48 48" fill="none" stroke="#17335c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M24 44V8M14 17 24 7l10 10"/></svg>まっすぐ</button>
+<button data-d="right" aria-pressed="false"><svg viewBox="0 0 48 48" fill="none" stroke="#17335c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 44V32C15 21 21 16 36 15M28 6l9 9-9 9"/></svg>みぎに まがる</button></div></div></div>
+<section class="pane" id="title"><h1 class="out"><em>まがる！</em><br>バウンドパス</h1>
+<div class="sheet"><ol>
+<li><svg viewBox="0 0 34 34"><rect x="2" y="4" width="30" height="21" rx="8" fill="#fff" stroke="#17335c" stroke-width="3"/><path d="M12 23v8l8-8z" fill="#17335c"/><path d="M9 14.5h14m-5-5 5 5-5 5" fill="none" stroke="#ee7420" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ともだちが「みぎ！」と いったら、みぎに まがる 手を えらぶ</span></li>
+<li><svg viewBox="0 0 34 34"><circle cx="17" cy="17" r="14" fill="#ee7420" stroke="#17335c" stroke-width="3"/><path d="M3 17h28M17 3v28M7 7c7 6 7 14 0 20M27 7c-7 6-7 14 0 20" fill="none" stroke="#17335c" stroke-width="2"/></svg><span>ゆびで さわって ねらい、はなすと パス</span></li>
+<li><svg viewBox="0 0 34 34"><path d="M3 17h28M9 10l-7 7 7 7M25 10l7 7-7 7" fill="none" stroke="#17335c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>かえって くる ボールは、よこに うごいて キャッチ</span></li>
+<li><svg viewBox="0 0 34 34"><rect x="11" y="2" width="12" height="30" rx="3" fill="#ffd22e" stroke="#17335c" stroke-width="3"/><path d="M11 12h12M11 22h12" stroke="#17335c" stroke-width="3"/></svg><span>3本の はしらに ちゅうい。5かい ミスで ゲームオーバー</span></li></ol>
+<label class="easy"><input type="checkbox" id="easy">やさしい モード</label>
+<button class="big" id="go" disabled>よみこみちゅう</button></div></section>
+<section class="pane" id="over" hidden><div class="sheet"><h2>ゲームオーバー</h2><div><div id="pts">0</div>かい パスが つながった！</div><div id="best"></div><button class="big" id="again">もういちど</button><button id="home" style="min-height:44px;text-decoration:underline">さいしょに もどる</button></div></section>
+<button id="snd" aria-label="おと" aria-pressed="true"><svg viewBox="0 0 26 26" fill="none" stroke="#17335c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v6h4l6 5V5L7 10z" fill="#17335c"/><path class="w" d="M17 9c2 2 2 6 0 8M20 6c4 4 4 10 0 14"/><path class="m" d="m18 10 6 6m0-6-6 6"/></svg></button>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","./sim.js":"./sim.js?v=1","./scene.js":"./scene.js?v=1"}}</script>
+<script type="module" src="main.js?v=1" onerror="document.getElementById('go').textContent='ひらきなおしてね'"></script>
+</body></html>
