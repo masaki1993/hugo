@@ -63,13 +63,16 @@ input{font:inherit;color:inherit;width:100%;padding:10px 14px;border-radius:14px
  <p class="lead" data-t="lead"></p>
  <h2 data-t="easy"></h2><div class="songs" id="s0"></div>
  <h2 data-t="next"></h2><div class="songs" id="s1"></div>
- <h2 data-t="mine"></h2><div class="songs" id="s2"></div>
- <p class="fine" data-t="fine"></p><p class="fine"><a href="../" data-t="list"></a></p>
+ <h2 data-t="fam"></h2><div class="songs" id="s2"></div>
+ <h2 data-t="hard"></h2><div class="songs" id="s4"></div>
+ <h2 data-t="xmas"></h2><div class="songs" id="s3"></div>
+ <h2 data-t="mine"></h2><div class="songs" id="sm"></div>
+ <p style="margin-top:22px"><button class="ghost" id="bTuneH" data-t="tuneB"></button></p><p class="fine" data-t="fine"></p><p class="fine"><a href="../" data-t="list"></a></p>
 </div></main>
 <section id="play" hidden><canvas id="cv"></canvas>
  <div id="hud"><button id="bBack" data-a="back">✕</button><button id="bAgain" data-a="again">↺</button><div id="ttl"></div>
   <button id="bUndo" data-t="undo"></button><button id="bDone" class="go" data-t="done"></button>
-  <button id="bMinus" data-a="smaller">−</button><button id="bPlus" data-a="larger">＋</button>
+  <button id="bTune" data-a="tune">🎯</button><button id="bMinus" data-a="smaller">−</button><button id="bPlus" data-a="larger">＋</button>
   <div id="mic"><span id="heard">🎤</span><u><s id="lvl"></s></u></div></div>
  <div id="msg" class="big" aria-live="polite"></div></section>
 <div class="modal" id="pick" hidden><div class="card" role="dialog" aria-modal="true"><div class="t big" id="pT"></div><div class="stars" id="pS"></div>
@@ -84,38 +87,40 @@ input{font:inherit;color:inherit;width:100%;padding:10px 14px;border-radius:14px
 // Hears one piano note at a time. feed() takes the newest 4096 samples about 60 times a second and
 // returns {midi,t} once per key press; t is when the key was struck, not when the pitch became clear.
 class NoteEar{
- constructor(sr){this.sr=sr;this.N=4096;this.lo=43;this.hi=88;
+ constructor(sr){this.sr=sr;this.N=4096;this.lo=43;this.hi=88;this.cal=0;this.raw=null; // cal: how far this piano (or this microphone) is from standard pitch, in semitones
+  
   const N=this.N;this.win=new Float32Array(N);for(let i=0;i<N;i++)this.win[i]=.5-.5*Math.cos(2*Math.PI*i/N);
   this.cos=new Float32Array(N/2);this.sin=new Float32Array(N/2);for(let i=0;i<N/2;i++){this.cos[i]=Math.cos(2*Math.PI*i/N);this.sin[i]=Math.sin(2*Math.PI*i/N)}
   this.reset()}
- reset(){this.hist=[];this.on=null;this.last=null;this.lastOn=-9;this.floor=.002;this.level=0;this.drift=null;this.driftN=0}
+ reset(){this.hist=[];this.on=null;this.last=null;this.lastOn=-9;this.floor=.002;this.level=0;this.drift=null;this.driftN=0;this.soft=null;this.softN=0;this.flip=0}
  spectrum(x){const N=this.N,re=new Float32Array(N),im=new Float32Array(N);
   for(let i=0,j=0;i<N;i++){re[j]=x[i]*this.win[i];let m=N>>1;while(m>=1&&j&m){j^=m;m>>=1}j|=m}
   for(let s=2;s<=N;s<<=1){const h=s>>1,st=N/s;for(let i=0;i<N;i+=s)for(let k=0;k<h;k++){const c=this.cos[k*st],d=this.sin[k*st],a=i+k,b=a+h,
    tr=re[b]*c+im[b]*d,ti=im[b]*c-re[b]*d;re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti}}
   const n=Math.min(N/2,Math.ceil(5200*N/this.sr)),o=new Float32Array(n);for(let i=0;i<n;i++)o[i]=Math.hypot(re[i],im[i])*4/N;return o}
+ hz(m){return 440*2**((m+this.cal-69)/12)}
  // YIN pitch on the newest samples
- pitch(x){const sr=this.sr,W=Math.min(1536,Math.round(sr*.032)),maxL=Math.ceil(sr/(440*2**((this.lo-69-.7)/12))),minL=Math.floor(sr/(440*2**((this.hi-69+.7)/12))),s=x.length-W-maxL;
+ pitch(x){this.raw=null;const sr=this.sr,W=Math.min(1536,Math.round(sr*.032)),maxL=Math.ceil(sr/(440*2**((this.lo-69-.7)/12))),minL=Math.floor(sr/(440*2**((this.hi-69+.7)/12))),s=x.length-W-maxL;
   const d=new Float32Array(maxL+1);let run=0,best=-1;
   for(let L=1;L<=maxL;L++){let q=0;for(let i=0;i<W;i+=2){const v=x[s+i]-x[s+i+L];q+=v*v}run+=q;d[L]=run?q*L/run:1}
   for(let L=minL;L<maxL;L++)if(d[L]<.14){while(L+1<maxL&&d[L+1]<d[L])L++;best=L;break}
   if(best<0)return null;const a=d[best-1],b=d[best],c=d[best+1],den=a-2*b+c,p=best+(den?(a-c)/(2*den):0);
-  const m=69+12*Math.log2(sr/p/440),r=Math.round(m);return Math.abs(m-r)<.42&&r>=this.lo&&r<=this.hi?r:null}
+  const m=69+12*Math.log2(sr/p/440)-this.cal,r=Math.round(m);this.raw=m;return Math.abs(m-r)<.42&&r>=this.lo&&r<=this.hi?r:null}
  // strongest note among the sound that is new since just before the key press (older strings may still ring)
  fresh(now,old){const bin=this.sr/this.N,sc=[];let top=0;
-  for(let m=this.lo;m<=this.hi;m++){const f=440*2**((m-69)/12);let s=0,h1=0;
+  for(let m=this.lo;m<=this.hi;m++){const f=this.hz(m);let s=0,h1=0;
    for(let h=1;h<=5;h++){const c=f*h/bin,r=Math.max(1,c*.012);let pk=0;for(let i=Math.max(1,Math.round(c-r));i<=c+r&&i<now.length;i++)pk=Math.max(pk,now[i]-1.1*old[i]);
     const g=Math.sqrt(Math.max(0,pk));if(h==1)h1=g;s+=g*[0,1,.7,.5,.35,.25][h]}
    s=h1>0?s*Math.min(1,.35+h1*1.6/(s||1)):0;sc.push(s);top=Math.max(top,s)}
   const i=sc.indexOf(top);let second=0;sc.forEach((v,j)=>{if(Math.abs(j-i)>1&&(j-i)%12)second=Math.max(second,v)});
   let mx=0;for(const v of now)mx=Math.max(mx,v);
-  const ff=440*2**((this.lo+i-69)/12),own=this.peak(now,ff)-this.peak(old,ff);
+  const ff=this.hz(this.lo+i),own=this.peak(now,ff)-this.peak(old,ff);
   return top>.02&&top>second*1.12&&own>mx*.1?this.lo+i:null}
  peak(sp,f){const c=f*this.N/this.sr,r=Math.max(1,c*.012);let p=0;for(let i=Math.max(1,Math.round(c-r));i<=c+r&&i<sp.length;i++)p=Math.max(p,sp[i]);return p}
  // the same key again must lift several overtones at once; a long note that only wavers does not
- struck(now,old,m){let n=0;const f=440*2**((m-69)/12);for(let h=1;h<=6;h++)if(this.peak(now,f*h)>this.peak(old,f*h)*1.12+.0003)n++;return n>=3}
+ struck(now,old,m){let n=0;const f=this.hz(m);for(let h=1;h<=6;h++)if(this.peak(now,f*h)>this.peak(old,f*h)*1.12+.0003)n++;return n>=3}
  // two octaves of a note look alike: the lower one is real only if its own odd overtones sound
- octave(now,old,lo){const f=440*2**((lo-69)/12),d=h=>Math.max(0,this.peak(now,f*h)-this.peak(old,f*h));return d(1)+d(3)>.2*(d(2)+d(4))?lo:lo+12}
+ octave(now,old,lo){const f=this.hz(lo),d=h=>Math.max(0,this.peak(now,f*h)-this.peak(old,f*h));return d(1)+d(3)>.2*(d(2)+d(4))?lo:lo+12}
  feed(x,t){let e=0;const n=640;for(let i=x.length-n;i<x.length;i++)e+=x[i]*x[i];e=Math.sqrt(e/n);this.level=e;
   this.floor=e<this.floor?this.floor*.8+e*.2:Math.min(.012,this.floor*1.0015);
   const gate=Math.max(.004,this.floor*3),H=this.hist;while(H.length&&t-H[0].t>.16)H.shift();
@@ -137,6 +142,10 @@ class NoteEar{
    return null}
   if(e>gate&&t-this.lastOn>.16){const p=this.pitch(x),was=H[0].e;
    if(p!=null&&this.last!=null&&(p-this.last)%12&&e>was*.45){if(p===this.drift)this.driftN++;else{this.drift=p;this.driftN=1}if(this.driftN>=4){this.driftN=0;const f=this.fresh(this.spectrum(x),this.spectrum(H[0].x));if(f!=null&&(f-p)%12==0){this.lastOn=t;return emit(f,t-.11)}}}else this.driftN=0}
+  // a soft key under a note that still rings hardly changes the loudness, so also look for a new tone in the spectrum
+  if(e>gate&&this.last!=null&&t-this.lastOn>.16&&H[0]&&t-H[0].t>.1&&(this.flip^=1)){const now=this.spectrum(x),old=H[0].s||(H[0].s=this.spectrum(H[0].x)),f=this.fresh(now,old),d=f==null?0:f-this.last;
+   if(f!=null&&d%12&&![19,28,31,34].includes(d)&&this.struck(now,old,f)){if(f===this.soft)this.softN++;else{this.soft=f;this.softN=1}
+    if(this.softN>=2){this.soft=null;this.softN=0;this.lastOn=t;return emit(f,t-.1)}}else{this.soft=null;this.softN=0}}
   return null}
 }
 /*DETECTOR-END*/
@@ -145,21 +154,21 @@ class NoteEar{
 'use strict';
 const $=s=>document.getElementById(s);
 const T={
-ja:{title:'やじるしピアノ',lead:'うえから おちてくる やじるしの けんばんを ひいてね。ただしい おとが きこえるまで、やじるしは まっているよ。タブレットを ピアノの うえに おいて はじめよう！',easy:'やさしい うた（5ほんの ゆびで ひける）',next:'つぎの うた',mine:'じぶんの うた',add:'うたを つくる',addS:'すきな うたを ひいて とっておく',
+ja:{title:'やじるしピアノ',lead:'うえから おちてくる やじるしの けんばんを ひいてね。ただしい おとが きこえるまで、やじるしは まっているよ。タブレットを ピアノの うえに おいて はじめよう！',easy:'やさしい うた（5ほんの ゆびで ひける）',next:'つぎの うた',fam:'ゆうめいな うた',xmas:'クリスマスの うた',hard:'むずかしい きょく',mine:'じぶんの うた',add:'うたを つくる',addS:'すきな うたを ひいて とっておく',
 fine:'おうちの方へ：マイクの音はこのタブレットの中だけで使い、録音や送信はしません。「うたを つくる」で弾いた曲も、このタブレットにだけ保存されます。＋と−で、画面の鍵盤を本物の鍵盤の大きさに合わせられます。',list:'ゲームの いちらんへ',
-back:'もどる',again:'もういちど',undo:'ひとつ けす',done:'できた',smaller:'けんばんを ちいさく',larger:'けんばんを おおきく',listen:'👂 きいてみる',del:'この うたを けす',delq:'この うたを けしますか？',close:'とじる',songs:'うたを えらぶ',name:'うたの なまえ',save:'とっておく',discard:'やめる',
+tune:'おとあわせ',tuneB:'🎯 おとあわせ（ちがう おとに なるとき）',tuneGo:'ひかっている けんばんを、ほんものの ピアノで ゆっくり 1かい ひいてね',tuneNo:'もういちど ドから やってみよう',tuneOk:'おとあわせ できた！',off:'ちがう おとに なるときは 🎯 を おしてね',back:'もどる',again:'もういちど',undo:'ひとつ けす',done:'できた',smaller:'けんばんを ちいさく',larger:'けんばんを おおきく',listen:'👂 きいてみる',del:'この うたを けす',delq:'この うたを けしますか？',close:'とじる',songs:'うたを えらぶ',name:'うたの なまえ',save:'とっておく',discard:'やめる',
 l:['まっててくれる','ゆっくり リズム','ほんものの はやさ','やじるしの なまえが きえる','やじるしが きえる','やじるしは ちょっとだけ','おぼえて ひく','コンサート'],ld:['いそがなくて いいよ。ただしい けんばんを さがそう','やじるしが せんに ついた ときに ひこう','ぴったりの リズムで ひけるかな','やじるしに ドレミは なし。いろと ばしょを よく みよう','やじるしは とちゅうで きえるよ。どこだったかな','3つに 1つだけ やじるしが でるよ。あとは おぼえてね','やじるしは なし！じぶんの はやさで ひこう','やじるしなしで、リズムも きれいに ひこう'],mem:'おぼえて ひいてみよう',next1:'つぎは どこ？',hint:'ヒントだよ！',both:(a,b)=>`おと ${a}%・リズム ${b}%`,needN:n=>`${n}% で ほしが もらえるよ`,champ:'ぜんぶ おぼえたね！',
 first:'この けんばんを ひいてね',nomic:'マイクが つかえないので、がめんの けんばんを タッチしてね',stuck:'おとが とどかない ときは、がめんの けんばんを タッチしても いいよ',good:'ぴったり！',ok:'いいね！',late:'まってたよ！',yes:'せいかい！',
 r1:'さいごまで ひけた！',r2:['もういちど ゆっくり ひいてみよう','いい リズム！','かんぺき！'],need:n=>`リズムが ${n}% で ほしが もらえるよ`,nl:'つぎの レベルへ',rec:'すきな うたを ひいてね',recT:'うたを つくる',few:'まず なにか ひいてね',listenT:'きいてみよう',full:'とっておけませんでした'},
-en:{title:'Arrow Piano',lead:'Play the key each arrow lands on. The arrow waits until it hears the right note. Put your tablet on the piano and start!',easy:'Easy songs (five fingers)',next:'Next songs',mine:'My songs',add:'Make a song',addS:'Play a song you love and keep it',
+en:{title:'Arrow Piano',lead:'Play the key each arrow lands on. The arrow waits until it hears the right note. Put your tablet on the piano and start!',easy:'Easy songs (five fingers)',next:'Next songs',fam:'Famous songs',xmas:'Christmas songs',hard:'Challenge pieces',mine:'My songs',add:'Make a song',addS:'Play a song you love and keep it',
 fine:'For parents: microphone sound is used only on this tablet. It is never recorded or sent. Songs from “Make a song” are kept only on this tablet. Use + and − to match the keys on screen to the size of your real keys.',list:'All games',
-back:'Back',again:'Again',undo:'Undo note',done:'Done',smaller:'Smaller keys',larger:'Larger keys',listen:'👂 Listen first',del:'Delete song',delq:'Delete this song?',close:'Close',songs:'Pick a song',name:'Name your song',save:'Keep it',discard:'Throw away',
+tune:'Match my piano',tuneB:'🎯 Match my piano (if it hears wrong notes)',tuneGo:'On your real piano, play the glowing key once, slowly',tuneNo:'Let’s try again from ド',tuneOk:'Matched!',off:'If it hears the wrong note, tap 🎯',back:'Back',again:'Again',undo:'Undo note',done:'Done',smaller:'Smaller keys',larger:'Larger keys',listen:'👂 Listen first',del:'Delete song',delq:'Delete this song?',close:'Close',songs:'Pick a song',name:'Name your song',save:'Keep it',discard:'Throw away',
 l:['It waits for you','Slow rhythm','Real speed','Arrows without names','Vanishing arrows','Just a few arrows','From memory','Concert'],ld:['No hurry. Find the right key','Play when the arrow touches the line','Can you play in perfect rhythm?','No names on the arrows. Watch the color and place','Arrows vanish on the way down. Where was it going?','Only one arrow in three. Remember the rest','No arrows! Play at your own speed','No arrows, and a lovely rhythm too'],mem:'Play it from memory',next1:'What comes next?',hint:'Here’s a hint!',both:(a,b)=>`Notes ${a}% · Rhythm ${b}%`,needN:n=>`Reach ${n}% to win the star`,champ:'You know it by heart!',
 first:'Play this key',nomic:'No microphone, so tap the keys on the screen',stuck:'If it can’t hear you, tap the key on the screen',good:'Perfect!',ok:'Good!',late:'Got it!',yes:'Yes!',
 r1:'You played the whole song!',r2:['Try it slowly once more','Great rhythm!','Perfect!'],need:n=>`Reach ${n}% rhythm to win the star`,nl:'Next level',rec:'Play a song you love',recT:'Make a song',few:'Play something first',listenT:'Listen',full:'Could not save'},
-fr:{title:'Piano à flèches',lead:'Joue la touche où tombe chaque flèche. La flèche attend d’entendre la bonne note. Pose la tablette sur le piano et c’est parti !',easy:'Chansons faciles (cinq doigts)',next:'Chansons suivantes',mine:'Mes chansons',add:'Créer une chanson',addS:'Joue une chanson que tu aimes et garde-la',
+fr:{title:'Piano à flèches',lead:'Joue la touche où tombe chaque flèche. La flèche attend d’entendre la bonne note. Pose la tablette sur le piano et c’est parti !',easy:'Chansons faciles (cinq doigts)',next:'Chansons suivantes',fam:'Airs célèbres',xmas:'Chants de Noël',hard:'Morceaux difficiles',mine:'Mes chansons',add:'Créer une chanson',addS:'Joue une chanson que tu aimes et garde-la',
 fine:'Pour les parents : le son du micro reste sur cette tablette, rien n’est enregistré ni envoyé. Les chansons créées sont gardées seulement sur cette tablette. Avec + et −, ajuste les touches à la taille de ton vrai clavier.',list:'Tous les jeux',
-back:'Retour',again:'Encore',undo:'Effacer une note',done:'Fini',smaller:'Touches plus petites',larger:'Touches plus grandes',listen:'👂 Écouter d’abord',del:'Supprimer',delq:'Supprimer cette chanson ?',close:'Fermer',songs:'Choisir une chanson',name:'Nom de ta chanson',save:'Garder',discard:'Jeter',
+tune:'Accorder avec mon piano',tuneB:'🎯 Accorder avec mon piano (si les notes sont fausses)',tuneGo:'Sur ton vrai piano, joue une fois, lentement, la touche qui brille',tuneNo:'On recommence depuis ド',tuneOk:'C’est accordé !',off:'Si j’entends une autre note, touche 🎯',back:'Retour',again:'Encore',undo:'Effacer une note',done:'Fini',smaller:'Touches plus petites',larger:'Touches plus grandes',listen:'👂 Écouter d’abord',del:'Supprimer',delq:'Supprimer cette chanson ?',close:'Fermer',songs:'Choisir une chanson',name:'Nom de ta chanson',save:'Garder',discard:'Jeter',
 l:['Elle t’attend','Rythme lent','Vraie vitesse','Flèches sans nom','Flèches qui s’effacent','Quelques flèches','Par cœur','Concert'],ld:['Prends ton temps, trouve la bonne touche','Joue quand la flèche touche la ligne','Sauras-tu jouer en rythme parfait ?','Plus de nom sur les flèches. Regarde la couleur et la place','Les flèches s’effacent en route. Où allaient-elles ?','Une flèche sur trois. Souviens-toi du reste','Sans flèches ! Joue à ta vitesse','Sans flèches, et avec un beau rythme'],mem:'Joue de mémoire',next1:'Et ensuite ?',hint:'Voici un indice !',both:(a,b)=>`Notes ${a}% · Rythme ${b}%`,needN:n=>`Atteins ${n}% pour gagner l’étoile`,champ:'Tu la connais par cœur !',
 first:'Joue cette touche',nomic:'Pas de micro : touche le clavier de l’écran',stuck:'Si je ne t’entends pas, touche la touche à l’écran',good:'Parfait !',ok:'Bien !',late:'Voilà !',yes:'Oui !',
 r1:'Tu as joué toute la chanson !',r2:['Essaie encore, doucement','Super rythme !','Parfait !'],need:n=>`Atteins ${n}% de rythme pour gagner l’étoile`,nl:'Niveau suivant',rec:'Joue une chanson que tu aimes',recT:'Créer une chanson',few:'Joue d’abord quelque chose',listenT:'Écoute',full:'Impossible de garder'}};
@@ -167,7 +176,7 @@ r1:'Tu as joué toute la chanson !',r2:['Essaie encore, doucement','Super rythme
 const NAMES=['ド','ド♯','レ','レ♯','ミ','ファ','ファ♯','ソ','ソ♯','ラ','ラ♯','シ'];
 // ド light blue, レ orange, ミ green, ファ skin, ソ pink, ラ grey, シ purple; black keys sit between their neighbours
 const COL=['#5ccbf5','#adb191','#ff9829','#a5b142','#4bca5b','#f8cba6','#fca5ad','#ff7fb4','#d599b6','#abb2b9','#aa91dc','#a970ff'];
-// All tunes below are traditional or long out of copyright. note:beats, "-" is a rest.
+// All tunes below are traditional or out of copyright (composers died by 1934). note:beats, "-" is a rest.
 const ODE='E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 ';
 const SONGS=[
 {id:'ukko',g:0,i:'⛵',bpm:112,n:{ja:'ノアの おじいさん（フィンランドで うたわれる うた）',en:'Ukko Nooa (sung in Finland)',fr:'Ukko Nooa (chantée en Finlande)'},s:'C4 C4 C4 E4 D4 D4 D4 F4 E4 E4 D4 D4 C4:4 E4 E4 E4 E4 G4:2 F4:2 D4 D4 D4 D4 F4:2 E4:2 C4 C4 C4 E4 D4 D4 D4 F4 E4 E4 D4 D4 C4:4'},
@@ -180,9 +189,41 @@ const SONGS=[
 {id:'star',g:1,i:'⭐',bpm:104,n:{ja:'きらきらぼし',en:'Twinkle, Twinkle, Little Star',fr:'Ah ! vous dirai-je, maman'},s:'C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2 G4 G4 F4 F4 E4 E4 D4:2 G4 G4 F4 F4 E4 E4 D4:2 C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2'},
 {id:'frog',g:1,i:'🐸',bpm:112,n:{ja:'かえるの がっしょう',en:'Frog Song',fr:'La chanson des grenouilles'},s:'C4 D4 E4 F4 E4 D4 C4:2 E4 F4 G4 A4 G4 F4 E4:2 C4 - C4 - C4 - C4 - C4:.5 C4:.5 D4:.5 D4:.5 E4:.5 E4:.5 F4:.5 F4:.5 E4 D4 C4:2'},
 {id:'jacques',g:1,i:'🛎️',bpm:104,n:{ja:'フレール ジャック',en:'Frère Jacques',fr:'Frère Jacques'},s:'C4 D4 E4 C4 C4 D4 E4 C4 E4 F4 G4:2 E4 F4 G4:2 G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 C4 G3 C4:2 C4 G3 C4:2'},
-{id:'ode',g:1,i:'🎶',bpm:112,n:{ja:'よろこびの うた',en:'Ode to Joy',fr:'L’Hymne à la joie'},s:ODE+'E4:1.5 D4:.5 D4:2 '+ODE+'D4:1.5 C4:.5 C4:2'}];
+{id:'ode',g:1,i:'🎶',bpm:112,n:{ja:'よろこびの うた',en:'Ode to Joy',fr:'L’Hymne à la joie'},s:ODE+'E4:1.5 D4:.5 D4:2 '+ODE+'D4:1.5 C4:.5 C4:2'},
+{id:'london',g:1,i:'🌉',bpm:116,n:{ja:'ロンドンばし',en:'London Bridge',fr:'Le pont de Londres'},s:'G4:1.5 A4:.5 G4 F4 E4 F4 G4:2 D4 E4 F4:2 E4 F4 G4:2 G4:1.5 A4:.5 G4 F4 E4 F4 G4:2 D4:2 G4:2 E4 C4:3'},
+{id:'row',g:1,i:'🚣',bpm:112,n:{ja:'こげ こげ ボート',en:'Row, Row, Row Your Boat',fr:'Rame, rame, rame donc'},s:'C4:1.5 C4:1.5 C4 D4:.5 E4:1.5 E4 D4:.5 E4 F4:.5 G4:3 C5:.5 C5:.5 C5:.5 G4:.5 G4:.5 G4:.5 E4:.5 E4:.5 E4:.5 C4:.5 C4:.5 C4:.5 G4 F4:.5 E4 D4:.5 C4:3'},
+{id:'saints',g:1,i:'🎺',bpm:132,n:{ja:'せいじゃの こうしん',en:'When the Saints Go Marching In',fr:'Oh When the Saints'},s:'C4 E4 F4 G4:4 - C4 E4 F4 G4:4 - C4 E4 F4 G4:2 E4:2 C4:2 E4:2 D4:4 - E4 E4 D4 C4:3 C4 E4:2 G4 G4 G4 F4:3 - - E4 F4 G4:2 E4:2 C4:2 D4:2 C4:4'},
+{id:'mac',g:1,i:'🐮',bpm:116,n:{ja:'ゆかいな まきば',en:'Old MacDonald Had a Farm',fr:'Le vieux MacDonald'},s:'C5 C5 C5 G4 A4 A4 G4:2 E5 E5 D5 D5 C5:3 G4 C5 C5 C5 G4 A4 A4 G4:2 E5 E5 D5 D5 C5:3 G4:.5 G4:.5 C5 C5 C5 G4:.5 G4:.5 C5 C5 C5:2 C5:.5 C5:.5 C5 C5:.5 C5:.5 C5 C5:.5 C5:.5 C5:.5 C5:.5 C5 C5 C5 C5 C5 G4 A4 A4 G4:2 E5 E5 D5 D5 C5:4'},
+{id:'susanna',g:1,i:'🪕',bpm:120,n:{ja:'おお スザンナ',en:'Oh! Susanna',fr:'Oh ! Susanna'},s:'C4:.5 D4:.5 E4 G4 G4:1.5 A4:.5 G4 E4 C4:1.5 D4:.5 E4 E4 D4 C4 D4:3 C4:.5 D4:.5 E4 G4 G4:1.5 A4:.5 G4 E4 C4:1.5 D4:.5 E4 E4 D4 D4 C4:4 F4:2 F4:2 A4 A4:2 A4 G4 G4 E4 C4 D4:3 C4:.5 D4:.5 E4 G4 G4:1.5 A4:.5 G4 E4 C4:1.5 D4:.5 E4 E4 D4 D4 C4:3'},
+{id:'yankee',g:1,i:'⛰️',bpm:132,n:{ja:'アルプス いちまんじゃく',en:'Yankee Doodle',fr:'Yankee Doodle'},s:'C5 C5 D5 E5 C5 E5 D5 G4 C5 C5 D5 E5 C5:2 B4:2 C5 C5 D5 E5 F5 E5 D5 C5 B4 G4 A4 B4 C5:2 C5:2 A4:1.5 B4:.5 A4 G4 A4 B4 C5:2 G4:1.5 A4:.5 G4 F4 E4:2 G4:2 A4:1.5 B4:.5 A4 G4 A4 B4 C5 A4 G4 C5 B4 D5 C5:2 C5:2'},
+{id:'sakura',g:2,i:'🌸',bpm:88,n:{ja:'さくら さくら',en:'Sakura, Sakura',fr:'Sakura, Sakura'},s:'A4 A4 B4:2 A4 A4 B4:2 A4 B4 C5 B4 A4 B4:.5 A4:.5 F4:2 E4 C4 E4 F4 E4 E4:.5 C4:.5 B3:2 A4 B4 C5 B4 A4 B4:.5 A4:.5 F4:2 E4 C4 E4 F4 E4 E4:.5 C4:.5 B3:2 A4 A4 B4:2 A4 A4 B4:2 E4 F4 B4:.5 A4:.5 F4 E4:4'},
+{id:'kojo',g:2,i:'🏯',bpm:80,n:{ja:'こうじょうの つき',en:'Moon over the Ruined Castle',fr:'La lune sur le château en ruine'},s:'E4 E4 A4 B4 C5 B4 A4:2 F4 F4 E4 D4 E4:3 - E4 E4 A4 B4 C5 B4 A4:2 F4 D4 E4:1.5 E4:.5 A3:3 - C4 C4 B3 A3 F4 F4 E4:2 D4 E4 F4 F4 E4:3 - E4 E4 A4 B4 C5 B4 A4:2 F4 D4 E4:1.5 E4:.5 A3:3'},
+{id:'auld',g:2,i:'✨',bpm:96,n:{ja:'ほたるの ひかり',en:'Auld Lang Syne',fr:'Ce n’est qu’un au revoir'},s:'C4 F4:1.5 F4:.5 F4 A4 G4:1.5 F4:.5 G4 A4 F4:1.5 F4:.5 A4 C5 D5:3 D5 C5:1.5 A4:.5 A4 F4 G4:1.5 F4:.5 G4 A4 F4:1.5 D4:.5 D4 C4 F4:3 D5 C5:1.5 A4:.5 A4 F4 G4:1.5 F4:.5 G4 D5 C5:1.5 A4:.5 A4 C5 D5:3 D5 C5:1.5 A4:.5 A4 F4 G4:1.5 F4:.5 G4 A4 F4:1.5 D4:.5 D4 C4 F4:3'},
+{id:'clock',g:2,i:'🕰️',bpm:104,n:{ja:'おおきな ふるどけい（はじめの ところ）',en:'My Grandfather’s Clock (opening)',fr:'L’horloge de grand-père (début)'},s:'G4 C5 B4:.5 C5:.5 D5 C5:.5 D5:.5 E5 F5:.5 E5:.5 A4 D5:.5 D5:.5 C5 C5:.5 C5:.5 B4 A4:.5 B4:.5 C5:3 G4 C5 B4:.5 C5:.5 D5 C5:.5 D5:.5 E5 F5:.5 E5:.5 A4 D5:.5 D5:.5 C5 C5:.5 C5:.5 B4 A4:.5 B4:.5 C5:3'},
+{id:'home',g:2,i:'🌇',bpm:76,n:{ja:'いえじ（とおき やまに ひは おちて）',en:'Going Home (New World Symphony)',fr:'Largo (Symphonie du Nouveau Monde)'},s:'E4:1.5 G4:.5 G4:2 E4:1.5 D4:.5 C4:2 D4 E4 G4 E4 D4:4 E4:1.5 G4:.5 G4:2 E4:1.5 D4:.5 C4:2 D4 E4 D4:1.5 C4:.5 C4:4 A4:1.5 C5:.5 C5:2 B4 G4 A4:2 A4 C5 B4 G4 A4:4 A4:1.5 C5:.5 C5:2 B4 G4 A4:2 A4 C5 B4 G4 A4:4 E4:1.5 G4:.5 G4:2 E4:1.5 D4:.5 C4:2 D4 E4 G4 E4 D4:4 E4:1.5 G4:.5 G4:2 E4:1.5 D4:.5 C4:2 D4 E4 D4:1.5 C4:.5 C4:4'},
+{id:'amazing',g:2,i:'🕊️',bpm:92,n:{ja:'アメイジング グレイス',en:'Amazing Grace',fr:'Amazing Grace'},s:'G4 C5:2 E5:.5 C5:.5 E5:2 D5 C5:2 A4 G4:2 G4 C5:2 E5:.5 C5:.5 E5:2 D5 G5:3 - - E5 G5:2 E5:.5 C5:.5 E5:2 D5 C5:2 A4 G4:2 G4 C5:2 E5:.5 C5:.5 E5:2 D5 C5:3'},
+{id:'aura',g:2,i:'💛',bpm:100,n:{ja:'オーラ リー',en:'Aura Lee',fr:'Aura Lee'},s:'G4 C5 B4 C5 D5 A4 D5:2 C5 B4 A4 B4 C5:4 G4 C5 B4 C5 D5 A4 D5:2 C5 B4 A4 B4 C5:4 E5 E5 E5:2 E5 E5 E5:2 E5 D5 C5 D5 E5:4 E5 E5 F5 E5 D5 A4 D5:2 C5 B4 A4 B4 C5:4'},
+{id:'lullaby',g:2,i:'😴',bpm:84,n:{ja:'ブラームスの こもりうた',en:'Brahms’ Lullaby',fr:'Berceuse de Brahms'},s:'E4:.5 E4:.5 G4:2 E4:.5 E4:.5 G4:2 E4:.5 G4:.5 C5 B4:1.5 A4:.5 A4 G4 D4:.5 E4:.5 F4:2 D4:.5 E4:.5 F4:2 D4:.5 F4:.5 B4:.5 A4:.5 G4 B4 C5:2 C4:.5 C4:.5 C5:2 A4:.5 F4:.5 G4:2 E4:.5 C4:.5 F4 G4 A4 G4:2 C4:.5 C4:.5 C5:2 A4:.5 F4:.5 G4:2 E4:.5 C4:.5 F4 E4 D4 C4:2'},
+{id:'bridal',g:2,i:'👰',bpm:92,n:{ja:'けっこん こうしんきょく（ワーグナー）',en:'Here Comes the Bride (Wagner)',fr:'Marche nuptiale (Wagner)'},s:'G4:2 C5:1.5 C5:.5 C5:4 G4:2 D5:1.5 B4:.5 C5:4 G4:2 C5:1.5 F5:.5 F5:2 E5:1.5 D5:.5 C5:2 B4:1.5 C5:.5 D5:4 G4:2 C5:1.5 C5:.5 C5:4 G4:2 D5:1.5 B4:.5 C5:4 G4:2 C5:1.5 E5:.5 G5:2 E5:1.5 C5:.5 A4:2 D5:1.5 E5:.5 C5:4'},
+{id:'morning',g:2,i:'🌅',bpm:120,n:{ja:'あさ（ペール ギュント）',en:'Morning Mood (Peer Gynt)',fr:'Au matin (Peer Gynt)'},s:'G5 E5 D5 C5 D5 E5 G5 E5 D5 C5 D5:.5 E5:.5 D5:.5 E5:.5 G5 E5 G5 A5 E5 A5 G5 E5 D5 C5:3'},
+{id:'silent',g:3,i:'🌟',bpm:88,n:{ja:'きよし この よる',en:'Silent Night',fr:'Douce nuit'},s:'G4:1.5 A4:.5 G4 E4:3 G4:1.5 A4:.5 G4 E4:3 D5:2 D5 B4:3 C5:2 C5 G4:3 A4:2 A4 C5:1.5 B4:.5 A4 G4:1.5 A4:.5 G4 E4:3 A4:2 A4 C5:1.5 B4:.5 A4 G4:1.5 A4:.5 G4 E4:3 D5:2 D5 F5:1.5 D5:.5 B4 C5:3 E5:3 C5 G4 E4 G4:1.5 F4:.5 D4 C4:3'},
+{id:'merry',g:3,i:'🎄',bpm:120,n:{ja:'おめでとう クリスマス',en:'We Wish You a Merry Christmas',fr:'We Wish You a Merry Christmas'},s:'G4 C5 C5:.5 D5:.5 C5:.5 B4:.5 A4 A4 A4 D5 D5:.5 E5:.5 D5:.5 C5:.5 B4 G4 G4 E5 E5:.5 F5:.5 E5:.5 D5:.5 C5 A4 G4:.5 G4:.5 A4 D5 B4 C5:2 G4 C5 C5 C5 B4:2 B4 C5 B4 A4 G4:2 D5 E5 D5 C5 G5 G4 G4:.5 G4:.5 A4 D5 B4 C5:2'},
+{id:'deck',g:3,i:'🎁',bpm:126,n:{ja:'ひいらぎ かざろう',en:'Deck the Halls',fr:'Deck the Halls'},s:'G4:1.5 F4:.5 E4 D4 C4 D4 E4 C4 D4:.5 E4:.5 F4:.5 D4:.5 E4:1.5 D4:.5 C4 B3 C4:2 G4:1.5 F4:.5 E4 D4 C4 D4 E4 C4 D4:.5 E4:.5 F4:.5 D4:.5 E4:1.5 D4:.5 C4 B3 C4:2 D4:1.5 E4:.5 F4 D4 E4:1.5 F4:.5 G4 D4 E4:.5 F#4:.5 G4 A4:.5 B4:.5 C5 B4 A4 G4:2 G4:1.5 F4:.5 E4 D4 C4 D4 E4 C4 A4:.5 A4:.5 A4:.5 A4:.5 G4:1.5 F4:.5 E4 D4 C4:2'},
+{id:'joy',g:3,i:'🔔',bpm:108,n:{ja:'もろびと こぞりて',en:'Joy to the World',fr:'Joy to the World'},s:'C5:2 B4:1.5 A4:.5 G4:3 F4 E4:2 D4:2 C4:3 G4 A4:3 A4 B4:3 B4 C5:3 C5 C5 B4 A4 G4 G4:1.5 F4:.5 E4 C5 C5 B4 A4 G4 G4:1.5 F4:.5 E4 E4 E4 E4 E4 E4:.5 F4:.5 G4:3 F4:.5 E4:.5 D4 D4 D4 D4:.5 E4:.5 F4:3 E4:.5 D4:.5 C4 C5:2 A4 G4:1.5 F4:.5 E4 F4 E4:2 D4:2 C4:4'},
+{id:'noel',g:3,i:'👼',bpm:92,n:{ja:'まきびと ひつじを',en:'The First Noel',fr:'The First Noel'},s:'E4:.5 D4:.5 C4:1.5 D4:.5 E4:.5 F4:.5 G4:2 A4:.5 B4:.5 C5 B4 A4 G4:2 A4:.5 B4:.5 C5 B4 A4 G4 A4 B4 C5 G4 F4 E4:2 E4:.5 D4:.5 C4:1.5 D4:.5 E4:.5 F4:.5 G4:2 A4:.5 B4:.5 C5 B4 A4 G4:2 A4:.5 B4:.5 C5 B4 A4 G4 A4 B4 C5 G4 F4 E4:2 E4:.5 D4:.5 C4:1.5 D4:.5 E4:.5 F4:.5 G4:2 C5:.5 B4:.5 A4:2 A4 G4:3 C5 B4 A4 G4 A4 B4 C5 G4 F4 E4:3'},
+{id:'canon',g:4,i:'🎻',bpm:96,n:{ja:'カノン（パッヘルベル）',en:'Canon (Pachelbel)',fr:'Canon (Pachelbel)'},s:'E5:2 D5:2 C5:2 B4:2 A4:2 G4:2 A4:2 B4:2 C5:2 B4:2 A4:2 G4:2 F4:2 E4:2 F4:2 D4:2 C4 E4 G4 F4 E4 C4 E4 D4 C4 A3 C4 G4 F4 A4 G4 F4 E4 C4 D4 B4 C5 E5 G5 G4 A4 F4 G4 E4 C4 C5 C5:1.5 B4:.5 C5:4'},
+{id:'green',g:4,i:'🍃',bpm:100,n:{ja:'グリーンスリーブス',en:'Greensleeves',fr:'Greensleeves'},s:'A4 C5:2 D5 E5:1.5 F5:.5 E5 D5:2 B4 G4:1.5 A4:.5 B4 C5:2 A4 A4:1.5 G#4:.5 A4 B4:2 G#4 E4:2 A4 C5:2 D5 E5:1.5 F5:.5 E5 D5:2 B4 G4:1.5 A4:.5 B4 C5:1.5 B4:.5 A4 G#4:1.5 F#4:.5 G#4 A4:3 A4:3 G5:3 G5:1.5 F#5:.5 E5 D5:2 B4 G4:1.5 A4:.5 B4 C5:2 A4 A4:1.5 G#4:.5 A4 B4:2 G#4 E4:3 G5:3 G5:1.5 F#5:.5 E5 D5:2 B4 G4:1.5 A4:.5 B4 C5:1.5 B4:.5 A4 G#4:1.5 F#4:.5 G#4 A4:3 A4:3'},
+{id:'minuet',g:4,i:'💃',bpm:116,n:{ja:'メヌエット ト長調',en:'Minuet in G',fr:'Menuet en sol'},s:'D5 G4:.5 A4:.5 B4:.5 C5:.5 D5 G4 G4 E5 C5:.5 D5:.5 E5:.5 F#5:.5 G5 G4 G4 C5 D5:.5 C5:.5 B4:.5 A4:.5 B4 C5:.5 B4:.5 A4:.5 G4:.5 F#4 G4:.5 A4:.5 B4:.5 G4:.5 A4:3 D5 G4:.5 A4:.5 B4:.5 C5:.5 D5 G4 G4 E5 C5:.5 D5:.5 E5:.5 F#5:.5 G5 G4 G4 C5 D5:.5 C5:.5 B4:.5 A4:.5 B4 C5:.5 B4:.5 A4:.5 G4:.5 A4 B4:.5 A4:.5 G4:.5 F#4:.5 G4:3'},
+{id:'elise',g:4,i:'🌹',bpm:120,n:{ja:'エリーゼの ために',en:'Für Elise',fr:'La lettre à Élise'},s:'E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 A4 -:.5 C4:.5 E4:.5 A4:.5 B4 -:.5 E4:.5 G#4:.5 B4:.5 C5 -:.5 E4:.5 E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 A4 -:.5 C4:.5 E4:.5 A4:.5 B4 -:.5 E4:.5 C5:.5 B4:.5 A4 -:.5 B4:.5 C5:.5 D5:.5 E5:1.5 G4:.5 F5:.5 E5:.5 D5:1.5 F4:.5 E5:.5 D5:.5 C5:1.5 E4:.5 D5:.5 C5:.5 B4:2 E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 A4 -:.5 C4:.5 E4:.5 A4:.5 B4 -:.5 E4:.5 G#4:.5 B4:.5 C5 -:.5 E4:.5 E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 A4 -:.5 C4:.5 E4:.5 A4:.5 B4 -:.5 E4:.5 C5:.5 B4:.5 A4:2'},
+{id:'swan',g:4,i:'🦢',bpm:92,n:{ja:'はくちょうの みずうみ',en:'Swan Lake',fr:'Le lac des cygnes'},s:'E5:2 A4:.5 B4:.5 C5:.5 D5:.5 E5:1.5 C5:.5 E5:1.5 C5:.5 E5:1.5 A4:.5 C5:.5 A4:.5 F4:.5 C5:.5 A4:2.5 D5:.5 C5:.5 B4:.5 E5:2 A4:.5 B4:.5 C5:.5 D5:.5 E5:1.5 C5:.5 E5:1.5 C5:.5 E5:1.5 A4:.5 C5:.5 A4:.5 F4:.5 C5:.5 A4:4'},
+{id:'jupiter',g:4,i:'🪐',bpm:76,n:{ja:'もくせい（ジュピター）',en:'Jupiter (The Planets)',fr:'Jupiter (Les Planètes)'},s:'E4:.5 G4:.5 A4:1.5 C5:.5 B4:.75 G4:.25 C5:.5 D5:.5 C5 B4 A4:.5 B4:.5 A4 G4 E4:2 E4:.5 G4:.5 A4:1.5 C5:.5 B4:.75 G4:.25 C5:.5 D5:.5 E5 E5 E5:.5 D5:.5 C5 D5 C5:2 G5:.5 E5:.5 D5 D5 C5:.5 E5:.5 D5 G4 G5:.5 E5:.5 D5 D5 E5:.5 G5:.5 A5:2 A5:.5 B5:.5 C6 B5 A5 G5 C6 E5 D5:.5 C5:.5 D5 E5 G5:2 E4:.5 G4:.5 A4:1.5 C5:.5 B4:.75 G4:.25 C5:.5 D5:.5 C5 B4 A4:.5 B4:.5 A4 G4 E4:2 E4:.5 G4:.5 A4:1.5 C5:.5 B4:.75 G4:.25 C5:.5 D5:.5 E5 E5 E5:.5 D5:.5 C5 D5 C5:2'},
+{id:'king',g:4,i:'👹',bpm:112,n:{ja:'やまの まおうの きゅうでんにて',en:'In the Hall of the Mountain King',fr:'Dans l’antre du roi de la montagne'},s:'A4:.5 B4:.5 C5:.5 D5:.5 E5:.5 C5:.5 E5 D#5:.5 B4:.5 D#5 D5:.5 A#4:.5 D5 A4:.5 B4:.5 C5:.5 D5:.5 E5:.5 C5:.5 E5:.5 A5:.5 G5:.5 E5:.5 C5:.5 E5:.5 G5:2 A4:.5 B4:.5 C5:.5 D5:.5 E5:.5 C5:.5 E5 D#5:.5 B4:.5 D#5 D5:.5 A#4:.5 D5 A4:.5 B4:.5 C5:.5 D5:.5 E5:.5 C5:.5 E5:.5 A5:.5 G5:.5 E5:.5 C5:.5 E5:.5 G5:2'},
+{id:'tell',g:4,i:'🐎',bpm:132,n:{ja:'ウィリアム テル',en:'William Tell Overture',fr:'Guillaume Tell'},s:'G4:.5 G4:.5 G4 G4:.5 G4:.5 G4 G4:.5 G4:.5 C5 D5 E5 G4:.5 G4:.5 G4 G4:.5 G4:.5 G4 C5:.5 E5:.5 D5 B4 G4 G4:.5 G4:.5 G4 G4:.5 G4:.5 G4 G4:.5 G4:.5 C5 D5 E5 C5:.5 E5:.5 G5:2.5 F5:.5 E5:.5 D5:.5 C5 E5 C5'},
+{id:'cancan',g:4,i:'🎪',bpm:132,n:{ja:'てんごくと じごく（うんどうかい）',en:'Can-Can',fr:'Le French Cancan'},s:'C5:2 D5:.5 F5:.5 E5:.5 D5:.5 G5 G5 G5:.5 A5:.5 E5:.5 F5:.5 D5 D5 D5:.5 F5:.5 E5:.5 D5:.5 C5:.5 C6:.5 B5:.5 A5:.5 G5:.5 F5:.5 E5:.5 D5:.5 C5:2 D5:.5 F5:.5 E5:.5 D5:.5 G5 G5 G5:.5 A5:.5 E5:.5 F5:.5 D5 D5 D5:.5 F5:.5 E5:.5 D5:.5 C5:4'},
+{id:'turk',g:4,i:'🥁',bpm:150,n:{ja:'トルコ こうしんきょく',en:'Turkish March',fr:'Marche turque'},s:'B4:.5 A4:.5 G#4:.5 A4:.5 C5 - D5:.5 C5:.5 B4:.5 C5:.5 E5 - F5:.5 E5:.5 D#5:.5 E5:.5 B5:.5 A5:.5 G#5:.5 A5:.5 B5:.5 A5:.5 G#5:.5 A5:.5 C6:2 A5 C6 B5 A5 G5 A5 B5 A5 G5 A5 B5 A5 G5 F#5 E5:2'},
+{id:'rag',g:4,i:'🎩',bpm:144,n:{ja:'エンターテイナー',en:'The Entertainer',fr:'The Entertainer'},s:'D4:.5 D#4:.5 E4:.5 C5 E4:.5 C5 E4:.5 C5:.5 -:2.5 C5:.5 D5:.5 D#5:.5 E5:.5 C5:.5 D5:.5 E5 B4:.5 D5 C5:3 D4:.5 D#4:.5 E4:.5 C5 E4:.5 C5 E4:.5 C5:.5 -:2.5 A4:.5 G4:.5 F#4:.5 A4:.5 C5:.5 E5 D5:.5 C5:.5 A4:.5 D5:.5 -:3 D4:.5 D#4:.5 E4:.5 C5 E4:.5 C5 E4:.5 C5:.5 -:2.5 C5:.5 D5:.5 D#5:.5 E5:.5 C5:.5 D5:.5 E5 B4:.5 D5 C5:3 C5:.5 D5:.5 E5:.5 C5:.5 D5:.5 E5 C5:.5 D5:.5 C5:.5 E5:.5 C5:.5 D5:.5 E5 C5:.5 D5:.5 C5:.5 E5:.5 C5:.5 D5:.5 E5 B4:.5 D5 C5:3'}];
 const PC={C:0,D:2,E:4,F:5,G:7,A:9,B:11},isB=m=>[1,3,6,8,10].includes((m%12+12)%12);
-for(const s of SONGS){let b=0;s.notes=[];for(const tk of s.s.trim().split(/\s+/)){const[n,d]=tk.split(':'),len=+(d||1);if(n!='-')s.notes.push({m:PC[n[0]]+12*(+n.slice(-1)+1),b,d:len});b+=len}}
+for(const s of SONGS){let b=0;s.notes=[];for(const tk of s.s.trim().split(/\s+/)){const[n,d]=tk.split(':'),len=+(d||1);if(n!='-')s.notes.push({m:PC[n[0]]+(n[1]=='#')+12*(+n.slice(-1)+1),b,d:len});b+=len}}
 
 let db={stars:{},mine:[],key:0,lang:null};
 try{const j=JSON.parse(localStorage.getItem('piano-arrows')||'{}');if(j&&typeof j=='object')db={...db,...j}}catch(e){}
@@ -191,7 +232,7 @@ let L=T[db.lang]?db.lang:(navigator.language||'ja').slice(0,2);if(!T[L])L='ja';
 const t=k=>T[L][k],nm=m=>NAMES[m%12],songName=s=>typeof s.n=='string'?s.n:s.n[L],all=()=>[...SONGS,...db.mine];
 
 /* ---------- sound ---------- */
-let ac,mic=null,an,ear,buf=new Float32Array(4096),deafUntil=0,out;
+let ac,mc=null,mic=null,an,ear,buf=new Float32Array(4096),deafUntil=0,out;
 function audio(){if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createDynamicsCompressor();out.connect(ac.destination)}if(ac.state!='running')ac.resume().catch(()=>{});return ac}
 function deaf(s){deafUntil=Math.max(deafUntil,performance.now()+s*1000);if(ear)ear.reset()}
 function tone(m,when=0,len=.9,vol=.32){audio();const at=ac.currentTime+when,f=440*2**((m-69)/12);
@@ -200,8 +241,11 @@ async function micOn(){const my=run;if(mic&&mic.getTracks()[0].readyState=='live
  try{const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
   // the player left, or started again, while the permission question was open
   if(my!=run){st.getTracks().forEach(x=>x.stop());return false}
-  micOff();mic=st;an=ac.createAnalyser();an.fftSize=4096;an.smoothingTimeConstant=0;ac.createMediaStreamSource(st).connect(an);ear=new NoteEar(ac.sampleRate);return true}catch(e){mic=null;an=null;return false}}
-function micOff(){if(mic)mic.getTracks().forEach(x=>x.stop());mic=null;an=null;ear=null}
+  micOff();mic=st;
+  // opening the microphone can change the device's sample rate; a context made before that would hear every note too low or too high
+  let cx=ac;try{const n=new(window.AudioContext||window.webkitAudioContext)();await Promise.race([n.resume(),new Promise(f=>setTimeout(f,700))]);if(my!=run||mic!==st){n.close();st.getTracks().forEach(x=>x.stop());return false}if(n.state=='running')cx=mc=n;else n.close()}catch(e){}
+  an=cx.createAnalyser();an.fftSize=4096;an.smoothingTimeConstant=0;cx.createMediaStreamSource(st).connect(an);ear=new NoteEar(cx.sampleRate);ear.cal=+db.cal||0;return true}catch(e){mic=null;an=null;return false}}
+function micOff(){if(mic)mic.getTracks().forEach(x=>x.stop());if(mc)mc.close().catch(()=>{});mc=null;mic=null;an=null;ear=null}
 let lock=null;const awake=async on=>{try{if(on)lock=await navigator.wakeLock.request('screen');else if(lock){lock.release();lock=null}}catch(e){}};
 
 /* ---------- game ---------- */
@@ -212,14 +256,14 @@ const LV=[0,1,2,3,4,5,6,7],GRACE=.26,SPEED=[.75,.65,1,1,1,1,1,1],NEED=[0,70,85,8
 const timed=()=>G.lv>0&&G.lv<5,mem=()=>G.mode=='play'&&G.lv>4,bare=()=>G.mode=='play'&&G.lv>2;
 function begin(song,mode,lv=0){const spb=60/(song?song.bpm:60)/(mode=='play'?SPEED[lv]:mode=='listen'?.85:1);
  const ns=song?song.notes.map(n=>({m:n.m,t:n.b*spb,d:n.d*spb})):[];
- G={song,mode,lv,spb,ns,i:0,clk:-2.4*spb,shift:null,pts:0,wait:0,heard:null,fx:[],press:{},rec:[],on:[],missed:new Set,clean:0,over:false,frozen:false};
+ G={song,mode,lv,spb,ns,i:0,clk:-2.4*spb,shift:null,pts:0,wait:0,heard:null,fx:[],press:{},rec:[],on:[],missed:new Set,clean:0,odd:0,over:false,frozen:false};
  const pcs={};ns.forEach(n=>(pcs[n.m%12]=pcs[n.m%12]||new Set).add(n.m));G.pcs=pcs;
- let lo=song?Math.min(...ns.map(n=>n.m)):60,hi=song?Math.max(...ns.map(n=>n.m)):76;
+ let lo=song?Math.min(...ns.map(n=>n.m)):60,hi=song?Math.max(...ns.map(n=>n.m)):mode=='tune'?72:76;
  if(isB(lo))lo--;if(isB(hi))hi++;const cnt=()=>{let c=0;for(let m=lo;m<=hi;m++)if(!isB(m))c++;return c};
  const dn=()=>{do lo--;while(isB(lo))},up=()=>{do hi++;while(isB(hi))};
  for(let k=0;k<3&&cnt()<10&&![0,5].includes(lo%12);k++)dn();while(cnt()<8)up();
  G.lo=lo;G.hi=hi;G.whites=cnt();
- $('ttl').textContent=(mode=='rec'?t('recT'):songName(song));$('bUndo').hidden=$('bDone').hidden=mode!='rec';$('bAgain').hidden=mode=='rec';$('mic').hidden=mode=='listen';
+ $('ttl').textContent=(mode=='rec'?t('recT'):mode=='tune'?t('tune'):songName(song));$('bUndo').hidden=$('bDone').hidden=mode!='rec';$('bAgain').hidden=!song;$('bTune').hidden=!song||mode=='listen'||!an;$('mic').hidden=mode=='listen';
  $('heard').textContent=an?'🎤':'🔇';say(mode=='rec'?t('rec'):mode=='listen'?t('listenT'):mem()?t('mem'):t('first'),2600);layout()}
 async function start(song,mode,lv){const my=++run;audio();hide();$('home').hidden=true;$('play').hidden=false;awake(true);let ok=true;G=null;
  if(mode!='listen'){ok=await micOn();if(my!=run)return}
@@ -229,17 +273,18 @@ function hide(){for(const x of['pick','res','save'])$(x).hidden=true}
 let msgT=0;function say(s,ms=700){$('msg').textContent=s;msgT=performance.now()+ms}
 // Waiting a while also forgives the octave. The first note sets which octave the child is playing in; any octave is fine as long as the song has only one of that note.
 function matches(m){const e=G.ns[G.i];if(!e||(m-e.m)%12)return false;return G.shift==null||G.pcs[e.m%12].size==1||m-e.m==G.shift||G.wait>2}
-function input(m,ago,touch){if(!G||G.over||G.mode=='listen')return;G.press[m]=performance.now()+260;G.heard={m,until:performance.now()+900};if(!touch)$('heard').textContent='🎤 '+nm(m);
+function input(m,ago,touch){if(!G||G.over||G.mode=='listen'||G.mode=='tune')return;G.press[m]=performance.now()+260;G.heard={m,until:performance.now()+900};if(!touch)$('heard').textContent='🎤 '+nm(m);
  if(G.mode=='rec'){G.rec.push({m,at:performance.now()/1000-ago});say(G.rec.slice(-8).map(n=>nm(n.m)).join(' '),1e9);return}
  // in the rhythm levels a very quick note can slip past the microphone: do not stop the song for it if the one after it is right
  {const a=G.ns[G.i],b=G.ns[G.i+1];if(timed()&&G.i&&!matches(m)&&b&&b.t-a.t<.35&&G.clk-ago>a.t&&(m-b.m)%12==0){G.pts+=.75;G.i++;if(G.frozen){G.clk=b.t+ago;G.frozen=false}}}
+ if(!matches(m)&&!touch&&++G.odd==4&&!mem())say(t('off'),5000);
  if(!matches(m)){const e=G.ns[G.i],l=G.ns[G.i-1];if(mem()&&(m-e.m)%12&&!(l&&(m-l.m)%12==0)){G.missed.add(G.i);say(t('next1'),900)}return}
  const e=G.ns[G.i],at=G.clk-ago,err=at-e.t;let q=2;
  if(mem()){q=G.missed.has(G.i)?0:2;if(q)G.clean++;G.on.push(performance.now()/1000-ago)}
  if(timed()){const gap=G.i?e.t-G.ns[G.i-1].t:9;if(err<-Math.max(.16,Math.min(.4,gap*.45)))return;
   if(G.i==0)q=2;else if(G.frozen)q=0;else q=Math.abs(err)<=.14?2:1;
   if(G.frozen)G.clk=e.t+Math.min(ago,GRACE*.9)}
- G.pts+=[.3,.75,1][q];G.shift=touch?0:m-e.m;G.frozen=false;G.wait=0;G.fx.push({m:e.m,t:performance.now()});G.press[e.m]=performance.now()+260;
+ G.pts+=[.3,.75,1][q];G.odd=0;G.shift=touch?0:m-e.m;G.frozen=false;G.wait=0;G.fx.push({m:e.m,t:performance.now()});G.press[e.m]=performance.now()+260;
  say(timed()?t(['late','ok','good'][q]):t('yes'),600);G.i++;if(G.i>=G.ns.length)finish();
  // from memory the child may play faster than the song: keep the clock close, so a hint never comes late
  else if(mem())G.clk=Math.max(G.clk,G.ns[G.i].t-G.spb)}
@@ -255,6 +300,17 @@ function finish(){const g=G;g.over=true;const my=run;setTimeout(()=>{if(my!=run|
   deaf(2.5);[60,64,67,72].forEach((m,i)=>tone(m+(win?0:-5),i*.13,.8,.22));
   $('rT').textContent=win?(g.lv?g.lv==TOP?t('champ'):t('r2')[p>=95?2:1]:t('r1')):t('r2')[0];stars($('rS'),v);$('pct').textContent=g.lv?p+'%':'';$('rM').textContent=both+(both&&!win?' ／ ':'')+(win?'':t(g.lv>4?'needN':'need')(NEED[g.lv]));
   const nx=win&&g.lv<TOP;$('bNext').textContent=nx?t('nl'):t('again');$('bNext').onclick=()=>start(g.song,'play',nx?g.lv+1:g.lv);$('bRe').hidden=!nx;$('bRe').onclick=()=>start(g.song,'play',g.lv);$('res').hidden=false;$('bNext').focus()},g.mode=='listen'?900:700)}
+
+// Matching the piano: ド, ソ, ド on the real piano must all be off by the same amount. Covers old tuning and keyboards set to another key.
+const TUNE=[60,67,60];
+async function tune(back){const my=++run;audio();hide();$('home').hidden=true;$('play').hidden=false;awake(true);G=null;const ok=await micOn();if(my!=run)return;
+ begin(null,'tune');G.back=back;G.off=[];G.got=[];G.seen=-1;if(ok){ear.cal=0;ear.reset();say(t('tuneGo'),1e9)}else say(t('nomic'),6000)}
+function tuneFrame(now){const g=G;ear.feed(buf,now);const age=now-ear.lastOn;if(ear.lastOn===g.seen||age<.08||age>1.2)return;
+ ear.pitch(buf);const m=ear.raw;if(m==null)return;if(g.got.length&&Math.abs(g.got[0]-m)>.2)g.got=[];g.got.push(m);if(g.got.length<7)return;
+ const mid=g.got.slice().sort((a,b)=>a-b)[3],k=TUNE[g.off.length],o=((mid-k+6)%12+12)%12-6;g.got=[];g.seen=ear.lastOn;
+ if(g.off.length&&Math.abs(o-g.off[0])>.45||Math.abs(o)>5.4){g.off=[];say(t('tuneNo'),2200);setTimeout(()=>{if(G===g&&!g.off.length)say(t('tuneGo'),1e9)},2300);return}
+ g.off.push(o);g.fx.push({m:k,t:performance.now()});if(g.off.length<TUNE.length)return;
+ g.over=true;db.cal=+g.off.slice().sort((a,b)=>a-b)[1].toFixed(2);keep();ear.cal=db.cal;say(t('tuneOk'),1500);const my=run;setTimeout(()=>{if(my!=run)return;g.back?start(g.back.song,g.back.mode,g.back.lv):leave()},1300)}
 
 /* ---------- drawing ---------- */
 const cv=$('cv'),c=cv.getContext('2d');let W=0,H=0,kw=60,x0=0,ky=0;const keys=[];
@@ -278,10 +334,11 @@ function draw(now){c.fillStyle='#1d1b3a';c.fillRect(0,0,W,H);if(!G)return;const 
  c.fillStyle='#1d1b3a';c.fillRect(0,0,W,H<430?80:88);
  // small picture of the whole piano: where this part of the keyboard is
  {const w=Math.min(W*.5,360),q=w/52,y=66+(H<430?-6:0),x=(W-w)/2;let i=0;for(let m=21;m<=108;m++)if(!isB(m)){c.fillStyle=m>=g.lo&&m<=g.hi?'#ffc933':'#5a568c';c.fillRect(x+q*i++,y,q-1,12)}i=0;for(let m=21;m<=108;m++){if(!isB(m)){i++;continue}c.fillStyle='#14122c';c.fillRect(x+q*i-q*.3-.5,y,q*.6,7)}}
- for(const k of keys){const on=g.press[k.m]>now,want=nx&&nx.m==k.m&&g.mode!='rec'&&g.clk>nx.t-1.1*g.spb&&(!bare()||g.wait>HINT);const heardOff=g.heard&&g.heard.until>now&&(g.heard.m==k.m);
+ for(const k of keys){const on=g.press[k.m]>now,want=g.mode=='tune'?!g.over&&TUNE[g.off?g.off.length:0]==k.m:nx&&nx.m==k.m&&g.mode!='rec'&&g.clk>nx.t-1.1*g.spb&&(!bare()||g.wait>HINT);const heardOff=g.heard&&g.heard.until>now&&(g.heard.m==k.m);
   c.fillStyle=on&&(!g.ns.length||want||g.mode=='listen'||g.fx.some(f=>f.m==k.m&&now-f.t<300))?COL[k.m%12]:heardOff&&!(nx&&nx.m==k.m&&!mem())&&!g.fx.some(f=>f.m==k.m&&now-f.t<900)&&g.mode=='play'?'#ffeb8a':k.b?'#1a1828':'#fffdf6';
   rr(k.x+1.5,k.y,k.w-3,k.h-2,[0,0,k.w*.12,k.w*.12]);c.fill();if(k.b){c.strokeStyle='#4b4768';c.lineWidth=2;c.stroke()}
   if(want){c.lineWidth=6;c.strokeStyle=COL[k.m%12];c.globalAlpha=.6+.4*Math.sin(now/130);rr(k.x+5,k.y+3,k.w-10,k.h-9,[0,0,k.w*.1,k.w*.1]);c.stroke();c.globalAlpha=1}
+  if(k.b&&g.pcs[k.m%12]){const r=k.w*.42,y=k.y+k.h-r-7;c.fillStyle=COL[k.m%12];c.beginPath();c.arc(k.x+k.w/2,y,r,0,7);c.fill();c.fillStyle='#1d1b3a';c.textAlign='center';c.textBaseline='middle';c.font=`800 ${r*(nm(k.m).length>2?.66:.9)}px "M PLUS Rounded 1c",sans-serif`;c.fillText(nm(k.m),k.x+k.w/2,y+1)}
   if(!k.b){const r=Math.min(k.w*.42,k.h*.19),y=k.y+k.h-r-8;c.fillStyle=COL[k.m%12];c.beginPath();c.arc(k.x+k.w/2,y,r,0,7);c.fill();c.lineWidth=Math.max(1.5,r*.06);c.strokeStyle='#1d1b3a';c.stroke();const lab=nm(k.m);c.fillStyle='#1d1b3a';c.textAlign='center';c.textBaseline='middle';c.font=`800 ${r*(lab.length>1?.92:1.2)}px "M PLUS Rounded 1c",sans-serif`;c.fillText(lab,k.x+k.w/2,y+1)}}
  g.fx=g.fx.filter(f=>now-f.t<900);for(const f of g.fx){const k=keys.find(k=>k.m==f.m),p=(now-f.t)/650;if(!k||p>1)continue;c.fillStyle=COL[f.m%12];c.globalAlpha=1-p;for(let i=0;i<10;i++){const a=i*.63+f.m,r=p*aw*1.5;c.beginPath();c.arc(k.x+k.w/2+Math.cos(a)*r,ky-aw*.5+Math.sin(a)*r*.8,7*(1-p)+2,0,7);c.fill()}c.globalAlpha=1}
  if(g.ns.length){c.fillStyle='#39366a';c.fillRect(0,0,W,5);c.fillStyle='#ffc933';c.fillRect(0,0,W*g.i/g.ns.length,5)}}
@@ -294,22 +351,24 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,Math.max(0
    else{g.clk+=dt;if(g.clk>=n.t+GRACE){g.clk=n.t+GRACE;g.frozen=true}}
    if(g.clk>=n.t){g.wait+=dt;if(g.wait>9&&g.wait-dt<=9)say(t('stuck'),5000);if(mem()&&g.wait>HINT&&g.wait-dt<=HINT){g.missed.add(g.i);say(t('hint'),2500)}}}
   if(g.mode!='listen'&&an){an.getFloatTimeDomainData(buf);
-   if(now>deafUntil){const r=ear.feed(buf,now/1000);$('lvl').style.width=Math.min(100,Math.sqrt(ear.level)*220)+'%';if(r)input(r.midi,Math.max(0,now/1000-r.t))}}}
+   if(now>deafUntil&&G.mode=='tune'){$('lvl').style.width=Math.min(100,Math.sqrt(ear.level)*220)+'%';tuneFrame(now/1000)}
+   else if(now>deafUntil){const r=ear.feed(buf,now/1000);$('lvl').style.width=Math.min(100,Math.sqrt(ear.level)*220)+'%';if(r)input(r.midi,Math.max(0,now/1000-r.t))}}}
  if(msgT&&now>msgT){$('msg').textContent='';msgT=0}
+ if(G&&G.heard&&now>G.heard.until+600){G.heard=null;$('heard').textContent=an?'🎤':'🔇'}
  draw(now)}
 requestAnimationFrame(frame);
-cv.addEventListener('pointerdown',e=>{if(!G||G.over||G.mode=='listen')return;const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+cv.addEventListener('pointerdown',e=>{if(!G||G.over||G.mode=='listen'||G.mode=='tune')return;const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
  let hit=null;for(const k of keys)if(x>=k.x&&x<k.x+k.w&&y>=k.y&&y<k.y+k.h)hit=k;if(!hit)return;e.preventDefault();deaf(.45);tone(hit.m,0,.9);input(hit.m,0,true)});
 addEventListener('resize',layout);
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(G&&G.mode=='listen')leave()}else if(ac&&G){ac.resume().catch(()=>{});awake(true);if(mic&&mic.getTracks()[0].readyState!='live'){const m=G.mode;if(m!='listen')micOn().then(ok=>{if(!ok)say(t('nomic'),6000)})}}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(G&&G.mode=='listen')leave()}else if(ac&&G){ac.resume().catch(()=>{});if(mc)mc.resume().catch(()=>{});awake(true);if(mic&&mic.getTracks()[0].readyState!='live'){const m=G.mode;if(m!='listen')micOn().then(ok=>{if(!ok)say(t('nomic'),6000)})}}});
 
 /* ---------- menus ---------- */
 function stars(el,v){el.replaceChildren(...LV.map(i=>{const e=document.createElement(v>>i&1?'em':'span');e.textContent='★';return e}));el.setAttribute('aria-label',LV.filter(i=>v>>i&1).length+'/'+LV.length)}
 function tile(icon,name,sub,fn,cls=''){const b=document.createElement('button'),i=document.createElement('i'),s=document.createElement('span'),n=document.createElement('b');b.className='song '+cls;i.textContent=icon;n.textContent=name;s.append(n,sub);b.append(i,s);b.onclick=fn;return b}
 function home(){document.documentElement.lang=L;document.title=t('title');document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));document.querySelectorAll('[data-a]').forEach(e=>e.setAttribute('aria-label',t(e.dataset.a)));
  const row=s=>{const d=document.createElement('div');d.className='stars';stars(d,db.stars[s.id]||0);return tile(s.i||'🎵',songName(s),d,()=>openSong(s))};
- $('s0').replaceChildren(...SONGS.filter(s=>!s.g).map(row));$('s1').replaceChildren(...SONGS.filter(s=>s.g).map(row));
- const sm=document.createElement('small');sm.textContent=t('addS');$('s2').replaceChildren(tile('➕',t('add'),sm,()=>start(null,'rec'),'new'),...db.mine.map(row));
+ for(let g=0;g<5;g++)$('s'+g).replaceChildren(...SONGS.filter(s=>s.g==g).map(row));
+ const sm=document.createElement('small');sm.textContent=t('addS');$('sm').replaceChildren(tile('➕',t('add'),sm,()=>start(null,'rec'),'new'),...db.mine.map(row));
  $('langs').replaceChildren(...[['ja','日本語'],['en','English'],['fr','Français']].map(([k,n])=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',k==L);b.onclick=()=>{L=db.lang=k;keep();home()};return b}))}
 let cur=null;
 function openSong(s){cur=s;const v=db.stars[s.id]||0,nx=LV.find(i=>!(v>>i&1));$('pT').textContent=songName(s);stars($('pS'),v);$('bDel').hidden=!db.mine.includes(s);
@@ -317,7 +376,7 @@ function openSong(s){cur=s;const v=db.stars[s.id]||0,nx=LV.find(i=>!(v>>i&1));$(
 $('bClose').onclick=()=>$('pick').hidden=true;$('pick').onclick=e=>{if(e.target==$('pick'))$('pick').hidden=true};
 $('bListen').onclick=()=>start(cur,'listen');
 $('bDel').onclick=()=>{if(confirm(t('delq'))){db.mine=db.mine.filter(s=>s!==cur);delete db.stars[cur.id];keep();hide();home()}};
-$('bBack').onclick=leave;$('bHome').onclick=leave;$('bAgain').onclick=()=>{if(G)start(G.song,G.mode,G.lv)};
+$('bBack').onclick=leave;$('bHome').onclick=leave;$('bTuneH').onclick=()=>tune(null);$('bTune').onclick=()=>{if(G&&G.song)tune({song:G.song,mode:G.mode,lv:G.lv})};$('bAgain').onclick=()=>{if(G)start(G.song,G.mode,G.lv)};
 const size=f=>{db.key=Math.max(34,Math.min(W/G.whites,kw*f));keep();layout()};$('bMinus').onclick=()=>G&&size(1/1.04);$('bPlus').onclick=()=>G&&size(1.04);
 $('bUndo').onclick=()=>{if(!G)return;G.rec.pop();say(G.rec.slice(-8).map(n=>nm(n.m)).join(' ')||t('rec'),1e9)};
 $('bDone').onclick=()=>{if(!G)return;if(!G.rec.length)return say(t('few'),1500);G.over=true;$('nm').value='';$('save').hidden=false;$('nm').focus()};
