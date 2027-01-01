@@ -95,7 +95,7 @@ const spark=(a,b,c,n)=>{for(let i=0;i<n;i++)fx.push({x:a,y:b,vx:rnd(-170,170),vy
 const evT=i=>MID+i*GAP;
 function near(){let b=0,d=1e9;for(let i=0;i<6;i++){const q=Math.abs(t-evT(i));if(q<d){d=q;b=i}}return b}
 const wins=()=>WIN[easy?'e':'n'];
-function attack(){if(mode!=='play')return;if(P.sleep>0){P.sleep-=.25;return}if(look||P.cd>0||P.guard)return;P.atk=.26;P.cd=.3;P.hitDone=false}
+function attack(){if(mode!=='play')return;if(P.sleep>0){P.sleep=Math.max(.001,P.sleep-.25);return}if(look||P.cd>0||P.guard)return;P.atk=.26;P.cd=.3;P.hitDone=false}
 function doLook(){if(mode!=='play'||P.sleep>0||look||coolL>0)return;P.guard=false;$('bG').classList.remove('dn');
  const i=near(),off=t-evT(i),a=Math.abs(off),w=wins();let g=0;
  if(done[i]===undefined&&a<=w[2])g=a<=w[0]?3:a<=w[1]?2:1;
