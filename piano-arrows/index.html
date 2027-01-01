@@ -269,7 +269,7 @@ function begin(song,mode,lv=0){const spb=60/(song?song.bpm:60)/(mode=='play'?SPE
 async function start(song,mode,lv){const my=++run;audio();hide();$('home').hidden=true;$('play').hidden=false;awake(true);let ok=true;G=null;
  if(mode!='listen'){ok=await micOn();if(my!=run)return}
  deaf(.25);begin(song,mode,lv);if(!ok)say(t('nomic'),6000)}
-function leave(){run++;G=null;micOff();awake(false);hide();$('play').hidden=true;$('home').hidden=false;home()}
+function leave(){run++;G=null;micOff();awake(false);hide();$('play').hidden=true;$('home').hidden=false;home();newest()}
 function hide(){for(const x of['pick','res','save'])$(x).hidden=true}
 let msgT=0;function say(s,ms=700){$('msg').textContent=s;msgT=performance.now()+ms}
 // Waiting a while also forgives the octave. The first note sets which octave the child is playing in; any octave is fine as long as the song has only one of that note.
@@ -373,7 +373,7 @@ function home(){document.documentElement.lang=L;document.title=t('title');docume
  $('langs').replaceChildren(...[['ja','日本語'],['en','English'],['fr','Français']].map(([k,n])=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',k==L);b.onclick=()=>{L=db.lang=k;keep();home()};return b}))}
 // Phones can keep showing a saved copy of this page. Ask the site which version is newest and load that one by itself, never in the middle of a song.
 // Raise VERSION here and in version.json together with every change.
-const VERSION=45;let asking=false;
+const VERSION=46;let asking=false;
 async function newest(){if(asking||$('home').hidden||!$('pick').hidden)return;asking=true;
  try{const v=+(await(await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json()).version;
   if(v>VERSION&&sessionStorage.getItem('piano-arrows-v')!=v){await fetch(location.pathname,{cache:'reload'});if(!$('home').hidden&&$('pick').hidden){sessionStorage.setItem('piano-arrows-v',v);location.replace(location.pathname+'?v='+v)}}}catch(e){}asking=false}
@@ -381,7 +381,7 @@ addEventListener('pageshow',newest);document.addEventListener('visibilitychange'
 let cur=null;
 function openSong(s){cur=s;const v=db.stars[s.id]||0,nx=LV.find(i=>!(v>>i&1));$('pT').textContent=songName(s);stars($('pS'),v);$('bDel').hidden=!db.mine.includes(s);
  $('lvls').replaceChildren(...LV.map(i=>{const b=document.createElement('button'),ic=document.createElement('i'),x=document.createElement('span'),sm=document.createElement('small');b.className='lv'+(i==nx?' next':'');ic.textContent=['🐢','🚶','🚀','🙈','👻','🧩','🧠','👑'][i];x.textContent=(i+1)+'. '+t('l')[i];sm.textContent=t('ld')[i];x.append(sm);b.append(ic,x);if(v>>i&1)b.append('⭐');b.onclick=()=>start(s,'play',i);return b}));$('pick').hidden=false;const nb=$('lvls').querySelector('.next');$('pick').scrollTop=0;if(nb)nb.scrollIntoView({block:'nearest'})}
-$('bClose').onclick=()=>$('pick').hidden=true;$('pick').onclick=e=>{if(e.target==$('pick'))$('pick').hidden=true};
+const shut=()=>{$('pick').hidden=true;newest()};$('bClose').onclick=shut;$('pick').onclick=e=>{if(e.target==$('pick'))shut()};
 $('bListen').onclick=()=>start(cur,'listen');
 $('bDel').onclick=()=>{if(confirm(t('delq'))){db.mine=db.mine.filter(s=>s!==cur);delete db.stars[cur.id];keep();hide();home()}};
 $('bBack').onclick=leave;$('bHome').onclick=leave;$('bTuneH').onclick=()=>tune(null);$('bTune').onclick=()=>{if(G&&G.song)tune({song:G.song,mode:G.mode,lv:G.lv})};$('bAgain').onclick=()=>{if(G)start(G.song,G.mode,G.lv)};
