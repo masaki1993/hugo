@@ -92,7 +92,7 @@ const ST=[
 ];
 const $=id=>document.getElementById(id), app=$('app'), N=ST.length, WAIT=15000;
 const au=new Audio(); au.preload='none';
-let cur=0, pos=0, mode='off', tries=0, timer=0, run=0; // mode: off | wait | on | frame | bad
+let cur=0, pos=0, mode='off', tries=0, timer=0, run=0, heard=false; // mode: off | wait | on | frame | bad. heard: this connection has played
 try{const s=+localStorage.getItem('kurukuru-radio');if(Number.isInteger(s)&&ST[s])cur=pos=s}catch(e){}
 
 ST.forEach((s,i)=>{
@@ -115,7 +115,7 @@ function draw(){
   [...$('list').children].forEach((b,i)=>b.setAttribute('aria-pressed',i==Math.round(pos)));
 }
 function silence(){ // drop the connection, so a stopped radio uses no data
-  run++;clearTimeout(timer);au.pause();
+  run++;heard=false;clearTimeout(timer);au.pause();
   if(au.hasAttribute('src')){au.removeAttribute('src');au.load()}
   $('frame').hidden=true;$('frame').replaceChildren();
 }
@@ -123,7 +123,7 @@ function stop(m='off'){silence();mode=m;draw()}
 function connect(){
   const urls=ST[cur].u, me=++run;
   clearTimeout(timer);timer=setTimeout(()=>{if(me==run)next()},WAIT);
-  mode='wait';au.muted=false;au.src=urls[tries%urls.length];draw();
+  mode='wait';heard=false;au.muted=false;au.src=urls[tries%urls.length];draw();
   au.play().catch(e=>{if(me!=run)return; if(e.name=='NotAllowedError')stop('tap'); else if(e.name!='AbortError')next()});
 }
 function next(){ // every address gets two chances
@@ -141,11 +141,11 @@ function tune(i){
     connect();
   }
 }
-au.addEventListener('playing',()=>{if(mode=='wait'){clearTimeout(timer);tries=0;mode='on';draw()}});
+au.addEventListener('playing',()=>{if(mode=='wait'){clearTimeout(timer);tries=0;heard=true;mode='on';draw()}});
 au.addEventListener('waiting',()=>{if(mode=='on'){mode='wait';draw();const me=run;clearTimeout(timer);timer=setTimeout(()=>{if(me==run)next()},WAIT)}});
 au.addEventListener('ended',()=>{if(mode=='on')next()});
 au.addEventListener('error',()=>{if(mode=='on')next()}); // while connecting, play() reports it
-au.addEventListener('pause',()=>{if(mode=='on'&&!au.ended&&!au.error)stop()}); // phone call, headphones, lock screen
+au.addEventListener('pause',()=>{if(heard&&!au.ended&&!au.error)stop()}); // phone call, headphones, lock screen
 if('mediaSession' in navigator){
   try{navigator.mediaSession.setActionHandler('play',()=>tune(cur));navigator.mediaSession.setActionHandler('pause',()=>stop());
   navigator.mediaSession.setActionHandler('previoustrack',()=>step(-1));navigator.mediaSession.setActionHandler('nexttrack',()=>step(1))}catch(e){}
