@@ -382,7 +382,9 @@ gl.addEventListener('pointerdown',e=>{if(screen!=='play'||joy)return;joy={id:e.p
 gl.addEventListener('pointermove',e=>{if(!joy||joy.id!==e.pointerId)return;let x=e.clientX-joy.x,y=e.clientY-joy.y;const q=Math.hypot(x,y),r=42;if(q>r){x*=r/q;y*=r/q}joy.dx=x;joy.dy=y;inp.x=q<6?0:x/r;inp.y=q<6?0:y/r});
 for(const n of['pointerup','pointercancel'])gl.addEventListener(n,e=>{if(joy&&joy.id===e.pointerId){joy=null;inp.x=inp.y=0}});
 // おしっぱなしでも れんぞくで 出る
-const press=(id,f,rep)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();wake();if(screen!=='play')return;if(!f()&&rep)want={f,t:.4};if(rep)held={id:e.pointerId,f}});for(const n of['pointerup','pointercancel'])b.addEventListener(n,e=>{if(held&&held.id===e.pointerId)held=null})};
+const press=(id,f,rep)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();wake();if(screen!=='play')return;if(!f()&&rep)want={f,t:.4};if(rep)held={id:e.pointerId,f}});};
+// ボタンの そとで はなしても とまる
+for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(held&&held.id===e.pointerId)held=null});
 press('bP',()=>attack(G.me,'p'),1);press('bS',()=>attack(G.me,'s'),1);press('bG',()=>attack(G.me,'g'),1);press('bR',dash);press('bX',goSuper);
 addEventListener('contextmenu',e=>e.preventDefault());document.addEventListener('touchmove',e=>{if(screen==='play')e.preventDefault()},{passive:false});
 const KEY={z:()=>attack(G.me,'p'),x:()=>attack(G.me,'s'),c:()=>attack(G.me,'g'),Shift:dash,' ':goSuper};
