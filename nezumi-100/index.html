@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#8fc7e8">
+<title>ネズミ 100ぴき だいさくせん</title>
+<style>
+:root{--night:#3a2413;--deep:#8fc7e8;--paper:#fff6dc;--ink:#3a2413;--gold:#ffc928;--red:#e2472f;--line:#ecd9a8}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--deep);overscroll-behavior:none}
+body{position:fixed;inset:0;font-family:"Hiragino Maru Gothic ProN","M PLUS Rounded 1c","BIZ UDPGothic","Yu Gothic UI",sans-serif;font-weight:700;color:var(--ink);line-height:1.45;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation;padding:0}
+button:focus-visible{outline:4px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#nums{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.num{position:absolute;left:0;top:0;font-size:19px;color:#fff;-webkit-text-stroke:5px var(--night);paint-order:stroke fill;white-space:nowrap}
+.num.pt{font-size:34px;color:var(--gold)}.num.warn{color:#ffd0c4}.num.yelp{font-size:17px;color:#fff3a8}.num.cat{color:#ffc0d8}
+section,#hud{position:absolute;inset:0;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.big{background:var(--red);color:#fff;border-radius:18px;padding:.55em 1.5em;font-size:clamp(20px,5.4vw,26px);box-shadow:0 6px 0 #9c2413;white-space:nowrap}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 #9c2413}
+.sub{background:var(--paper);border-radius:14px;padding:.5em 1.1em;font-size:16px;min-height:46px;box-shadow:0 4px 0 #b9ae8c;white-space:nowrap}
+.sub:active{transform:translateY(3px);box-shadow:0 1px 0 #b9ae8c}
+.out{color:#fff;-webkit-text-stroke:6px var(--night);paint-order:stroke fill}
+
+.cover{display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center}
+h1{font-size:clamp(44px,14vw,98px);line-height:1.08;font-weight:900;color:var(--paper);-webkit-text-stroke:.2em var(--night);paint-order:stroke fill;margin-top:4vh}
+h1 em{font-style:normal;color:var(--gold);display:block;font-size:1.25em}h1 i{font-style:normal;display:block;font-size:.58em}
+.foot{display:flex;flex-direction:column;gap:12px;align-items:center;margin-bottom:2vh;font-size:clamp(15px,4vw,19px)}
+.bar{width:min(300px,70vw);height:18px;border-radius:9px;background:var(--night);padding:4px}.bar i{display:block;height:100%;width:0;border-radius:5px;background:var(--gold)}
+.pick{display:flex;flex-direction:column;justify-content:flex-end;pointer-events:none}.pick>*{pointer-events:auto}
+.pick>h2{position:absolute;top:max(14px,env(safe-area-inset-top));left:0;right:0;text-align:center;font-size:clamp(24px,6.6vw,36px);font-weight:900}
+.sheet{background:var(--paper);border-radius:22px;padding:14px;display:flex;flex-direction:column;gap:10px;max-width:560px;width:100%;margin:0 auto}
+#heroes{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+#heroes button{background:#f3e3b6;border-radius:14px;border:4px solid transparent;overflow:hidden;min-width:0}
+#heroes img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+#heroes button[aria-pressed=true]{border-color:var(--red);background:#ffd772}
+.nm{font-size:21px;font-weight:900;line-height:1.3}
+.row{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.easy{display:flex;gap:10px;align-items:center;justify-content:center;font-size:15px;min-height:40px}.easy input{width:25px;height:25px;accent-color:var(--red)}
+.over{background:rgba(58,36,19,.55);display:flex;align-items:center;justify-content:center}
+.card{background:var(--paper);border-radius:24px;padding:20px 18px;width:min(400px,100%);display:flex;flex-direction:column;gap:13px;text-align:center}
+.card h2{font-size:clamp(26px,7.6vw,34px);font-weight:900;line-height:1.2}.card p{font-size:15px}
+#rnum{display:flex;align-items:baseline;justify-content:center;gap:8px;font-size:18px;flex-wrap:wrap}#rnum b{font-size:64px;line-height:1;font-weight:900;color:var(--red)}#rnum small{font-size:18px}
+#rbar{display:flex;gap:6px}#rbar i{flex:1;height:12px;border-radius:6px;background:var(--line)}#rbar .on{background:var(--gold)}
+#hud{touch-action:none}#hud>*{position:absolute}
+#count{left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));background:var(--paper);border-radius:16px;padding:5px 12px 6px 6px;display:flex;align-items:center;gap:4px;pointer-events:none;line-height:1.05}
+#count i{width:46px;height:46px;background:center/contain no-repeat}#count small{display:block;font-size:12px}#left{font-size:32px;font-weight:900}#count u{text-decoration:none;font-size:13px;margin-left:2px}
+#mid{left:50%;transform:translateX(-50%);top:max(6px,env(safe-area-inset-top));text-align:center;line-height:1;pointer-events:none}
+#time{font-size:46px;font-weight:900;color:#fff;-webkit-text-stroke:8px var(--night);paint-order:stroke fill}#time.hot{color:#ff9a80}
+#round{font-size:16px;color:var(--gold);-webkit-text-stroke:5px var(--night);paint-order:stroke fill;white-space:nowrap}
+#pz{right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));width:46px;height:46px;background:var(--paper);border-radius:14px;display:grid;place-items:center}#pz:before{content:"";width:14px;height:17px;border:solid var(--ink);border-width:0 5px}
+#info{left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 64px);display:flex;flex-direction:column;gap:6px;align-items:flex-start;pointer-events:none}
+#bag{background:var(--night);color:#fff;border-radius:12px;padding:2px 11px;font-size:16px}#bag:empty{display:none}#bag.full{background:var(--red)}
+#pw{display:flex;gap:6px}#pw i{font-style:normal;min-width:52px;height:52px;border-radius:14px;background:#fff center 20%/80% no-repeat;border:3px solid var(--gold);display:flex;align-items:flex-end;justify-content:flex-end;padding:0 5px;font-size:17px}#pw .slow{background:#d9e6ee;border-color:#7d98aa;height:auto;padding:2px 9px;font-size:15px}
+#ban{left:0;right:0;top:25%;text-align:center;font-size:clamp(32px,9.6vw,66px);font-weight:900;color:var(--paper);-webkit-text-stroke:.2em var(--red);paint-order:stroke fill;opacity:0;pointer-events:none;line-height:1.15;padding:0 10px}#ban small{display:block;font-size:.5em;margin-top:.3em;-webkit-text-stroke:.28em var(--night)}#ban.on{animation:ban 1.9s both}
+@keyframes ban{0%{opacity:0;transform:scale(1.5)}8%{opacity:1;transform:scale(1)}82%{opacity:1}100%{opacity:0}}
+#stick{width:124px;height:124px;border-radius:50%;background:rgba(255,246,220,.25);border:4px solid rgba(255,246,220,.85);left:calc(max(14px,env(safe-area-inset-left)) + 72px);top:calc(100% - max(24px,env(safe-area-inset-bottom)) - 82px);transform:translate(-50%,-50%);display:none;pointer-events:none}#knob{position:absolute;left:29px;top:29px;width:58px;height:58px;border-radius:50%;background:var(--paper)}.touch #stick{display:block}
+.act{border-radius:50%;background:var(--paper) center 40%/76% no-repeat;touch-action:none;border:5px solid var(--night)}
+.act span{position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);background:var(--night);color:#fff;border-radius:9px;font-size:13px;padding:1px 9px;white-space:nowrap}.act.no{filter:grayscale(1);opacity:.6}
+#ba{right:max(18px,env(safe-area-inset-right));bottom:max(30px,calc(env(safe-area-inset-bottom) + 16px));width:116px;height:116px;background-color:#ffe9a8;border:6px solid var(--red)}#ba span{background:var(--red);font-size:16px}#ba.dn{transform:scale(.92)}#ba.toss{background-color:#bfe8ff;border-color:#1f7fd8;animation:pulse .5s infinite alternate}#ba.toss span{background:#1f7fd8}
+@keyframes pulse{to{box-shadow:0 0 0 12px rgba(255,255,255,.55)}}
+#bc,#bs{width:72px;height:72px;bottom:calc(max(30px,env(safe-area-inset-bottom) + 16px) + 138px)}#bc{right:calc(max(18px,env(safe-area-inset-right)) + 92px)}#bs{right:max(18px,env(safe-area-inset-right))}#bc span,#bs span{font-size:11.5px;padding:1px 7px}
+#keyhelp{left:0;right:0;bottom:12px;text-align:center;font-size:14px;pointer-events:none}.touch #keyhelp{display:none}
+@media (orientation:landscape) and (max-height:540px){.cover h1{margin-top:0;font-size:46px}.cover h1 em,.cover h1 i{display:inline}.pick{align-items:flex-end}.sheet{width:54%;margin:0}.pick>h2{right:56%;font-size:22px}#heroes img{aspect-ratio:1.3}#rnum b{font-size:44px}.card{gap:8px;padding:12px 18px}#ban{top:20%;font-size:38px}}
+@media (min-width:900px) and (min-height:541px){.pick{align-items:flex-end;justify-content:center}.sheet{margin:0 4vw 0 0;width:42%}.pick>h2{right:46%}}
+@media (prefers-reduced-motion:reduce){#ban.on{animation-name:fade}#ba.toss{animation:none}@keyframes fade{0%,80%{opacity:1}100%{opacity:0}}}
+</style></head><body>
+<canvas id="cv"></canvas><div id="nums"></div>
+<section class="cover" id="load" data-screen="load"><h1><i>ネズミ</i><em>100ぴき</em>だいさくせん</h1><div class="foot"><div class="bar"><i id="ldb"></i></div><p class="out" id="ldt">おうちを よみこんでいます</p></div></section>
+<section class="cover" data-screen="title" hidden><h1><i>ネズミ</i><em>100ぴき</em>だいさくせん</h1><div class="foot"><p class="out" id="tbest"></p><p class="out">ワナで つかまえて そとへ ぽーい！<br>6かいの あいだに ぜんぶ だそう</p><button class="big" id="go">あそぶ</button><button class="sub snd" aria-pressed="true">おと あり</button></div></section>
+<section class="pick" data-screen="hero" hidden><h2 class="out">だれで あそぶ？</h2><div class="sheet"><div class="nm" id="hname"></div><div id="heroes"></div><label class="easy"><input type="checkbox" id="easy"><span>やさしい モード</span></label><div class="row"><button class="sub" id="hback">もどる</button><button class="big" id="hgo">スタート！</button></div></div></section>
+<div id="hud" data-screen="play" hidden>
+<div id="count"><i data-pic="mouse"></i><div><small>のこり</small><span id="left">100</span><u>ひき</u></div></div><div id="mid"><div id="time">60</div><div id="round"></div></div><button id="pz" aria-label="とめる"></button>
+<div id="info"><div id="bag"></div><div id="pw"></div></div><div id="ban" role="status"></div><div id="stick"><div id="knob"></div></div>
+<button class="act" id="ba"><span id="wn"></span></button><button class="act" id="bc" data-pic="cheese"><span id="cn"></span></button><button class="act" id="bs" data-pic="sonic"><span id="sn"></span></button>
+<div id="keyhelp" class="out">やじるし うごく　スペース ワナ・なげる　C チーズ　X ちょうおんぱ</div></div>
+<section class="over" id="pause" hidden><div class="card"><h2>ひとやすみ</h2><button class="big" id="pgo">つづける</button><button class="sub snd" aria-pressed="true">おと あり</button><button class="sub" id="pend">やめる</button></div></section>
+<section class="over" data-screen="result" hidden><div class="card"><h2 id="rhead"></h2><div id="rnum"></div><div id="rbar"></div><p id="rsay"></p><div class="row"><button class="sub" id="home">さいしょへ</button><button class="big" id="next"></button></div></div></section>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.3/build/index.module.js","./critters.js":"./critters.js?v=1"}}</script>
+<script type="module" src="main.js?v=1" onerror="document.getElementById('ldt').textContent='よみこめませんでした。ページを ひらきなおしてね。'"></script>
+</body></html>
