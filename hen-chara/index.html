@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>へんてこ へんしんショー</title>
+<meta name="claude:search" content="A Japanese dress-up game for kids. Swap a cartoon character's head, eyes, mouth, belly, arms, legs, clothes and hat, stretch the neck and limbs, and make the weirdest one. Three judges score it against 29 computer players, a list shows places 30 to 1, and ten first places in a row wins.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@700;900&display=swap">
+<style>
+:root{--ink:#2b1235;--wall:#e8447f;--wall2:#d63470;--sun:#ffd21f;--mint:#37c9b4;--paper:#fff8ec;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;color-scheme:light;background:var(--wall);color:var(--ink);font:900 16px/1.4 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif;word-break:keep-all;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+h1,h2,.big{font-family:"Dela Gothic One","Hiragino Sans",sans-serif;font-weight:400;margin:0;line-height:1.1}
+button{font:inherit;color:inherit;border:3px solid var(--ink);border-radius:16px;background:#fff;min-height:44px;padding:6px 14px;cursor:pointer;box-shadow:0 4px 0 var(--ink)}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+button:focus-visible,input:focus-visible{outline:4px solid #2f86ff;outline-offset:2px}
+.go{background:var(--sun);font-size:20px;min-height:56px;padding:8px 24px}
+.scr{position:fixed;inset:0;display:none;padding:calc(10px + var(--t)) 12px calc(12px + var(--b))}
+.scr.on{display:flex;flex-direction:column}
+svg{display:block}.doll{width:100%;height:100%;overflow:visible}
+.bob{animation:bob 1.5s ease-in-out infinite alternate;transform-origin:0 0}.nod{animation:nod 2.1s ease-in-out infinite alternate}
+@keyframes bob{to{transform:scale(1.02,.975)}}@keyframes nod{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+.spin{animation:spin .5s linear infinite alternate;transform-origin:0 -56px}@keyframes spin{to{transform:scaleX(.15)}}
+/* まく */
+.curtain{background:repeating-linear-gradient(90deg,#c9202f 0 26px,#b01726 26px 40px,#d92d3b 40px 60px)}
+.floor{position:absolute;left:0;right:0;bottom:0;background:var(--sun);border-top:5px solid var(--ink)}
+/* はじめ */
+#title{align-items:center;text-align:center;justify-content:space-between;gap:8px}
+#title>*{position:relative}#title .floor{position:absolute;height:42%}
+#title h1{font-size:clamp(36px,11vw,64px);color:#fff;-webkit-text-stroke:10px var(--ink);paint-order:stroke fill;margin-top:12px}
+#title .who{flex:1;width:100%;max-width:720px;display:grid;grid-template-columns:1fr 1.35fr 1fr;align-items:end;min-height:0}
+#title .who div{height:100%;max-height:460px;margin:0 -24%}#title .who div:nth-child(odd){height:72%;margin:0 -16%}#title .who div:nth-child(2){z-index:1}
+.box{background:var(--paper);border:4px solid var(--ink);border-radius:22px;padding:12px 16px;width:100%;max-width:480px}
+.box p{margin:0 0 10px;text-wrap:balance}.row{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap}
+.on2{background:var(--mint)}
+/* へんしん */
+#play{padding-inline:0;padding-bottom:0}
+.bar{display:flex;align-items:center;gap:8px;padding:0 12px}
+.crowns{display:flex;flex:1;gap:1px}.crowns svg{width:10%;max-width:26px}
+#tm{font-size:22px;background:var(--ink);color:#fff;border-radius:12px;padding:3px 10px;min-width:58px;text-align:center}#tm.hot{background:#f0343c}
+.ic{padding:0;width:44px;flex:none;display:grid;place-items:center}
+.judges{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 10px 0}
+.j{display:grid;grid-template-columns:40px 1fr;align-items:center;gap:4px;background:var(--paper);border:3px solid var(--ink);border-radius:14px;padding:3px 5px;font-size:13px;line-height:1.2;min-height:50px}
+.j.ok{background:#ffe777}.j svg{width:40px}
+.room{flex:1;min-height:0;position:relative;display:grid;place-items:center;padding:26px 0 0}
+.mirror{height:100%;aspect-ratio:.9;max-width:78%;background:#bfeef0;border:5px solid var(--ink);border-radius:46% 46% 0 0/34% 34% 0 0;border-bottom:0;position:relative;box-shadow:0 0 0 12px var(--sun),0 0 0 17px var(--ink)}
+.mirror:before{content:"";position:absolute;inset:auto 0 0;height:11%;background:#8a5bd0;border-top:5px solid var(--ink)}
+#me{position:absolute;inset:3% 0 3%}
+#me.pop{animation:pop .28s}@keyframes pop{40%{transform:scale(1.07,.92)}}
+.meter{position:absolute;right:10px;top:18px;bottom:16px;width:30px;border:4px solid var(--ink);border-radius:16px;background:#fff;overflow:hidden;display:flex;align-items:flex-end}
+.meter i{display:block;width:100%;height:100%;background:linear-gradient(0deg,#37c9b4,#ffd21f 55%,#f0343c);clip-path:inset(100% 0 0);transition:clip-path .25s}
+.mt{position:absolute;right:10px;top:18px;bottom:16px;width:30px;font-size:14px;display:grid;place-items:center;writing-mode:vertical-rl;z-index:1;pointer-events:none}
+.panel{background:var(--paper);border-top:5px solid var(--ink);padding:0 10px calc(10px + var(--b));position:relative;z-index:2}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:-5px}
+.tabs button{border-radius:0 0 14px 14px;box-shadow:none;background:#f3dfc2;font-size:18px;border-top:0}.tabs [aria-pressed=true]{background:var(--mint)}
+.chips{display:flex;gap:6px;margin:8px 0}.chips button{flex:1 1 auto;padding:2px 4px;font-size:14px;box-shadow:none;border-radius:22px;white-space:nowrap}.chips [aria-pressed=true]{background:var(--ink);color:#fff}
+#opt{height:184px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:88px;gap:8px}
+.grid button{padding:3px 2px 2px;box-shadow:none;border-width:3px;border-radius:14px;display:flex;flex-direction:column;align-items:center;font-size:13px;line-height:1.15;white-space:nowrap;letter-spacing:-.03em;position:relative;overflow:hidden}
+.grid svg{flex:1;min-height:0;width:100%}.grid [aria-pressed=true]{background:var(--sun)}
+.grid em{position:absolute;left:0;top:0;background:#6d5b78;color:#fff;font-style:normal;padding:1px 5px;border-radius:0 0 8px 0}
+.grid .sw{flex:1;width:60%;border-radius:12px;border:3px solid var(--ink);margin:5px 0 3px}
+.sl{display:grid;grid-template-columns:5em 1fr;align-items:center;gap:8px;height:46px;font-size:15px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--wall);touch-action:none}
+.acts{display:grid;grid-template-columns:auto auto 1fr;gap:8px;margin-top:10px}
+/* ショー */
+#show{justify-content:flex-end;align-items:center;text-align:center}
+#show .floor{height:44%}#show>*{position:relative}#show .floor{position:absolute}
+.beam{position:absolute!important;left:50%;top:-5%;width:110vh;height:75%;transform:translateX(-50%);background:#fff3b0;opacity:.35;clip-path:polygon(44% 0,56% 0,74% 100%,26% 100%)}
+#star{flex:1;min-height:0;width:100%;max-width:560px;animation:walk 1.1s steps(7) both}@keyframes walk{from{transform:translateX(-90%)}}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;max-width:480px;margin:10px 0}
+.cards div{background:#fff;border:4px solid var(--ink);border-radius:14px;padding:6px 2px;font-size:13px;opacity:0;transform:translateY(40px);transition:.3s}.cards div.up{opacity:1;transform:none}
+.cards b{display:block;font:400 30px/1.1 "Dela Gothic One",sans-serif}
+#sum{font-size:38px;margin-bottom:8px;min-height:44px}
+/* じゅんい */
+#rank{background:var(--wall);padding-inline:0}
+#list{flex:1;overflow-y:auto;min-height:0;padding:0 12px;-webkit-overflow-scrolling:touch}
+#list>button{display:grid;grid-template-columns:62px 76px 1fr auto;align-items:center;gap:8px;width:100%;max-width:560px;margin:0 auto 8px;height:84px;text-align:start;box-shadow:none;padding:2px 12px;background:var(--paper)}
+#list .d{height:74px}#list .n{font:400 20px/1 "Dela Gothic One",sans-serif}
+#list .mine{background:var(--mint)}
+#list>button.top{display:block;height:auto;text-align:center;background:var(--sun);padding:10px}#list .top .d{height:min(36vh,300px)}#list .top .n{font-size:34px}#list .top.mine{background:var(--sun)}
+.foot .row{flex-wrap:nowrap;gap:8px}.foot .row button{white-space:nowrap}.foot .go{flex:1;max-width:280px;padding-inline:6px;font-size:18px}.foot{padding:10px 12px 0;text-align:center}.foot p{margin:0 0 8px;color:#fff;text-wrap:balance}
+#view{background:#2b1235e6;z-index:9;align-items:center;justify-content:center;gap:12px;color:#fff}#view .d{width:100%;max-width:520px;height:min(62vh,560px)}
+/* おわり */
+#win{align-items:center;text-align:center;gap:8px;overflow-y:auto}#win h2{font-size:clamp(30px,8.5vw,54px);color:#fff;-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;margin-top:10px}
+#win .hero{height:38vh;width:100%;flex:none}#win .all{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;width:100%;max-width:640px}#win .all div{background:var(--paper);border:3px solid var(--ink);border-radius:12px;height:96px;padding:4px}
+#conf{position:fixed;inset:0;pointer-events:none;z-index:8;overflow:hidden}#conf i{position:absolute;top:-20px;width:12px;height:18px;animation:fall 2.6s linear both}@keyframes fall{to{transform:translateY(110vh) rotate(700deg)}}
+@media(min-width:760px) and (orientation:landscape),(max-height:560px) and (orientation:landscape){
+ #play.on{display:grid;grid-template:auto auto 1fr/1fr minmax(340px,44%)}.bar,.judges,.room{grid-column:1}.panel{grid-column:2;grid-row:1/4;border-top:0;border-left:5px solid var(--ink);margin-top:calc(-10px - var(--t));display:flex;flex-direction:column;overflow-y:auto;padding-top:5px}
+ #opt{flex:1;height:auto;min-height:184px}.grid{grid-auto-rows:minmax(72px,190px)}}
+@media(max-height:690px) and (orientation:portrait){#opt{height:148px}.grid{grid-auto-rows:70px}.sl{height:37px}input[type=range]{height:36px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<section class="scr curtain" id="title"><div class="floor"></div><h1>へんてこ<br>へんしんショー</h1><div class="who" id="who"></div>
+<div class="box"><p>かおと からだと ふくを かえて、いちばん へんな キャラを つくろう！ つづけて 10かい 1いに なったら かち！</p><p style="font-size:14px">いろんな なかまを まぜると たかい てん。まえと おなじ ものは あきられちゃうよ。</p><p id="tS"></p><div class="row"><button id="easy"></button><button class="go" id="start">はじめる</button></div></div></section>
+<section class="scr" id="play"><div class="bar"><div class="crowns" id="cr"></div><div id="tm"></div><button class="ic" id="snd"></button></div><div class="judges" id="jd"></div>
+<div class="room"><div class="mirror"><div id="me"></div></div><div class="mt">へんメーター</div><div class="meter"><i id="mi"></i></div></div>
+<div class="panel"><div class="tabs" id="tabs"></div><div class="chips" id="chips"></div><div id="opt"></div><div class="acts"><button id="undo">もどす</button><button id="rnd">おまかせ</button><button class="go" id="done">できた！</button></div></div></section>
+<section class="scr curtain" id="show"><div class="beam"></div><div class="floor"></div><div id="star"></div><div class="cards" id="cards"></div><div class="big" id="sum"></div><button class="go" id="see">だれが 1いか 見てみる</button></section>
+<section class="scr" id="rank"><div id="list"></div><div class="foot"><p id="rT"></p><div class="row"><button id="home">さいしょへ</button><button id="mine">じぶん</button><button class="go" id="next">つぎの ショーへ</button></div></div></section>
+<section class="scr" id="view"><div class="big" id="vN" style="font-size:26px"></div><div class="d" id="vD"></div><button id="vX">とじる</button></section>
+<section class="scr curtain" id="win"><h2>せかいいち<br>へんな おうさま！</h2><div class="hero" id="wH"></div><div class="box"><p>10かい つづけて 1いに なったよ。きみの かち！</p><button class="go" id="again">もういちど あそぶ</button></div><div class="all" id="wA"></div></section>
+<div id="conf"></div>
+<script src="parts.js"></script><script src="main.js"></script></body></html>
